@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DotMelo — Open-Source Dot-Matrix Music &amp; HD Video Player for Android</title>
+  <meta name="description" content="DotMelo is a free, ad-free, open-source Android music player featuring Nothing OS dot-matrix UI, Full HD Video Reels, 8D Spatial Audio Lab, Song DNA, and 5-source synced lyrics." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <img src="favicon.svg" alt="DotMelo Logo" />
+        <span class="mono">DOTMELO</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#icons">Themes &amp; Icons</a>
+        <a href="#download">Download APK</a>
+        <a href="#build">Source Code</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="themeToggle" class="pill-btn mono" type="button">○ LIGHT</button>
+        <a class="pill-btn primary" data-gh-release data-gh-download href="#">Download APK</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="status-badge mono">
+            <span class="status-dot"></span>
+            OPEN SOURCE • GPL-3.0 • ANDROID 6.0+
+          </div>
+          <h1>Pure <span>Dot-Matrix</span> Music &amp; HD Reels. Zero Ads.</h1>
+          <p class="hero-sub">
+            DotMelo unifies YouTube Music, JioSaavn 320 kbps, Spotify Playlists, Apple Charts, and Local FLAC/MP3 files inside a fast Nothing OS &amp; Material Expressive player — complete with crisp HD Video Reels, 8D Audio Lab, Artist Profiles, and Song DNA.
+          </p>
+          <div class="cta-row">
+            <a class="cta-main" data-gh-release data-gh-download href="#">
+              <span>⬇ Download Latest APK</span>
+              <span class="mono" style="font-size:0.78rem;opacity:0.9;">v1.0.0</span>
+            </a>
+            <a class="cta-sec" data-gh-repo href="#" target="_blank" rel="noopener">
+              <span>★ View on GitHub</span>
+            </a>
+          </div>
+          <div class="hero-meta mono">
+            <span>● 100% Free &amp; Open Source</span>
+            <span>● Zero Trackers / No Ads</span>
+            <span>● Android 6.0 – 16+ Ready</span>
+          </div>
+        </div>
+
+        <div class="phone-stage">
+          <div class="phone-frame">
+            <div class="phone-screen">
+              <div class="phone-top mono">
+                <span>DOTMELO // OS</span>
+                <span id="phoneBadge" class="phone-badge">320KBPS • DOT MATRIX</span>
+              </div>
+
+              <div class="phone-art">
+                <div class="wave-bars">
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar peak"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar peak"></div>
+                  <div class="wave-bar"></div>
+                  <div class="wave-bar"></div>
+                </div>
+                <span id="phoneArtLabel" class="mono" style="font-size:0.68rem;letter-spacing:0.12em;color:#cbd5e1;">NOW PLAYING</span>
+              </div>
+
+              <div>
+                <div class="phone-panel-info">
+                  <h4 id="phoneTitle">Apna Bana Le</h4>
+                  <p id="phoneSub">Arijit Singh • 8D Spatial ON</p>
+                </div>
+
+                <div class="phone-dots-track">
+                  <span class="dot active"></span><span class="dot active"></span><span class="dot active"></span>
+                  <span class="dot active"></span><span class="dot active"></span><span class="dot active"></span>
+                  <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                  <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                </div>
+
+                <div class="phone-controls">
+                  <span>⏮</span>
+                  <span class="phone-play" id="phonePlayIcon">▶</span>
+                  <span>⏭</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="phone-tabs">
+            <button class="phone-tab-btn active" data-preview="player" type="button">Player</button>
+            <button class="phone-tab-btn" data-preview="reels" type="button">Full Reels</button>
+            <button class="phone-tab-btn" data-preview="audiolab" type="button">Audio Lab 2.0</button>
+            <button class="phone-tab-btn" data-preview="artist" type="button">Artist Page</button>
+            <button class="phone-tab-btn" data-preview="dna" type="button">Song DNA</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker mono">ENGINEERED FOR AUDIOPHILES</div>
+          <h2>Everything Modern Music Streaming Needs</h2>
+          <p>Inspired by Nothing OS precision and leading open-source audio engines like Echo Music, NewPipeExtractor, and Media3.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <span class="bento-tag mono">01 // VIDEO ENGINE</span>
+            <h3>Crisp Full HD Reels &amp; Cinema Video</h3>
+            <p>Watch Full Frame uncropped music videos synced to audio timestamps, switch to landscape Cinema Video with PiP, backed by on-device WebView BotGuard &amp; HLS extraction.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-tag mono">02 // AUDIO LAB 2.0</span>
+            <h3>8D Spatial DSP &amp; Vibe Presets</h3>
+            <p>Real-time Media3 PCM16 Stereo Stage Widener, 5-band Equalizer, Sub-Bass &amp; Loudness Boost, plus 1-tap Slowed + Chill and Nightcore pitch/tempo controls.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-tag mono">03 // DISCOVERY</span>
+            <h3>Language-Strict Search &amp; Auto-Radio</h3>
+            <p>Tapping any song in Search plays that track and builds a clean similar-song queue matching the artist and your chosen languages instead of mixing unrelated results.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-tag mono">04 // PROFILES</span>
+            <h3>Dedicated Artist Pages &amp; Song DNA</h3>
+            <p>Open rich Artist Profiles with hero banners, Wikipedia &amp; catalog bios, Popular Tracks, Albums &amp; Singles, Similar Artists, plus behind-the-song stories via Song DNA.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-tag mono">05 // LYRICS</span>
+            <h3>5-Source Synchronized Lyrics</h3>
+            <p>Accurate line-by-line &amp; TTML synced lyrics pulled from LRCLIB, SimpMusic, BetterLyrics, YouLyPlus, and JioSaavn with distraction-free fullscreen mode.</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-tag mono">06 // SMART TOOLS</span>
+            <h3>SponsorBlock, Stats &amp; Offline Vault</h3>
+            <p>Auto-skip non-music intros/outros with SponsorBlock, view private Listening Stats &amp; Top Artists, save any Queue as a Playlist, and import local MP3/FLAC files.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="icons" class="section">
+      <div class="container">
+        <div class="icons-showcase">
+          <div>
+            <div class="section-kicker mono">CUSTOMIZATION STUDIO</div>
+            <h2 style="font-size:1.9rem;margin-bottom:10px;">6 App Icons. Live Accent Studio.</h2>
+            <p style="color:var(--muted);margin-bottom:16px;">
+              Switch between Nothing Dark, Paper Light, Material You, Apple Music, Spotify, and JioSaavn layouts — or design your own custom theme colors and switch launcher icons directly inside DotMelo.
+            </p>
+            <p class="mono" style="font-size:0.8rem;color:var(--accent);">Click any icon on the right to preview its live accent palette across this site →</p>
+          </div>
+
+          <div class="icon-grid">
+            <button class="app-icon-tile active" data-accent="#D71921" type="button">
+              <div class="icon-swatch" style="background:#050507;">
+                <div class="icon-dots-mini">
+                  <span style="background:#fff;"></span><span style="background:#fff;"></span><span style="background:#D71921;"></span>
+                </div>
+              </div>
+              <small>Nothing Dark</small>
+            </button>
+
+            <button class="app-icon-tile" data-accent="#E11D48" type="button">
+              <div class="icon-swatch" style="background:linear-gradient(135deg,#E11D48,#991B1B);">
+                <div class="icon-dots-mini">
+                  <span style="background:#fff;"></span><span style="background:#fff;"></span><span style="background:#0A0A0C;"></span>
+                </div>
+              </div>
+              <small>Crimson Red</small>
+            </button>
+
+            <button class="app-icon-tile" data-accent="#D71921" type="button">
+              <div class="icon-swatch" style="background:#F5F5F7;border-color:rgba(0,0,0,0.16);">
+                <div class="icon-dots-mini">
+                  <span style="background:#0A0A0C;"></span><span style="background:#0A0A0C;"></span><span style="background:#D71921;"></span>
+                </div>
+              </div>
+              <small>Nothing Light</small>
+            </button>
+
+            <button class="app-icon-tile" data-accent="#0052FF" type="button">
+              <div class="icon-swatch" style="background:linear-gradient(135deg,#0052FF,#00C6FF);">
+                <div class="icon-dots-mini">
+                  <span style="background:#fff;"></span><span style="background:#fff;"></span><span style="background:#FFE600;"></span>
+                </div>
+              </div>
+              <small>Sapphire Blue</small>
+            </button>
+
+            <button class="app-icon-tile" data-accent="#10B981" type="button">
+              <div class="icon-swatch" style="background:linear-gradient(135deg,#047857,#10E88A);">
+                <div class="icon-dots-mini">
+                  <span style="background:#fff;"></span><span style="background:#fff;"></span><span style="background:#022C22;"></span>
+                </div>
+              </div>
+              <small>Neon Emerald</small>
+            </button>
+
+            <button class="app-icon-tile" data-accent="#8B5CF6" type="button">
+              <div class="icon-swatch" style="background:linear-gradient(135deg,#6D28D9,#EC4899);">
+                <div class="icon-dots-mini">
+                  <span style="background:#fff;"></span><span style="background:#fff;"></span><span style="background:#FDE047;"></span>
+                </div>
+              </div>
+              <small>Royal Violet</small>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="section">
+      <div class="container">
+        <div class="download-box">
+          <div>
+            <div class="section-kicker mono">DIRECT FROM GITHUB RELEASES</div>
+            <h2 style="font-size:2rem;">Get DotMelo for Android</h2>
+            <div class="release-pills mono">
+              <span id="releaseVersionPill" class="release-pill">Latest: v1.0.0</span>
+              <span id="releaseSizePill" class="release-pill">Universal APK (arm64 / x86_64)</span>
+              <span class="release-pill">Min SDK 23 (Android 6.0+)</span>
+            </div>
+            <div class="cta-row">
+              <a class="cta-main" data-gh-release data-gh-download href="#">
+                <span>⬇ Download APK Now</span>
+              </a>
+              <a class="cta-sec" data-gh-release href="#" target="_blank" rel="noopener">
+                <span>All GitHub Releases ↗</span>
+              </a>
+            </div>
+            <p style="color:var(--muted);font-size:0.86rem;">
+              Note: Verified open-source builds are compiled directly via GitHub Actions and published with SHA-256 checksums. No ads or third-party bundleware.
+            </p>
+          </div>
+
+          <div id="build" class="code-card">
+            <div class="code-header mono">
+              <span>BUILD FROM SOURCE</span>
+              <button id="copyBuildBtn" class="copy-btn" type="button">Copy</button>
+            </div>
+            <pre class="mono"><code id="cloneCommand">git clone https://github.com/OWNER/DotMelo.git
+cd DotMelo
+cp local.properties.template local.properties
+./gradlew :app:assembleDebug</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong class="mono">● DOTMELO</strong> — Free, Ad-Free &amp; Open-Source under GPL-3.0.
+      </div>
+      <div class="footer-links mono">
+        <a data-gh-repo href="#" target="_blank" rel="noopener">GitHub Repo</a>
+        <a data-gh-release href="#" target="_blank" rel="noopener">Releases</a>
+        <a data-gh-issues href="#" target="_blank" rel="noopener">Report Issue</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
