@@ -1,39 +1,35 @@
-# NexPlay Release R8 / ProGuard Hardening Rules (AGP 9.3+)
+# DotMelo Release R8 / ProGuard Rules (AGP 9.3+)
 
-# Flatten & obfuscate internal package names so casual decompilers only see 'o.a', 'o.b', etc.
--repackageclasses 'o'
--allowaccessmodification
--overloadaggressively
+-keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,*Annotation*
 
-# Strip verbose/debug/info logs from release APK
+# Strip verbose & debug logs in release while keeping warning/error logs diagnosable
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
     public static int v(...);
     public static int d(...);
     public static int i(...);
-    public static int w(...);
 }
 
-# AGP 9 requires explicit constructor keep on reflection-instantiated manifest classes
+# Manifest components & launcher aliases
 -keep class com.dotwave.music.OttApp {
-    public <init>();
-}
--keep class com.dotwave.music.ui.SplashActivity {
     public <init>();
 }
 -keep class com.dotwave.music.ui.MainActivity {
     public <init>();
 }
--keep class com.dotwave.music.ui.DetailActivity {
+-keep class com.dotwave.music.music.MusicPlayerActivity {
     public <init>();
 }
--keep class com.dotwave.music.player.PlayerActivity {
+-keep class com.dotwave.music.music.MusicVideoActivity {
     public <init>();
 }
--keep class com.dotwave.music.player.ShortPlayerActivity {
+-keep class com.dotwave.music.music.MusicFlowActivity {
     public <init>();
 }
--keep class com.dotwave.music.ui.WebViewActivity {
+-keep class com.dotwave.music.music.ArtistProfileActivity {
+    public <init>();
+}
+-keep class com.dotwave.music.music.MusicPlaybackService {
     public <init>();
 }
 
@@ -59,40 +55,44 @@
     java.lang.Object writeReplace();
     java.lang.Object readResolve();
 }
--keep class com.dotwave.music.data.Movie { *; }
--keep class com.dotwave.music.data.SubtitleTrack { *; }
--keep class com.dotwave.music.data.AudioTrackOption { *; }
--keep class com.dotwave.music.data.SeasonInfo { *; }
--keep class com.dotwave.music.data.EpisodeItem { *; }
--keep class com.dotwave.music.data.ServerLink { *; }
--keep class com.dotwave.music.download.DownloadQualityOption { *; }
 -keep class com.dotwave.music.music.MusicTrack { *; }
+-keep class com.dotwave.music.music.MusicAlbum { *; }
+-keep class com.dotwave.music.music.MusicArtist { *; }
 -keep class com.dotwave.music.music.MusicCollection { *; }
--keep class com.dotwave.music.music.MusicPlayerActivity {
-    public <init>();
-}
--keep class com.dotwave.music.music.MusicPlaybackService {
-    public <init>();
-}
+-keep class com.dotwave.music.music.LyricLine { *; }
+-keep class com.dotwave.music.music.LyricsData { *; }
+-keep class com.dotwave.music.music.MusicVideoActivity$VideoOptionPayload { *; }
+-keep class com.dotwave.music.music.YouTubeNewPipeSource$VideoQualityOption { *; }
+-keep class com.dotwave.music.download.DownloadQualityOption { *; }
+-keep class com.dotwave.music.data.** { *; }
 
-# NewPipeExtractor & Rhino JS engine rules
+# NewPipeExtractor, NanoJSON & Mozilla Rhino JS engine rules
 -keep class org.schabi.newpipe.** { *; }
 -keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.** { *; }
+-keep class com.grack.nanojson.** { *; }
 -dontwarn org.mozilla.javascript.**
+-dontwarn org.mozilla.classfile.**
 -dontwarn org.schabi.newpipe.**
 -dontwarn com.grack.nanojson.**
 
-# Keep Room entities & DAOs generated code
+# Media3 / ExoPlayer & Coil
+-keep class androidx.media3.** { *; }
+-dontwarn androidx.media3.**
+
+# Room entities & DAOs generated code
 -keep class * extends androidx.room.RoomDatabase {
     public <init>();
 }
 -keep @androidx.room.Entity class * { *; }
 -keep @androidx.room.Dao interface * { *; }
 
-# Suppress benign third-party R8 missing-annotation warnings (OpenCSV / OkHttp / Okio)
+# Suppress benign third-party R8 missing-annotation warnings
 -dontwarn okio.**
 -dontwarn okhttp3.**
 -dontwarn javax.annotation.**
 -dontwarn org.codehaus.mojo.**
 -dontwarn org.apache.commons.**
 -dontwarn com.opencsv.**
+-dontwarn java.beans.**
+-dontwarn java.lang.invoke.**

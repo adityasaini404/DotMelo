@@ -266,12 +266,205 @@ body {
   gap: 6px;
 }
 
-/* Interactive Phone Preview */
+.hero-brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.hero-app-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+/* Interactive Real Phone Screenshot Frame */
 .phone-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
+}
+
+.phone-shot-frame {
+  width: 282px;
+  border-radius: 36px;
+  padding: 10px;
+  background: linear-gradient(145deg, #1d1d26, #09090d);
+  border: 2px solid color-mix(in srgb, var(--accent) 42%, rgba(255, 255, 255, 0.16));
+  box-shadow: var(--shadow);
+}
+
+.phone-shot-frame img {
+  width: 100%;
+  display: block;
+  border-radius: 26px;
+  aspect-ratio: 9 / 20;
+  object-fit: cover;
+  transition: opacity 0.18s ease;
+}
+
+/* Real App Screenshots Grid + Lightbox */
+.shots-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 18px;
+}
+
+.shot-card {
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: 20px;
+  padding: 10px;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.shot-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+}
+
+.shot-card img {
+  width: 100%;
+  display: block;
+  border-radius: 14px;
+  aspect-ratio: 9 / 20;
+  object-fit: cover;
+}
+
+.shot-card figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 4px 4px;
+}
+
+.shot-card figcaption strong {
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.shot-card figcaption span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.abi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.abi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--elevated);
+  border: 1px solid var(--stroke);
+  text-decoration: none;
+  color: var(--text);
+  transition: transform 0.16s ease, border-color 0.2s ease;
+}
+
+.abi-card.recommended {
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--stroke));
+  background: color-mix(in srgb, var(--accent) 11%, var(--elevated));
+}
+
+.abi-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.abi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.abi-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.abi-badge.subtle {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--stroke);
+}
+
+.abi-card small {
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.abi-size {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-top: auto;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(4, 5, 8, 0.9);
+  backdrop-filter: blur(10px);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+}
+
+.lightbox.open {
+  display: flex;
+}
+
+.lightbox img {
+  max-height: 82vh;
+  max-width: 92vw;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+}
+
+.lightbox p {
+  color: #e5e7eb;
+  font-size: 0.85rem;
+}
+
+.lightbox-close {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(20, 20, 26, 0.9);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .abi-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .phone-frame {

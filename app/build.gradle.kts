@@ -20,14 +20,53 @@ android {
 
     signingConfigs {
         create("release") {
-            val ksPath = System.getenv("KEYSTORE_FILE")
-            val ksFile = if (!ksPath.isNullOrBlank()) file(ksPath) else null
+            val propsFile = rootProject.file("keystore.properties")
+            val props = if (propsFile.exists()) {
+                propsFile.readLines()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
+                    .associate {
+                        val idx = it.indexOf('=')
+                        it.substring(0, idx).trim() to it.substring(idx + 1).trim()
+                    }
+            } else {
+                emptyMap()
+            }
+            val ksPath = System.getenv("KEYSTORE_FILE") ?: props["storeFile"]
+            val ksFile = if (!ksPath.isNullOrBlank()) {
+                val f = file(ksPath)
+                if (f.exists()) f else rootProject.file(ksPath)
+            } else {
+                null
+            }
             if (ksFile != null && ksFile.exists()) {
                 storeFile = ksFile
-                storePassword = System.getenv("STORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = System.getenv("STORE_PASSWORD") ?: props["storePassword"]
+                keyAlias = System.getenv("KEY_ALIAS") ?: props["keyAlias"]
+                keyPassword = System.getenv("KEY_PASSWORD") ?: props["keyPassword"]
             }
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/DEPENDENCIES",
+                "DebugProbesKt.bin"
+            )
         }
     }
 
@@ -39,7 +78,8 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

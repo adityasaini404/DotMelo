@@ -24,6 +24,8 @@ keystore.properties
 signing.properties
 google-services.json
 secrets.properties
+*.b64.txt
+release-apks/
 .env
 .env.*
 

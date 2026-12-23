@@ -1,15 +1,18 @@
 <div align="center">
 
-# ● DotMelo
+<img src="assets/icon.png" alt="DotMelo App Icon" width="112" height="112" />
+
+# DotMelo
 
 **Ad-Free Open-Source Music, HD Music Video Reels & Dot-Matrix Audio Studio for Android**
 
 [![Version](https://img.shields.io/badge/Version-v1.0.0-D71921?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![Android](https://img.shields.io/badge/Android-6.0%2B_(SDK_23--37)-0A0A0C?style=for-the-badge&logo=android&logoColor=white)](https://github.com/adityasaini404/DotMelo/releases/latest)
+[![R8 Shrunk](https://img.shields.io/badge/APK-R8_%2B_ABI_Split-1F2937?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![License](https://img.shields.io/badge/License-GPL--3.0-111827?style=for-the-badge)](LICENSE)
 [![Open Source](https://img.shields.io/badge/100%25-FOSS%20%26%20Ad--Free-10B981?style=for-the-badge)](README.md)
 
-**[Official Website](https://adityasaini404.github.io/DotMelo/) · [Download Latest APK](https://github.com/adityasaini404/DotMelo/releases/latest) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues) · [Request Feature](https://github.com/adityasaini404/DotMelo/issues)**
+**[Official Website](https://adityasaini404.github.io/DotMelo/) · [Download APK (v1.0.0)](https://github.com/adityasaini404/DotMelo/releases/latest) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues) · [Request Feature](https://github.com/adityasaini404/DotMelo/issues)**
 
 </div>
 
@@ -23,13 +26,37 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="25%"><b>Home Console</b><br><img src="assets/screenshots/home.jpg" width="190"/></td>
+    <td align="center" width="25%"><b>Dot-Matrix Player</b><br><img src="assets/screenshots/player.jpg" width="190"/></td>
+    <td align="center" width="25%"><b>1080p HD Video Reel</b><br><img src="assets/screenshots/reels.jpg" width="190"/></td>
+    <td align="center" width="25%"><b>Synced Hindi Lyrics</b><br><img src="assets/screenshots/lyrics.jpg" width="190"/></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><b>Artist Profiles</b><br><img src="assets/screenshots/artist.jpg" width="190"/></td>
+    <td align="center" width="25%"><b>Full-Bleed Backdrop</b><br><img src="assets/screenshots/player-backdrop.jpg" width="190"/></td>
+    <td align="center" width="25%"><b>Library &amp; Stats</b><br><img src="assets/screenshots/library.jpg" width="190"/></td>
+    <td align="center" width="25%"><b>Offline Vault &amp; MP3</b><br><img src="assets/screenshots/downloads.jpg" width="190"/></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><b>6 Vivid App Icons</b><br><img src="assets/screenshots/app-icons.jpg" width="190"/></td>
+    <td align="center" width="33%"><b>Custom Theme Studio</b><br><img src="assets/screenshots/custom-theme.jpg" width="190"/></td>
+    <td align="center" width="33%"><b>Music Settings</b><br><img src="assets/screenshots/settings.jpg" width="190"/></td>
+  </tr>
+</table>
+
+---
+
 ## Key Features
 
 ### Streaming, Video & Discovery
 - **Multi-Source Music Engine**: Unified search & discovery across YouTube Music / InnerTube, JioSaavn (320 kbps AAC), Apple Music RSS Charts, Spotify Editorial Playlists, Audius Indie, and Local Device Audio (`MP3 / M4A / FLAC`).
 - **Short Reels (`MusicFlow`) & Fullscreen HD Video**:
   - Vertical swipeable Music Reels with crisp **Full Frame** / **Crop** toggle, bitrate lock (`1080p / 720p HD`), and real-time audio timestamp sync.
-  - On-device **BotGuard WebView & HLS fallback** extractor so music videos play reliably even when raw mobile carrier IPs encounter `LOGIN_REQUIRED`.
+  - On-device **BotGuard WebView & HLS fallback** extractor so music videos play reliably even when mobile carrier IPs encounter `LOGIN_REQUIRED`.
   - Smooth handoff into **Fullscreen Landscape Video** (`MusicVideoActivity`) with PiP support, brightness/volume swipe gestures, and baked letterbox auto-crop.
 - **Language-Strict Auto-Radio**: Pick your preferred languages on launch (Hindi, English, Punjabi, Tamil, Telugu, Bhojpuri, Marathi, Bengali); tapping a song from Search plays that track and auto-syncs similar artist & language-matched tracks into the queue.
 - **Dedicated Artist Profiles (`ArtistProfileActivity`)**: Verified hero banners, follower stats, expandable Wikipedia + catalog bio, **Play All / Shuffle / Radio Mix**, Popular Tracks, Albums & Singles, Featured Playlists, and Similar Artists.
@@ -41,7 +68,7 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 - **Offline Music Vault**: Background audio downloads with Wi-Fi-only guard, folder scan for local MP3/FLAC files, and local playlist manager (including **Save Queue as Playlist**).
 
 ### Lyrics, Song DNA & Stats
-- **5-Provider Synchronized Lyrics**: Fetches timestamped & rich lyrics from **LRCLIB**, **SimpMusic Lyrics**, **BetterLyrics (TTML)**, **YouLyPlus**, and **JioSaavn** with multi-style display (`Typewriter Mono`, `Apple Float`, `Karaoke Fill`, etc.) and distraction-free full-screen lyrics mode.
+- **5-Provider Synchronized Lyrics**: Fetches timestamped & rich lyrics from **LRCLIB**, **SimpMusic Lyrics**, **BetterLyrics (TTML)**, **YouLyPlus**, and **JioSaavn** with multi-style display (`Spotify Bold`, `Typewriter Mono`, `Apple Float`, etc.) and distraction-free full-screen lyrics mode.
 - **Song DNA**: Instant "Behind the Song" stories and artist biographies powered by the Wikipedia REST API & catalog metadata.
 - **On-Device Listening Stats**: Tracks plays, total listening time, top artists, and most replayed tracks privately on-device.
 
@@ -51,12 +78,22 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 
 ---
 
-## Download & Installation
+## Download & Installation (Multi-ABI APKs)
 
-### Pre-built APK
-Download the latest universal Android APK directly from **[GitHub Releases](https://github.com/adityasaini404/DotMelo/releases/latest)** or via the **[Official Website](https://adityasaini404.github.io/DotMelo/)**.
+Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + ABI splitting** to keep downloads fast and lightweight:
 
-### Build from Source
+| APK Variant | Best For | Architecture | Download |
+| :--- | :--- | :--- | :--- |
+| **`arm64-v8a`** *(Recommended)* | Modern Android phones (2018+) — **Smallest size** | 64-bit ARM | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
+| **`universal`** | Works on every Android phone & tablet | All ABIs | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
+| **`armeabi-v7a`** | Older 32-bit Android devices | 32-bit ARM | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
+| **`x86_64`** / **`x86`** | Android Emulators, ChromeOS & x86 tablets | x86 / 64-bit | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
+
+Or grab the one-click download from the **[Official Website](https://adityasaini404.github.io/DotMelo/#download)**.
+
+---
+
+## Build from Source
 
 1. **Clone the repository**
    ```bash
@@ -68,13 +105,18 @@ Download the latest universal Android APK directly from **[GitHub Releases](http
    cp local.properties.template local.properties
    # Edit local.properties and set sdk.dir=/path/to/your/android/sdk
    ```
-3. **Build APK**
+3. **Build Shrunk Multi-ABI Release APKs**
    ```bash
-   ./gradlew :app:assembleDebug
+   ./gradlew :app:assembleRelease
    ```
-   Output APK: `app/build/outputs/apk/debug/app-debug.apk`
+   Output APKs generated in `app/build/outputs/apk/release/`:
+   - `app-arm64-v8a-release.apk`
+   - `app-armeabi-v7a-release.apk`
+   - `app-x86_64-release.apk`
+   - `app-x86-release.apk`
+   - `app-universal-release.apk`
 
-> **Release Signing (Optional)**: Set environment variables `KEYSTORE_FILE`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` before running `./gradlew :app:assembleRelease`. Never commit `.jks`, `.keystore`, or `local.properties` files.
+> **Private Signed Releases**: Run `.\scripts\create-release-keystore.ps1` locally to generate a `.jks` keystore and `keystore.properties` (automatically ignored by `.gitignore`), or configure GitHub Actions secrets `KEYSTORE_BASE64`, `KEY_ALIAS`, `STORE_PASSWORD`, and `KEY_PASSWORD`. Never commit `.jks`, `.keystore`, `keystore.properties`, or `local.properties`.
 
 ---
 

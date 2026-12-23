@@ -1,5 +1,4 @@
 const REPO_CONFIG = {
-  // Automatically detects GitHub owner/repo on *.github.io, with clean fallback for local preview
   defaultOwner: "adityasaini404",
   defaultRepo: "DotMelo"
 };
@@ -49,103 +48,125 @@ document.querySelectorAll("[data-gh-issues]").forEach((el) => {
 
 const cloneCmdEl = document.getElementById("cloneCommand");
 if (cloneCmdEl) {
-  cloneCmdEl.textContent = `git clone ${repoUrl}.git\ncd ${repo}\ncp local.properties.template local.properties\n./gradlew :app:assembleDebug`;
+  cloneCmdEl.textContent = `git clone ${repoUrl}.git\ncd ${repo}\ncp local.properties.template local.properties\n./gradlew :app:assembleRelease`;
 }
 
-// Fetch live APK release info from GitHub Releases API
+// Fetch live multi-ABI APK release assets from GitHub Releases API
 async function hydrateLatestRelease() {
   const versionPill = document.getElementById("releaseVersionPill");
   const sizePill = document.getElementById("releaseSizePill");
-  const primaryBtns = document.querySelectorAll("[data-gh-download]");
-
-  if (owner === "OWNER") {
-    if (versionPill) versionPill.textContent = "Release: v1.0.0";
-    return;
-  }
+  const heroVersionTag = document.getElementById("heroVersionTag");
+  const primaryBtns = document.querySelectorAll("[data-gh-download-primary]");
+  const abiCards = document.querySelectorAll("#abiDownloadGrid [data-abi]");
 
   try {
     const resp = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`);
-    if (!resp.ok) throw new Error("No release yet");
+    if (!resp.ok) throw new Error("Release not published yet");
     const data = await resp.json();
     const tag = data.tag_name || "v1.0.0";
     const assets = Array.isArray(data.assets) ? data.assets : [];
-    const apkAsset = assets.find((a) => (a.name || "").endsWith(".apk"));
 
     if (versionPill) versionPill.textContent = `Latest: ${tag}`;
-    if (apkAsset) {
-      const mb = (apkAsset.size / (1024 * 1024)).toFixed(1);
-      if (sizePill) sizePill.textContent = `Universal APK • ${mb} MB`;
+    if (heroVersionTag) heroVersionTag.textContent = tag;
+
+    const findApk = (abi) =>
+      assets.find((a) => {
+        const name = (a.name || "").toLowerCase();
+        return name.endsWith(".apk") && name.includes(abi.toLowerCase());
+      });
+
+    const arm64Asset = findApk("arm64-v8a");
+    const universalAsset = findApk("universal") || assets.find((a) => (a.name || "").toLowerCase().endsWith(".apk"));
+    const primaryAsset = arm64Asset || universalAsset;
+
+    if (primaryAsset) {
+      const mb = (primaryAsset.size / (1024 * 1024)).toFixed(1);
+      if (sizePill) sizePill.textContent = `ARM64 • ${mb} MB (R8 Shrunk)`;
       primaryBtns.forEach((btn) => {
-        btn.href = apkAsset.browser_download_url;
-        btn.setAttribute("download", apkAsset.name);
+        btn.href = primaryAsset.browser_download_url;
+        btn.setAttribute("download", primaryAsset.name);
       });
     } else if (sizePill) {
       sizePill.textContent = "Available on GitHub Releases";
     }
+
+    abiCards.forEach((card) => {
+      const abi = card.dataset.abi;
+      const asset = findApk(abi);
+      const sizeEl = card.querySelector("[data-abi-size]");
+      if (asset) {
+        card.href = asset.browser_download_url;
+        card.setAttribute("download", asset.name);
+        if (sizeEl) {
+          const mb = (asset.size / (1024 * 1024)).toFixed(1);
+          sizeEl.textContent = `${mb} MB ⬇`;
+        }
+      } else {
+        card.href = releasesPageUrl;
+        if (sizeEl) sizeEl.textContent = "GitHub Releases ↗";
+      }
+    });
   } catch (_) {
+    // Graceful fallback before v1.0.0 GitHub Release is published
     if (versionPill) versionPill.textContent = "Release: v1.0.0";
-    if (sizePill) sizePill.textContent = "Universal APK (Android 6.0+)";
+    if (sizePill) sizePill.textContent = "R8 Shrunk • Multi-ABI Splits";
+    primaryBtns.forEach((btn) => {
+      btn.href = releasesPageUrl;
+    });
+    abiCards.forEach((card) => {
+      card.href = releasesPageUrl;
+    });
   }
 }
 hydrateLatestRelease();
 
-// Interactive Phone Preview Mode Switcher
-const previewModes = {
-  player: {
-    badge: "320KBPS • DOT MATRIX",
-    title: "Apna Bana Le",
-    sub: "Arijit Singh • 8D Spatial ON",
-    artLabel: "NOW PLAYING",
-    icon: "▶"
-  },
-  reels: {
-    badge: "1080P HD • FULL FRAME",
-    title: "Video Reel Flow",
-    sub: "Synced Timestamp • Crisp HD",
-    artLabel: "FULL VIDEO REEL",
-    icon: "⤢"
-  },
-  audiolab: {
-    badge: "AUDIO LAB 2.0 DSP",
-    title: "Spatial & Bass Studio",
-    sub: "8D Stereo + Slowed / Nightcore",
-    artLabel: "5-BAND DSP ACTIVE",
-    icon: "◈"
-  },
-  artist: {
-    badge: "● VERIFIED ARTIST",
-    title: "Arijit Singh",
-    sub: "Discography • Albums • Wiki Bio",
-    artLabel: "ARTIST PROFILE",
-    icon: "✓"
-  },
-  dna: {
-    badge: "SONG DNA ✦",
-    title: "Behind The Song",
-    sub: "Track Story & Multi-Source Lyrics",
-    artLabel: "WIKIPEDIA + TTML",
-    icon: "✦"
-  }
-};
-
-const pBadge = document.getElementById("phoneBadge");
-const pTitle = document.getElementById("phoneTitle");
-const pSub = document.getElementById("phoneSub");
-const pArtLabel = document.getElementById("phoneArtLabel");
-const pPlayIcon = document.getElementById("phonePlayIcon");
-
-document.querySelectorAll("[data-preview]").forEach((btn) => {
+// Interactive Hero Phone Screenshot Switcher
+const heroPhoneShot = document.getElementById("heroPhoneShot");
+document.querySelectorAll("[data-shot]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll("[data-preview]").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll("[data-shot]").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    const spec = previewModes[btn.dataset.preview];
-    if (!spec) return;
-    if (pBadge) pBadge.textContent = spec.badge;
-    if (pTitle) pTitle.textContent = spec.title;
-    if (pSub) pSub.textContent = spec.sub;
-    if (pArtLabel) pArtLabel.textContent = spec.artLabel;
-    if (pPlayIcon) pPlayIcon.textContent = spec.icon;
+    if (heroPhoneShot) {
+      heroPhoneShot.style.opacity = "0.35";
+      setTimeout(() => {
+        heroPhoneShot.src = btn.dataset.shot;
+        heroPhoneShot.alt = `DotMelo — ${btn.dataset.label || "App Preview"}`;
+        heroPhoneShot.style.opacity = "1";
+      }, 120);
+    }
   });
+});
+
+// Screenshot Lightbox Modal
+const lightbox = document.getElementById("shotLightbox");
+const lightboxImg = document.getElementById("lightboxImg");
+const lightboxCaption = document.getElementById("lightboxCaption");
+const lightboxClose = document.getElementById("lightboxClose");
+
+document.querySelectorAll("[data-full-shot]").forEach((card) => {
+  card.addEventListener("click", () => {
+    if (!lightbox || !lightboxImg) return;
+    lightboxImg.src = card.dataset.fullShot;
+    if (lightboxCaption) lightboxCaption.textContent = card.dataset.caption || "";
+    lightbox.classList.add("open");
+    lightbox.setAttribute("aria-hidden", "false");
+  });
+});
+
+function closeLightbox() {
+  if (!lightbox) return;
+  lightbox.classList.remove("open");
+  lightbox.setAttribute("aria-hidden", "true");
+}
+
+if (lightboxClose) lightboxClose.addEventListener("click", closeLightbox);
+if (lightbox) {
+  lightbox.addEventListener("click", (e) => {
+    if (e.target === lightbox) closeLightbox();
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeLightbox();
 });
 
 // Interactive Launcher Icon Accent Switcher
