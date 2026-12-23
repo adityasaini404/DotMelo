@@ -1,6 +1,6 @@
 const REPO_CONFIG = {
   // Automatically detects GitHub owner/repo on *.github.io, with clean fallback for local preview
-  defaultOwner: "OWNER",
+  defaultOwner: "adityasaini404",
   defaultRepo: "DotMelo"
 };
 

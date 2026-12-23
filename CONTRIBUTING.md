@@ -6,7 +6,7 @@ Thank you for helping improve **DotMelo**! Open-source contributions of bug fixe
 
 1. Fork & clone the repository:
    ```bash
-   git clone https://github.com/OWNER/DotMelo.git
+   git clone https://github.com/adityasaini404/DotMelo.git
    cd DotMelo
    ```
 2. Copy `local.properties.template` to `local.properties` and set your `sdk.dir` path.

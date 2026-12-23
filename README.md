@@ -4,12 +4,12 @@
 
 **Ad-Free Open-Source Music, HD Music Video Reels & Dot-Matrix Audio Studio for Android**
 
-[![Version](https://img.shields.io/badge/Version-v1.0.0-D71921?style=for-the-badge)](https://github.com/OWNER/DotMelo/releases/latest)
-[![Android](https://img.shields.io/badge/Android-6.0%2B_(SDK_23--37)-0A0A0C?style=for-the-badge&logo=android&logoColor=white)](https://github.com/OWNER/DotMelo/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.0.0-D71921?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
+[![Android](https://img.shields.io/badge/Android-6.0%2B_(SDK_23--37)-0A0A0C?style=for-the-badge&logo=android&logoColor=white)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![License](https://img.shields.io/badge/License-GPL--3.0-111827?style=for-the-badge)](LICENSE)
 [![Open Source](https://img.shields.io/badge/100%25-FOSS%20%26%20Ad--Free-10B981?style=for-the-badge)](README.md)
 
-**[Official Website](https://OWNER.github.io/DotMelo/) · [Download Latest APK](https://github.com/OWNER/DotMelo/releases/latest) · [Report a Bug](https://github.com/OWNER/DotMelo/issues) · [Request Feature](https://github.com/OWNER/DotMelo/issues)**
+**[Official Website](https://adityasaini404.github.io/DotMelo/) · [Download Latest APK](https://github.com/adityasaini404/DotMelo/releases/latest) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues) · [Request Feature](https://github.com/adityasaini404/DotMelo/issues)**
 
 </div>
 
@@ -54,13 +54,13 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 ## Download & Installation
 
 ### Pre-built APK
-Download the latest universal Android APK directly from **[GitHub Releases](https://github.com/OWNER/DotMelo/releases/latest)** or via the **[Official Website](https://OWNER.github.io/DotMelo/)**.
+Download the latest universal Android APK directly from **[GitHub Releases](https://github.com/adityasaini404/DotMelo/releases/latest)** or via the **[Official Website](https://adityasaini404.github.io/DotMelo/)**.
 
 ### Build from Source
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/OWNER/DotMelo.git
+   git clone https://github.com/adityasaini404/DotMelo.git
    cd DotMelo
    ```
 2. **Configure Android SDK**
