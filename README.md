@@ -1,14 +1,20 @@
 <div align="center">
 
-<img src="assets/icon.png" alt="DotMelo App Icon" width="112" height="112" />
+<a href="https://adityasaini404.github.io/DotMelo/">
+  <img src="assets/social-preview.png" alt="DotMelo — Nothing OS Dot-Matrix Music &amp; 1080p HD Video Player" width="100%" />
+</a>
 
-# DotMelo
+<br /><br />
 
-**Ad-Free Open-Source Music, HD Music Video Reels & Dot-Matrix Audio Studio for Android**
+<p>
+  <img src="assets/icon.png" alt="DotMelo Icon" width="28" height="28" align="absmiddle" />
+  &nbsp;
+  <strong>Ad-Free Open-Source Music, HD Music Video Reels &amp; Dot-Matrix Audio Studio for Android</strong>
+</p>
 
 [![Version](https://img.shields.io/badge/Version-v1.0.0-D71921?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![Android](https://img.shields.io/badge/Android-6.0%2B_(SDK_23--37)-0A0A0C?style=for-the-badge&logo=android&logoColor=white)](https://github.com/adityasaini404/DotMelo/releases/latest)
-[![R8 Shrunk](https://img.shields.io/badge/APK-R8_%2B_ABI_Split-1F2937?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
+[![R8 Shrunk](https://img.shields.io/badge/APK-5.5_MB_•_R8_%2B_ABI_Split-1F2937?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![License](https://img.shields.io/badge/License-GPL--3.0-111827?style=for-the-badge)](LICENSE)
 [![Open Source](https://img.shields.io/badge/100%25-FOSS%20%26%20Ad--Free-10B981?style=for-the-badge)](README.md)
 
@@ -28,25 +34,69 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 
 ## Screenshots
 
+<div align="center">
+
+### Playback, Video Reels, Lyrics &amp; Discovery
+
 <table>
   <tr>
-    <td align="center" width="25%"><b>Home Console</b><br><img src="assets/screenshots/home.jpg" width="190"/></td>
-    <td align="center" width="25%"><b>Dot-Matrix Player</b><br><img src="assets/screenshots/player.jpg" width="190"/></td>
-    <td align="center" width="25%"><b>1080p HD Video Reel</b><br><img src="assets/screenshots/reels.jpg" width="190"/></td>
-    <td align="center" width="25%"><b>Synced Hindi Lyrics</b><br><img src="assets/screenshots/lyrics.jpg" width="190"/></td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/home.png" alt="Home Console" width="200" /><br />
+      <sub><b>Home Console &amp; Quick Dial</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/player.png" alt="Dot-Matrix Player" width="200" /><br />
+      <sub><b>Dot-Matrix Player</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/reels.png" alt="1080p HD Video Reel" width="200" /><br />
+      <sub><b>1080p HD Video Reels</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/lyrics.png" alt="Synced Hindi Lyrics" width="200" /><br />
+      <sub><b>Fullscreen Synced Lyrics</b></sub>
+    </td>
   </tr>
   <tr>
-    <td align="center" width="25%"><b>Artist Profiles</b><br><img src="assets/screenshots/artist.jpg" width="190"/></td>
-    <td align="center" width="25%"><b>Full-Bleed Backdrop</b><br><img src="assets/screenshots/player-backdrop.jpg" width="190"/></td>
-    <td align="center" width="25%"><b>Library &amp; Stats</b><br><img src="assets/screenshots/library.jpg" width="190"/></td>
-    <td align="center" width="25%"><b>Offline Vault &amp; MP3</b><br><img src="assets/screenshots/downloads.jpg" width="190"/></td>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><b>6 Vivid App Icons</b><br><img src="assets/screenshots/app-icons.jpg" width="190"/></td>
-    <td align="center" width="33%"><b>Custom Theme Studio</b><br><img src="assets/screenshots/custom-theme.jpg" width="190"/></td>
-    <td align="center" width="33%"><b>Music Settings</b><br><img src="assets/screenshots/settings.jpg" width="190"/></td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/artist.png" alt="Artist Profiles" width="200" /><br />
+      <sub><b>Verified Artist Profiles</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/player-backdrop.png" alt="Full-Bleed Backdrop" width="200" /><br />
+      <sub><b>Dynamic Backdrop Mode</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/library.png" alt="Library and Stats" width="200" /><br />
+      <sub><b>Library &amp; Stats Recap</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/downloads.png" alt="Offline Vault" width="200" /><br />
+      <sub><b>Offline Vault &amp; Local MP3</b></sub>
+    </td>
   </tr>
 </table>
+
+### Customization Studio, Icons &amp; Settings
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/app-icons.png" alt="6 Vivid App Icons" width="215" /><br />
+      <sub><b>6 Vivid App Launcher Icons</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/custom-theme.png" alt="Custom Theme Studio" width="215" /><br />
+      <sub><b>Custom Theme Studio</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/settings.png" alt="Music Settings" width="215" /><br />
+      <sub><b>Nothing OS Music Settings</b></sub>
+    </td>
+  </tr>
+</table>
+
+</div>
 
 ---
 
@@ -80,11 +130,11 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 
 ## Download & Installation (Multi-ABI APKs)
 
-Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + ABI splitting** to keep downloads fast and lightweight:
+Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + ABI splitting** (~5.5 MB each) to keep downloads fast and lightweight:
 
 | APK Variant | Best For | Architecture | Download |
 | :--- | :--- | :--- | :--- |
-| **`arm64-v8a`** *(Recommended)* | Modern Android phones (2018+) — **Smallest size** | 64-bit ARM | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
+| **`arm64-v8a`** *(Recommended)* | Modern Android phones (2018+) — **Smallest & optimized** | 64-bit ARM | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
 | **`universal`** | Works on every Android phone & tablet | All ABIs | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
 | **`armeabi-v7a`** | Older 32-bit Android devices | 32-bit ARM | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
 | **`x86_64`** / **`x86`** | Android Emulators, ChromeOS & x86 tablets | x86 / 64-bit | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
@@ -116,7 +166,7 @@ Or grab the one-click download from the **[Official Website](https://adityasaini
    - `app-x86-release.apk`
    - `app-universal-release.apk`
 
-> **Private Signed Releases**: Run `.\scripts\create-release-keystore.ps1` locally to generate a `.jks` keystore and `keystore.properties` (automatically ignored by `.gitignore`), or configure GitHub Actions secrets `KEYSTORE_BASE64`, `KEY_ALIAS`, `STORE_PASSWORD`, and `KEY_PASSWORD`. Never commit `.jks`, `.keystore`, `keystore.properties`, or `local.properties`.
+> **Private Signed Releases**: Run `.\scripts\create-release-keystore.ps1` locally to generate a `.jks` keystore and `keystore.properties` (automatically ignored by `.gitignore`). Never commit `.jks`, `.keystore`, `keystore.properties`, or `local.properties`.
 
 ---
 
