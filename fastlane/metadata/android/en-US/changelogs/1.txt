@@ -1,0 +1,6 @@
+Initial v1.0.0 open-source release:
+- Nothing OS dot-matrix UI & Material 3 Expressive theming + Custom Theme Studio
+- 1080p HD Music Video Reels (MusicFlow) & landscape Cinema Video with PiP
+- Audio Lab 2.0 DSP (8D Stereo Widener, 5-band EQ, Sub-Bass, Loudness, Vibe presets)
+- 5-provider synced lyrics, Song DNA & dedicated Artist Profile pages
+- Offline Music Vault, Local MP3/FLAC scanner, SponsorBlock & 6 vivid app icons

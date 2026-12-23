@@ -14,11 +14,12 @@
 
 [![Version](https://img.shields.io/badge/Version-v1.0.0-D71921?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![Android](https://img.shields.io/badge/Android-6.0%2B_(SDK_23--37)-0A0A0C?style=for-the-badge&logo=android&logoColor=white)](https://github.com/adityasaini404/DotMelo/releases/latest)
+[![Obtainium](https://img.shields.io/badge/Obtainium-Auto--Updates-7C3AED?style=for-the-badge)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotwave.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D)
 [![R8 Shrunk](https://img.shields.io/badge/APK-5.5_MB_•_R8_%2B_ABI_Split-1F2937?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![License](https://img.shields.io/badge/License-GPL--3.0-111827?style=for-the-badge)](LICENSE)
 [![Open Source](https://img.shields.io/badge/100%25-FOSS%20%26%20Ad--Free-10B981?style=for-the-badge)](README.md)
 
-**[Official Website](https://adityasaini404.github.io/DotMelo/) · [Download APK (v1.0.0)](https://github.com/adityasaini404/DotMelo/releases/latest) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues) · [Request Feature](https://github.com/adityasaini404/DotMelo/issues)**
+**[Official Website](https://adityasaini404.github.io/DotMelo/) · [Download APK (v1.0.0)](https://github.com/adityasaini404/DotMelo/releases/latest) · [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotwave.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues)**
 
 </div>
 
@@ -128,18 +129,28 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 
 ---
 
-## Download & Installation (Multi-ABI APKs)
+## Download & Installation (Multiple Channels)
 
-Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + ABI splitting** (~5.5 MB each) to keep downloads fast and lightweight:
+### 1. Direct APK Download (v1.0.0)
+Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + ABI splitting** (~5.5 MB each):
 
-| APK Variant | Best For | Architecture | Download |
+| APK Variant | Best For | Architecture | Direct Download (`v1.0.0`) |
 | :--- | :--- | :--- | :--- |
-| **`arm64-v8a`** *(Recommended)* | Modern Android phones (2018+) — **Smallest & optimized** | 64-bit ARM | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
-| **`universal`** | Works on every Android phone & tablet | All ABIs | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
-| **`armeabi-v7a`** | Older 32-bit Android devices | 32-bit ARM | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
-| **`x86_64`** / **`x86`** | Android Emulators, ChromeOS & x86 tablets | x86 / 64-bit | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
+| **`arm64-v8a`** *(Recommended)* | Modern Android phones (2018+) — **Smallest & fastest** | 64-bit ARM | [Download arm64-v8a APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.0.0/DotMelo-v1.0.0-arm64-v8a.apk) |
+| **`universal`** | Works on every Android phone & tablet | All ABIs | [Download Universal APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.0.0/DotMelo-v1.0.0-universal.apk) |
+| **`armeabi-v7a`** | Older 32-bit Android devices | 32-bit ARM | [Download armeabi-v7a APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.0.0/DotMelo-v1.0.0-armeabi-v7a.apk) |
+| **`x86_64`** / **`x86`** | Android Emulators, ChromeOS & x86 tablets | x86 / 64-bit | [x86_64](https://github.com/adityasaini404/DotMelo/releases/download/v1.0.0/DotMelo-v1.0.0-x86_64.apk) · [x86](https://github.com/adityasaini404/DotMelo/releases/download/v1.0.0/DotMelo-v1.0.0-x86.apk) |
 
-Or grab the one-click download from the **[Official Website](https://adityasaini404.github.io/DotMelo/#download)**.
+### 2. Official Website & Releases Mirror
+- **Official Website:** **[adityasaini404.github.io/DotMelo/#download](https://adityasaini404.github.io/DotMelo/#download)** *(auto-detects latest release sizes & direct links)*
+- **GitHub Releases Archive + SHA-256 Checksums:** **[GitHub Releases](https://github.com/adityasaini404/DotMelo/releases)**
+
+### 3. Automatic Updates via Obtainium
+Get notified automatically whenever a new DotMelo release drops:
+1. Install **[Obtainium](https://github.com/ImranR98/Obtainium/releases/latest)** on your Android phone.
+2. Tap **[Add DotMelo to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotwave.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D)** *(or paste `https://github.com/adityasaini404/DotMelo` inside Obtainium → **Add App**)*.
+
+> Fastlane app metadata (`fastlane/metadata/android/en-US/`) is bundled in the repository for F-Droid / IzzyOnDroid app directory compatibility.
 
 ---
 

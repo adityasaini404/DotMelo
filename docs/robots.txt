@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://adityasaini404.github.io/DotMelo/sitemap.xml

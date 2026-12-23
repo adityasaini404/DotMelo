@@ -1,0 +1,9 @@
+**DotMelo** is a free, open-source, ad-free Android music and music-video player combining Nothing OS dot-matrix minimalism with Material 3 Expressive customization.
+
+### Features
+- **Multi-Source Discovery:** Search & stream across YouTube Music, JioSaavn, Spotify editorial playlists, Apple Music charts, Audius, and local device audio (MP3 / M4A / FLAC).
+- **1080p HD Video Reels & Cinema Mode:** Vertical swipeable music reels with Full Frame / Crop toggle, bitrate lock, Picture-in-Picture landscape player, and on-device WebView BotGuard & HLS fallback.
+- **Audio Lab 2.0 (Media3 DSP):** 8D Spatial Stereo Stage Widener, 5-band Equalizer presets, Sub-Bass Boost, Loudness Enhancer, crossfade transitions, and Slowed + Chill / Nightcore presets.
+- **5-Provider Synchronized Lyrics & Song DNA:** Timestamped lyrics from LRCLIB, SimpMusic, BetterLyrics (TTML), YouLyPlus, and JioSaavn, plus Wikipedia-powered Song DNA stories and full Artist Profile pages.
+- **SponsorBlock & Private Stats:** Auto-skip non-music intros/outros and track listening stats privately on-device.
+- **Deep Customization:** 6 Home layouts, Nothing Dark/Light + Custom Theme Studio, animated sleep timer, offline audio vault, and 6 vivid launcher icons.

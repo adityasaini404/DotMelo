@@ -195,3 +195,42 @@ if (copyBtn && cloneCmdEl) {
     }
   });
 }
+
+// Copy repo URL for Obtainium / third-party updaters
+const copyRepoUrlBtn = document.getElementById("copyRepoUrlBtn");
+if (copyRepoUrlBtn) {
+  copyRepoUrlBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(repoUrl);
+      copyRepoUrlBtn.textContent = "Repo Copied ✓";
+      setTimeout(() => { copyRepoUrlBtn.textContent = "Copy Repo Link"; }, 1800);
+    } catch (_) {
+      copyRepoUrlBtn.textContent = repoUrl;
+    }
+  });
+}
+
+// Native Share / Copy Official Website Link
+const shareAppBtn = document.getElementById("shareAppBtn");
+if (shareAppBtn) {
+  shareAppBtn.addEventListener("click", async () => {
+    const shareUrl = `https://${owner}.github.io/${repo}/`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "DotMelo — Open-Source Music & HD Video Player",
+          text: "Download DotMelo (ad-free Nothing OS dot-matrix music & 1080p HD reel player for Android)",
+          url: shareUrl
+        });
+        return;
+      } catch (_) {}
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      shareAppBtn.textContent = "Link Copied ✓";
+      setTimeout(() => { shareAppBtn.textContent = "Share ↗"; }, 1800);
+    } catch (_) {
+      shareAppBtn.textContent = "Copy URL";
+    }
+  });
+}
