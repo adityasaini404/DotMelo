@@ -14,12 +14,12 @@
 
 [![Version](https://img.shields.io/badge/Version-v1.0.0-D71921?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![Android](https://img.shields.io/badge/Android-6.0%2B_(SDK_23--37)-0A0A0C?style=for-the-badge&logo=android&logoColor=white)](https://github.com/adityasaini404/DotMelo/releases/latest)
-[![Obtainium](https://img.shields.io/badge/Obtainium-Auto--Updates-7C3AED?style=for-the-badge)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotwave.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D)
+[![Obtainium](https://img.shields.io/badge/Obtainium-Auto--Updates-7C3AED?style=for-the-badge)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D)
 [![R8 Shrunk](https://img.shields.io/badge/APK-5.5_MB_•_R8_%2B_ABI_Split-1F2937?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![License](https://img.shields.io/badge/License-GPL--3.0-111827?style=for-the-badge)](LICENSE)
 [![Open Source](https://img.shields.io/badge/100%25-FOSS%20%26%20Ad--Free-10B981?style=for-the-badge)](README.md)
 
-**[Official Website](https://adityasaini404.github.io/DotMelo/) · [Download APK (v1.0.0)](https://github.com/adityasaini404/DotMelo/releases/latest) · [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotwave.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues)**
+**[Official Website](https://adityasaini404.github.io/DotMelo/) · [Download APK (v1.0.0)](https://github.com/adityasaini404/DotMelo/releases/latest) · [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues)**
 
 </div>
 
@@ -27,7 +27,7 @@
 
 ## Overview
 
-**DotMelo** (`com.dotwave.music`) is a free, open-source, zero-tracker Android music & music-video player fusing **Nothing OS dot-matrix minimalism** with **Material 3 Expressive** dynamics and multi-platform catalog discovery.
+**DotMelo** (`com.dotmelo.music`) is a free, open-source, zero-tracker Android music & music-video player fusing **Nothing OS dot-matrix minimalism** with **Material 3 Expressive** dynamics and multi-platform catalog discovery.
 
 Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or **Fullscreen Landscape HD Video**, customize your entire studio theme & launcher icon, explore **Song DNA** backstories, and tune your sound in **Audio Lab 2.0** — completely ad-free.
 
@@ -148,7 +148,7 @@ Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + A
 ### 3. Automatic Updates via Obtainium
 Get notified automatically whenever a new DotMelo release drops:
 1. Install **[Obtainium](https://github.com/ImranR98/Obtainium/releases/latest)** on your Android phone.
-2. Tap **[Add DotMelo to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotwave.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D)** *(or paste `https://github.com/adityasaini404/DotMelo` inside Obtainium → **Add App**)*.
+2. Tap **[Add DotMelo to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D)** *(or paste `https://github.com/adityasaini404/DotMelo` inside Obtainium → **Add App**)*.
 
 > Fastlane app metadata (`fastlane/metadata/android/en-US/`) is bundled in the repository for F-Droid / IzzyOnDroid app directory compatibility.
 

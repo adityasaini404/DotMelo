@@ -1,9 +1,6 @@
-name: Build & Publish Multi-ABI Release APKs
+name: Build & Publish Multi-ABI Release APKs (Manual Dispatch)
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
@@ -40,9 +37,6 @@ jobs:
         id: meta
         run: |
           TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="${{ github.ref_name }}"
-          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Build R8 Shrunk & Multi-ABI Release APKs

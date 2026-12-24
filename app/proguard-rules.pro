@@ -11,25 +11,25 @@
 }
 
 # Manifest components & launcher aliases
--keep class com.dotwave.music.OttApp {
+-keep class com.dotmelo.music.OttApp {
     public <init>();
 }
--keep class com.dotwave.music.ui.MainActivity {
+-keep class com.dotmelo.music.ui.MainActivity {
     public <init>();
 }
--keep class com.dotwave.music.music.MusicPlayerActivity {
+-keep class com.dotmelo.music.music.MusicPlayerActivity {
     public <init>();
 }
--keep class com.dotwave.music.music.MusicVideoActivity {
+-keep class com.dotmelo.music.music.MusicVideoActivity {
     public <init>();
 }
--keep class com.dotwave.music.music.MusicFlowActivity {
+-keep class com.dotmelo.music.music.MusicFlowActivity {
     public <init>();
 }
--keep class com.dotwave.music.music.ArtistProfileActivity {
+-keep class com.dotmelo.music.music.ArtistProfileActivity {
     public <init>();
 }
--keep class com.dotwave.music.music.MusicPlaybackService {
+-keep class com.dotmelo.music.music.MusicPlaybackService {
     public <init>();
 }
 
@@ -55,16 +55,16 @@
     java.lang.Object writeReplace();
     java.lang.Object readResolve();
 }
--keep class com.dotwave.music.music.MusicTrack { *; }
--keep class com.dotwave.music.music.MusicAlbum { *; }
--keep class com.dotwave.music.music.MusicArtist { *; }
--keep class com.dotwave.music.music.MusicCollection { *; }
--keep class com.dotwave.music.music.LyricLine { *; }
--keep class com.dotwave.music.music.LyricsData { *; }
--keep class com.dotwave.music.music.MusicVideoActivity$VideoOptionPayload { *; }
--keep class com.dotwave.music.music.YouTubeNewPipeSource$VideoQualityOption { *; }
--keep class com.dotwave.music.download.DownloadQualityOption { *; }
--keep class com.dotwave.music.data.** { *; }
+-keep class com.dotmelo.music.music.MusicTrack { *; }
+-keep class com.dotmelo.music.music.MusicAlbum { *; }
+-keep class com.dotmelo.music.music.MusicArtist { *; }
+-keep class com.dotmelo.music.music.MusicCollection { *; }
+-keep class com.dotmelo.music.music.LyricLine { *; }
+-keep class com.dotmelo.music.music.LyricsData { *; }
+-keep class com.dotmelo.music.music.MusicVideoActivity$VideoOptionPayload { *; }
+-keep class com.dotmelo.music.music.YouTubeNewPipeSource$VideoQualityOption { *; }
+-keep class com.dotmelo.music.download.DownloadQualityOption { *; }
+-keep class com.dotmelo.music.data.** { *; }
 
 # NewPipeExtractor, NanoJSON & Mozilla Rhino JS engine rules
 -keep class org.schabi.newpipe.** { *; }
