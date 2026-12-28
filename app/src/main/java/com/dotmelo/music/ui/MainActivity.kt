@@ -328,6 +328,10 @@ class MainActivity : AppCompatActivity() {
         )
         binding.bottomNav.itemIconTintList = navTint
         binding.bottomNav.itemTextColor = navTint
+        binding.bottomNav.itemActiveIndicatorColor = ColorStateList.valueOf(
+            ColorUtils.setAlphaComponent(mt.accentColor, if (mt.isLight) 32 else 46)
+        )
+        binding.bottomNav.isItemActiveIndicatorEnabled = effectiveBottom != "monolith_bar"
 
         applyMusicMiniPlayerTheme(mt, density)
         if (miniDynamicAccent != 0) applyDynamicMiniTint(miniDynamicAccent)

@@ -1,6 +1,9 @@
 package com.dotmelo.music
 
+import com.dotmelo.music.music.MusicRepository
+import com.dotmelo.music.music.MusicTrack
 import com.dotmelo.music.music.PartyRoomManager
+import com.dotmelo.music.music.YouTubeNewPipeSource
 import com.dotmelo.music.utils.AppUpdateManager
 import com.dotmelo.music.utils.RegionNetworkHelper
 import org.junit.Assert.assertEquals
@@ -48,5 +51,31 @@ class DotMeloCoreUnitTest {
         val iso = RegionNetworkHelper.getCountryCode(null)
         assertEquals(2, iso.length)
         assertTrue(iso.all { it in 'a'..'z' })
+    }
+
+    @Test
+    fun testHindiStrictQueueLanguageAndHdThumbs() {
+        val hindi = MusicTrack(id = "h1", title = "Tum Hi Aana", artist = "Jubin Nautiyal, Payal Dev")
+        val hindi2 = MusicTrack(id = "h2", title = "Kesariya", artist = "Pritam, Arijit Singh")
+        val hindi3 = MusicTrack(id = "h3", title = "Apna Bana Le", artist = "Arijit Singh")
+        val tamil = MusicTrack(id = "t1", title = "Why This Kolaveri", artist = "Anirudh Ravichander, Dhanush")
+        val telugu = MusicTrack(id = "te1", title = "Pushpa Theme", artist = "Devi Sri Prasad, Allu Arjun")
+
+        assertEquals("hindi", MusicRepository.inferTrackLanguage(hindi))
+        assertEquals("tamil", MusicRepository.inferTrackLanguage(tamil))
+        assertEquals("telugu", MusicRepository.inferTrackLanguage(telugu))
+
+        val filtered = MusicRepository.filterTracksForStrictLanguage(
+            "hindi",
+            listOf(hindi, tamil, hindi2, telugu, hindi3)
+        )
+        assertTrue(filtered.any { it.id == "h1" })
+        assertTrue(filtered.any { it.id == "h2" })
+        assertFalse("South track must not pollute Hindi strict radio", filtered.any { it.id == "t1" || it.id == "te1" })
+
+        val ytHd = YouTubeNewPipeSource.upgradeThumbUrl("https://i.ytimg.com/vi/abc123def45/hqdefault.jpg")
+        assertTrue(ytHd.endsWith("/maxresdefault.jpg"))
+        val gHd = YouTubeNewPipeSource.upgradeThumbUrl("https://lh3.googleusercontent.com/xyz=w120-h120-l90-rj")
+        assertTrue(gHd.contains("=w800-h800-l90-rj"))
     }
 }

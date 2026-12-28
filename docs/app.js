@@ -69,14 +69,15 @@ async function hydrateLatestRelease() {
     if (versionPill) versionPill.textContent = `Latest: ${tag}`;
     if (heroVersionTag) heroVersionTag.textContent = tag;
 
-    const findApk = (abi) =>
+    const findAsset = (abi) =>
       assets.find((a) => {
         const name = (a.name || "").toLowerCase();
+        if (abi.endsWith(".exe")) return name.endsWith(".exe") && name.includes("windows");
         return name.endsWith(".apk") && name.includes(abi.toLowerCase());
       });
 
-    const arm64Asset = findApk("arm64-v8a");
-    const universalAsset = findApk("universal") || assets.find((a) => (a.name || "").toLowerCase().endsWith(".apk"));
+    const arm64Asset = findAsset("arm64-v8a");
+    const universalAsset = findAsset("universal") || assets.find((a) => (a.name || "").toLowerCase().endsWith(".apk"));
     const primaryAsset = arm64Asset || universalAsset;
 
     if (primaryAsset) {
@@ -92,14 +93,15 @@ async function hydrateLatestRelease() {
 
     abiCards.forEach((card) => {
       const abi = card.dataset.abi;
-      const asset = findApk(abi);
+      if (!abi) return;
+      const asset = findAsset(abi);
       const sizeEl = card.querySelector("[data-abi-size]");
       if (asset) {
         card.href = asset.browser_download_url;
         card.setAttribute("download", asset.name);
         if (sizeEl) {
           const mb = (asset.size / (1024 * 1024)).toFixed(1);
-          sizeEl.textContent = `${mb} MB ⬇`;
+          sizeEl.textContent = asset.name.endsWith(".exe") ? `${mb} MB .EXE ⬇` : `${mb} MB ⬇`;
         }
       } else {
         card.href = releasesPageUrl;
@@ -218,8 +220,8 @@ if (shareAppBtn) {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "DotMelo — Open-Source Music & HD Video Player",
-          text: "Download DotMelo (ad-free Nothing OS dot-matrix music & 1080p HD reel player for Android)",
+          title: "DotMelo — Open-Source Music for Android, Windows & Web",
+          text: "Download DotMelo for Android (.apk), Windows Laptop (.exe) or open the live Web & Party Player:",
           url: shareUrl
         });
         return;

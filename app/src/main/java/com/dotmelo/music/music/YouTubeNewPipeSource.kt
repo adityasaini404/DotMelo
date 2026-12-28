@@ -126,6 +126,22 @@ object YouTubeNewPipeSource {
         return b.build()
     }
 
+    fun upgradeThumbUrl(rawUrl: String, vid: String = ""): String {
+        val u = rawUrl.trim()
+        if (u.contains("googleusercontent.com", true) || u.contains("ggpht.com", true)) {
+            return u.replace(Regex("""=[ws]\d+(?:-h\d+)?[^&?]*"""), "=w800-h800-l90-rj")
+        }
+        if (u.contains("ytimg.com/vi/", true)) {
+            return u
+                .replace("/default.jpg", "/maxresdefault.jpg")
+                .replace("/mqdefault.jpg", "/maxresdefault.jpg")
+                .replace("/hqdefault.jpg", "/maxresdefault.jpg")
+                .replace("/sddefault.jpg", "/maxresdefault.jpg")
+        }
+        if (u.isNotBlank()) return u
+        return if (vid.isNotBlank()) "https://i.ytimg.com/vi/$vid/maxresdefault.jpg" else ""
+    }
+
     fun warmUp() {
         ensureInit()
         getVisitorData()
@@ -156,11 +172,12 @@ object YouTubeNewPipeSource {
             .take(limit)
             .map { item ->
                 val vid = extractVideoId(item.url)
-                val thumb = item.thumbnails
+                val rawThumb = item.thumbnails
                     .maxByOrNull { it.width * it.height }
                     ?.url
                     ?.takeIf { it.isNotBlank() }
-                    ?: if (vid.isNotBlank()) "https://i.ytimg.com/vi/$vid/hqdefault.jpg" else ""
+                    .orEmpty()
+                val thumb = upgradeThumbUrl(rawThumb, vid)
                 MusicTrack(
                     id = if (vid.isNotBlank()) "yt_$vid" else "yt_${item.url.hashCode()}",
                     title = item.name.orEmpty().trim().ifBlank { "Music Video" },
@@ -227,7 +244,7 @@ object YouTubeNewPipeSource {
                         artist = "YouTube",
                         album = "Music Video",
                         durationSec = durSec,
-                        imageUrl = "https://i.ytimg.com/vi/$vid/hqdefault.jpg",
+                        imageUrl = upgradeThumbUrl("", vid),
                         youtubeUrl = "https://www.youtube.com/watch?v=$vid",
                         sourceTag = "YT VIDEO"
                     )
@@ -347,11 +364,12 @@ object YouTubeNewPipeSource {
             .take(limit)
             .map { item ->
                 val vid = extractVideoId(item.url)
-                val thumb = item.thumbnails
+                val rawThumb = item.thumbnails
                     .maxByOrNull { it.width * it.height }
                     ?.url
                     ?.takeIf { it.isNotBlank() }
-                    ?: if (vid.isNotBlank()) "https://i.ytimg.com/vi/$vid/hqdefault.jpg" else ""
+                    .orEmpty()
+                val thumb = upgradeThumbUrl(rawThumb, vid)
                 MusicTrack(
                     id = if (vid.isNotBlank()) "yt_$vid" else "yt_${item.url.hashCode()}",
                     title = item.name.orEmpty().trim().ifBlank { "YouTube Track" },
@@ -411,7 +429,7 @@ object YouTubeNewPipeSource {
                         artist = "YouTube Music",
                         album = "YouTube Music",
                         durationSec = 0,
-                        imageUrl = "https://i.ytimg.com/vi/$vid/hqdefault.jpg",
+                        imageUrl = upgradeThumbUrl("", vid),
                         youtubeUrl = "https://www.youtube.com/watch?v=$vid",
                         sourceTag = "YT Music"
                     )
@@ -704,13 +722,21 @@ object YouTubeNewPipeSource {
             if (direct.isNotEmpty()) return direct
         }
         val cleanTitle = title.replace(Regex("""\([^)]*\)|\[[^\]]*]"""), "").trim()
-        val rawArtist = artist.substringBefore(",").trim()
+        val ultraCleanTitle = cleanTitle
+            .substringBefore(" - ")
+            .substringBefore(" | ")
+            .replace(Regex("""(?i)\b(feat\.?|ft\.?|remix|reprise|lofi|slowed|reverb|unplugged)\b.*"""), "")
+            .trim()
+            .ifBlank { cleanTitle }
+        val rawArtist = artist.substringBefore(",").substringBefore("&").trim()
         val cleanArtist = if (rawArtist.equals("Spotify Artist", true) ||
             rawArtist.equals("Device Artist", true) ||
             rawArtist.equals("Unknown", true) ||
-            rawArtist.equals("Various Artists", true)
+            rawArtist.equals("Various Artists", true) ||
+            rawArtist.equals("YouTube", true)
         ) "" else rawArtist
         val q = listOf(cleanTitle, cleanArtist).filter { it.isNotBlank() }.joinToString(" ")
+        val altQ = listOf(ultraCleanTitle, cleanArtist).filter { it.isNotBlank() }.joinToString(" ")
         if (q.isBlank()) {
             return if (existingYoutubeUrl.isNotBlank()) resolveVideoStreams(existingYoutubeUrl, allowWebViewFallback = true) else emptyList()
         }
@@ -738,22 +764,28 @@ object YouTubeNewPipeSource {
             val streams = resolveVideoStreams(v.youtubeUrl, allowWebViewFallback = false)
             if (streams.isNotEmpty()) return streams
         }
-        val videos = if (webDirect.isEmpty()) rankCandidates(searchMusicVideos(q, limit = 5)) else emptyList()
+        val altWeb = if (altQ != q || webDirect.isEmpty()) {
+            rankCandidates(searchVideosViaWebInnerTube("$altQ full video song", limit = 5))
+        } else emptyList()
+        for (v in altWeb.take(3)) {
+            val streams = resolveVideoStreams(v.youtubeUrl, allowWebViewFallback = false)
+            if (streams.isNotEmpty()) return streams
+        }
+        val videos = rankCandidates(searchMusicVideos(altQ.ifBlank { q }, limit = 5))
         for (v in videos.take(3)) {
             val streams = resolveVideoStreams(v.youtubeUrl, allowWebViewFallback = false)
             if (streams.isNotEmpty()) return streams
         }
-        val bestCandidateUrl = existingYoutubeUrl.ifBlank {
-            webDirect.firstOrNull()?.youtubeUrl
-                ?: videos.firstOrNull()?.youtubeUrl
-                ?: searchSongs(q, limit = 3).firstOrNull()?.youtubeUrl
-                ?: if (cleanTitle.isNotBlank() && cleanTitle != q) {
-                    searchVideosViaWebInnerTube("$cleanTitle full official video", limit = 2).firstOrNull()?.youtubeUrl
-                        ?: searchSongs(cleanTitle, limit = 1).firstOrNull()?.youtubeUrl
-                } else null
-        }.orEmpty()
-        if (bestCandidateUrl.isNotBlank()) {
-            val wvStreams = resolveVideoStreams(bestCandidateUrl, allowWebViewFallback = true)
+        val wvCandidates = listOfNotNull(
+            existingYoutubeUrl.takeIf { it.isNotBlank() },
+            webDirect.firstOrNull()?.youtubeUrl,
+            altWeb.firstOrNull()?.youtubeUrl,
+            videos.firstOrNull()?.youtubeUrl,
+            searchSongs(altQ.ifBlank { q }, limit = 2).firstOrNull()?.youtubeUrl,
+            if (ultraCleanTitle.isNotBlank()) searchVideosViaWebInnerTube("$ultraCleanTitle official video", limit = 2).firstOrNull()?.youtubeUrl else null
+        ).distinct().take(2)
+        for (candUrl in wvCandidates) {
+            val wvStreams = resolveVideoStreams(candUrl, allowWebViewFallback = true)
             if (wvStreams.isNotEmpty()) return wvStreams
         }
         return emptyList()

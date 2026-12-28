@@ -352,11 +352,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicDetailSub.text = "${visibleTracks.size} tracks • Mini-player active"
         binding.musicTracksTitle.text = "All Songs (${visibleTracks.size})"
         val leadImg = visibleTracks.firstOrNull()?.imageUrl.orEmpty()
-        binding.musicDetailArt.load(leadImg) {
-            crossfade(true)
-            placeholder(R.drawable.ic_music)
-            error(R.drawable.ic_music)
-        }
+        binding.musicDetailArt.loadHdArtwork(leadImg, R.drawable.ic_music, MusicThemeManager.current(requireContext()).accentColor)
         showTracks(visibleTracks)
         binding.musicScroll.post { binding.musicScroll.smoothScrollTo(0, 0) }
     }
@@ -666,6 +662,11 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
         }
         binding.musicDlWifiChip.setTextColor(if (wifiOn) ctaText else theme.primaryTextColor)
+
+        binding.musicDlStorageBar.progressTintList = ColorStateList.valueOf(theme.accentColor)
+        binding.musicDlStorageBar.progressBackgroundTintList = ColorStateList.valueOf(
+            ColorUtils.setAlphaComponent(theme.strokeColor, 140)
+        )
 
         val skRadius = if (theme.uiArchitecture == "material_you") 26f else if (theme.isNothingMono) 14f else 22f
         binding.skelHero.cornerDp = skRadius
@@ -1634,7 +1635,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicDetailSecondaryBtn.isVisible = true
         binding.musicDetailSecondaryBtn.text = "Manage"
         val art = pl.tracks.firstOrNull()?.imageUrl.orEmpty()
-        binding.musicDetailArt.load(art) { crossfade(true); placeholder(R.drawable.ic_music); error(R.drawable.ic_music) }
+        binding.musicDetailArt.loadHdArtwork(art, R.drawable.ic_music, MusicThemeManager.current(requireContext()).accentColor)
         showTracks(pl.tracks)
         binding.musicScroll.post { binding.musicScroll.smoothScrollTo(0, 0) }
     }
@@ -1970,6 +1971,80 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         clean.removeAllViews()
         clean.isVisible = true
 
+        var rowIndex = 0
+        fun animateSettingsRow(v: View) {
+            if (MusicThemeManager.isReducedMotion(ctx)) return
+            v.alpha = 0f
+            v.translationY = 10f * dp
+            v.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay((rowIndex++ * 18L).coerceAtMost(180L))
+                .setDuration(220L)
+                .start()
+        }
+
+        // Studio Overview Banner Card inside Settings
+        val overviewCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
+            background = if (activeTheme.isNothingMono) {
+                MusicThemeManager.dotCardDrawable(activeTheme, 20f, dp, highlighted = true)
+            } else {
+                MusicThemeManager.cardDrawable(activeTheme, 20f, dp, highlighted = true)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (10 * dp).toInt() }
+        }
+        val ovHeader = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val ovInfo = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        ovInfo.addView(TextView(ctx).apply {
+            text = "DOTMELO STUDIO v${BuildConfig.VERSION_NAME}"
+            textSize = 11f
+            letterSpacing = 0.08f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(activeTheme.accentColor)
+        })
+        val familyName = MusicThemeManager.appLayouts.firstOrNull { it.first == MusicThemeManager.getHomeLayout(ctx) }?.second ?: "DotMatrix OS"
+        ovInfo.addView(TextView(ctx).apply {
+            text = "$familyName • ${activeTheme.name}"
+            textSize = 15.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(activeTheme.primaryTextColor)
+            setPadding(0, (2 * dp).toInt(), 0, (2 * dp).toInt())
+        })
+        ovInfo.addView(TextView(ctx).apply {
+            text = RegionNetworkHelper.getRegionDisplayLabel(ctx)
+            textSize = 11.5f
+            setTextColor(activeTheme.mutedTextColor)
+        })
+        val shareQuickBtn = TextView(ctx).apply {
+            text = "↗ Share App"
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(MusicThemeManager.ctaTextColor(activeTheme))
+            background = MusicThemeManager.ctaDrawable(activeTheme, 16f, dp)
+            setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
+            setOnClickListener {
+                MusicHaptics.confirm(it)
+                DotWaveDialogs.showPlatformShareDialog(ctx)
+            }
+        }
+        ovHeader.addView(ovInfo)
+        ovHeader.addView(shareQuickBtn)
+        overviewCard.addView(ovHeader)
+        animateSettingsRow(overviewCard)
+        clean.addView(overviewCard)
+
         fun addSectionHeader(title: String) {
             clean.addView(TextView(ctx).apply {
                 text = title
@@ -1978,19 +2053,38 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 typeface = if (activeTheme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(activeTheme.accentColor)
-                setPadding((4 * dp).toInt(), (14 * dp).toInt(), 0, (8 * dp).toInt())
+                setPadding((4 * dp).toInt(), (12 * dp).toInt(), 0, (7 * dp).toInt())
             })
+        }
+
+        fun iconSymbolForSetting(title: String): String = when {
+            title.contains("Appearance", true) -> "◐"
+            title.contains("Theme", true) -> "◈"
+            title.contains("Icon", true) -> "◉"
+            title.contains("Language", true) -> "आ"
+            title.contains("Region", true) -> "⌖"
+            title.contains("Party", true) -> "✦"
+            title.contains("Bottom", true) -> "▭"
+            title.contains("SeekBar", true) -> "⋯"
+            title.contains("Quality", true) -> "♫"
+            title.contains("Equalizer", true) -> "⌬"
+            title.contains("Timer", true) -> "◷"
+            title.contains("Share", true) -> "↗"
+            title.contains("Laptop", true) || title.contains("PC", true) -> "⌘"
+            title.contains("Download", true) -> "↓"
+            title.contains("Update", true) -> "↻"
+            else -> "⚙"
         }
 
         fun addDialogRow(title: String, valueText: String, onClick: () -> Unit) {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding((14 * dp).toInt(), (13 * dp).toInt(), (14 * dp).toInt(), (13 * dp).toInt())
+                setPadding((12 * dp).toInt(), (11 * dp).toInt(), (14 * dp).toInt(), (11 * dp).toInt())
                 background = if (activeTheme.isNothingMono) {
-                    MusicThemeManager.dotCardDrawable(activeTheme, 16f, dp)
+                    MusicThemeManager.dotCardDrawable(activeTheme, 17f, dp)
                 } else {
-                    MusicThemeManager.cardDrawable(activeTheme, 16f, dp)
+                    MusicThemeManager.cardDrawable(activeTheme, 17f, dp)
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1998,7 +2092,26 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 ).apply { bottomMargin = (8 * dp).toInt() }
                 setOnClickListener {
                     MusicHaptics.tick(it)
+                    it.animate().scaleX(0.98f).scaleY(0.98f).setDuration(75L).withEndAction {
+                        it.animate().scaleX(1f).scaleY(1f).setDuration(140L).start()
+                    }.start()
                     onClick()
+                }
+            }
+            val iconBadge = TextView(ctx).apply {
+                text = iconSymbolForSetting(title)
+                gravity = Gravity.CENTER
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(activeTheme.accentColor)
+                background = MusicThemeManager.pillDrawable(
+                    ColorUtils.setAlphaComponent(activeTheme.accentColor, if (activeTheme.isLight) 24 else 38),
+                    ColorUtils.setAlphaComponent(activeTheme.accentColor, 85),
+                    12f,
+                    dp
+                )
+                layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()).apply {
+                    marginEnd = (12 * dp).toInt()
                 }
             }
             val col = LinearLayout(ctx).apply {
@@ -2016,12 +2129,14 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 textSize = 11.5f
                 setTextColor(activeTheme.mutedTextColor)
             })
+            row.addView(iconBadge)
             row.addView(col)
             row.addView(TextView(ctx).apply {
                 text = "›"
-                textSize = 18f
+                textSize = 19f
                 setTextColor(activeTheme.accentColor)
             })
+            animateSettingsRow(row)
             clean.addView(row)
         }
 
@@ -2252,6 +2367,40 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             "Keep music flowing when queue ends",
             MusicThemeManager.isAutoplaySimilar(ctx)
         ) { MusicThemeManager.setAutoplaySimilar(ctx, it) }
+
+        addSectionHeader("MULTI-PLATFORM, LAPTOP & SHARING")
+
+        addDialogRow("Share DotMelo (Android, Windows & Web)", "Send APK, .exe Laptop App or Web Player invite links") {
+            DotWaveDialogs.showPlatformShareDialog(ctx)
+        }
+
+        addDialogRow("Laptop / Windows PC App (.exe & Web)", "Run DotMelo on Laptop & sync Party Rooms with your phone") {
+            DotWaveDialogs.showSingleChoiceDialog(
+                ctx = ctx,
+                title = "DotMelo for Laptop / PC",
+                subtitle = "Choose how to run DotMelo on your Windows, Mac, or Linux laptop:",
+                options = listOf(
+                    DotWaveDialogs.ChoiceOption("web", "Open Web Player & Party (Any OS)", "https://adityasaini404.github.io/DotMelo/player.html"),
+                    DotWaveDialogs.ChoiceOption("exe", "Get Windows Laptop App (.exe)", "Standalone CORS-free desktop app with Party sync"),
+                    DotWaveDialogs.ChoiceOption("share", "Share Links to Your Laptop / Friends", "Copy or send Android / Windows / Web links")
+                ),
+                selectedId = "web"
+            ) { chosen ->
+                when (chosen.id) {
+                    "web" -> {
+                        runCatching {
+                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://adityasaini404.github.io/DotMelo/player.html")))
+                        }
+                    }
+                    "exe" -> {
+                        runCatching {
+                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/adityasaini404/DotMelo/releases/latest")))
+                        }
+                    }
+                    else -> DotWaveDialogs.showPlatformShareDialog(ctx)
+                }
+            }
+        }
 
         addSectionHeader("STORAGE & APP")
 
@@ -2986,20 +3135,6 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val dp = resources.displayMetrics.density
         binding.musicChipsRow.removeAllViews()
 
-        // Circular Shuffle / Random Playlist Mix Chip first (like Echo screenshot)
-        val randBtn = ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_shuffle)
-            imageTintList = ColorStateList.valueOf(MusicThemeManager.ctaTextColor(theme))
-            setPadding((9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt())
-            background = MusicThemeManager.ctaDrawable(theme, 18f, dp)
-            layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()).apply {
-                marginEnd = (8 * dp).toInt()
-            }
-            contentDescription = "Random Song / Surprise Playlist"
-            setOnClickListener { playRandomPlaylistMix() }
-        }
-        binding.musicChipsRow.addView(randBtn)
-
         val baseMoods = when (sourceFilter) {
             MusicSourceFilter.YOUTUBE -> ytMoods
             MusicSourceFilter.SPOTIFY -> spMoods
@@ -3643,6 +3778,10 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             val stat = StatFs(ctx.filesDir.absolutePath)
             stat.availableBytes
         }.getOrDefault(0L)
+        val pctUsed = if (freeBytes + usedBytes > 0L) {
+            ((usedBytes * 100L) / (freeBytes + usedBytes)).toInt().coerceIn(if (completed.isNotEmpty()) 6 else 0, 100)
+        } else 0
+        binding.musicDlStorageBar.progress = pctUsed
         binding.musicDlStorageSub.text = "${completed.size} offline songs • ${Formatter.formatShortFileSize(ctx, usedBytes)} used • ${Formatter.formatShortFileSize(ctx, freeBytes)} free"
 
         // Render live queue / failed items card list
@@ -4377,11 +4516,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                     MusicPlayerController.getLikedTracks(it)
                 )
             }
-            binding.musicStripArt.load(lead.imageUrl) {
-                crossfade(true)
-                placeholder(R.drawable.ic_music)
-                error(R.drawable.ic_music)
-            }
+            binding.musicStripArt.loadHdArtwork(lead.imageUrl, R.drawable.ic_music, MusicThemeManager.current(requireContext()).accentColor)
             binding.musicStripSub.text = if (taste != null) {
                 "MADE FOR YOU • ${taste.topMoodLabel.uppercase()}"
             } else {
@@ -4576,11 +4711,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicTracksTitle.text = col.title
         binding.musicDetailSecondaryBtn.isVisible = true
         binding.musicDetailSecondaryBtn.text = "Download All"
-        binding.musicDetailArt.load(col.imageUrl) {
-            crossfade(true)
-            placeholder(R.drawable.ic_music)
-            error(R.drawable.ic_music)
-        }
+        binding.musicDetailArt.loadHdArtwork(col.imageUrl, R.drawable.ic_music, MusicThemeManager.current(requireContext()).accentColor)
         visibleTracks = emptyList()
         trackAdapter.update(emptyList())
         binding.musicProgress.isVisible = true

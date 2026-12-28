@@ -426,27 +426,35 @@ object MusicPlayerController {
             val cleanArtist = seed.artist.substringBefore(",").trim()
                 .takeIf { !it.equals("Unknown", true) && !it.equals("Spotify Artist", true) && !it.equals("YouTube", true) }
                 .orEmpty()
-            val langs = MusicThemeManager.getMusicLanguages(app).filter { it != "all" }
-            val langTag = langs.firstOrNull().orEmpty()
+            val userLangs = MusicThemeManager.getMusicLanguages(app).filter { it != "all" }
+            val seedLang = MusicRepository.inferTrackLanguage(seed)
+            val effectiveLang = seedLang ?: userLangs.firstOrNull().orEmpty()
             val baseSeedQuery = listOf(cleanTitle, cleanArtist).filter { it.isNotBlank() }.joinToString(" ")
-            val artistQuery = listOf(cleanArtist.ifBlank { cleanTitle }, langTag, "hits")
+            val artistQuery = listOf(cleanArtist.ifBlank { cleanTitle }, effectiveLang, if (effectiveLang == "hindi") "bollywood songs" else "hits")
                 .filter { it.isNotBlank() }
                 .joinToString(" ")
             if (baseSeedQuery.isBlank() && artistQuery.isBlank()) return@launch
             val ytRadio = runCatching {
-                YouTubeNewPipeSource.searchSongs("${baseSeedQuery.ifBlank { artistQuery }} $langTag", 12)
+                YouTubeNewPipeSource.searchSongs("${baseSeedQuery.ifBlank { artistQuery }} $effectiveLang", 12)
             }.getOrDefault(emptyList())
             val catalogRadio = runCatching {
                 val similarByArtist = if (cleanArtist.isNotBlank()) {
-                    MusicRepository.searchTracks("$cleanArtist $langTag", limit = 12)
+                    MusicRepository.searchTracks("$cleanArtist $effectiveLang", limit = 12)
                 } else emptyList()
                 val similarByTitle = MusicRepository.searchTracks(artistQuery, limit = 12)
                 (similarByArtist + similarByTitle).distinctBy { it.id }
             }.getOrDefault(emptyList())
-            val combined = MusicRepository.filterTracksBySelectedLanguages(
+            val userFiltered = MusicRepository.filterTracksBySelectedLanguages(
                 app,
                 (catalogRadio + ytRadio).distinctBy { it.id }
-            ).filter { tr -> tr.id != seed.id && _state.value.queue.none { it.id == tr.id } }
+            )
+            val langLocked = if (!seedLang.isNullOrBlank()) {
+                MusicRepository.filterTracksForStrictLanguage(seedLang, userFiltered)
+            } else {
+                userFiltered
+            }
+            val combined = langLocked
+                .filter { tr -> tr.id != seed.id && _state.value.queue.none { it.id == tr.id } }
                 .take(16)
             if (combined.isEmpty() || playbackGeneration.get() != gen) return@launch
             val cur = _state.value
@@ -454,6 +462,42 @@ object MusicPlayerController {
                 val merged = (cur.queue + combined).distinctBy { it.id }
                 _state.value = cur.copy(queue = merged)
                 prewarmNextInQueue(app, merged, cur.currentIndex.coerceAtLeast(0), gen)
+            }
+        }
+    }
+
+    fun prewarmAdjacentVideos(context: Context, tracks: List<MusicTrack>, curIdx: Int) {
+        if (tracks.size <= 1) return
+        val app = context.applicationContext
+        val indices = listOf(
+            (curIdx + 1) % tracks.size,
+            (curIdx + 2) % tracks.size,
+            if (curIdx > 0) curIdx - 1 else tracks.lastIndex
+        ).distinct().filter { it in tracks.indices && it != curIdx }
+        scope.launch(Dispatchers.IO) {
+            for (idx in indices) {
+                val tr = tracks.getOrNull(idx) ?: continue
+                if (tr.localUri.startsWith("content://", true)) continue
+                val opts = runCatching {
+                    YouTubeNewPipeSource.resolvePlayableVideoForTrack(
+                        tr.title,
+                        tr.artist,
+                        tr.youtubeUrl,
+                        expectedDurationSec = tr.durationSec
+                    )
+                }.getOrDefault(emptyList())
+                val pick = opts.firstOrNull { it.isMuxed || it.height <= 720 } ?: opts.firstOrNull()
+                if (pick != null) {
+                    runCatching {
+                        val rb = okhttp3.Request.Builder()
+                            .url(pick.videoUrl)
+                            .header("Range", "bytes=0-32767")
+                        YouTubeNewPipeSource.mediaHeadersForUrl(pick.videoUrl).forEach { (k, v) -> rb.header(k, v) }
+                        NetClient.videoClient.newCall(rb.build()).execute().use { resp ->
+                            resp.body?.byteStream()?.use { s -> s.read(ByteArray(4096)) }
+                        }
+                    }
+                }
             }
         }
     }

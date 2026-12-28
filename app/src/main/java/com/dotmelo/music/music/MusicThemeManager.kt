@@ -294,16 +294,23 @@ object MusicThemeManager {
     )
 
     val musicLanguages = listOf(
-        Triple("all", "All Languages (Global + India)", "Hindi, English, Punjabi & Trending"),
-        Triple("hindi", "Hindi", "Bollywood, Indie & Romantic Hits"),
+        Triple("all", "All Languages (India + Global)", "Hindi, English, Punjabi & Trending"),
+        Triple("hindi", "Hindi • हिन्दी", "Bollywood, Indie & Romantic Hits"),
+        Triple("punjabi", "Punjabi • ਪੰਜਾਬੀ", "Bhangra, Hip-Hop & Urban Beats"),
         Triple("english", "English", "Global Pop, Hip-Hop & Chill"),
-        Triple("punjabi", "Punjabi", "Bhangra, Hip-Hop & Urban Beats"),
-        Triple("tamil", "Tamil", "Kollywood, Anirudh & Melody"),
-        Triple("telugu", "Telugu", "Tollywood, Mass Beats & OST"),
-        Triple("marathi", "Marathi", "Marathi Pop, Lavani & Classics"),
-        Triple("bengali", "Bengali", "Tollywood, Rabindra & Indie"),
-        Triple("bhojpuri", "Bhojpuri", "Trending Bhojpuri & Folk Hits"),
-        Triple("haryanvi", "Haryanvi", "Desi Beats & Trending Hits")
+        Triple("bhojpuri", "Bhojpuri • भोजपुरी", "Trending Bhojpuri & Folk Hits"),
+        Triple("haryanvi", "Haryanvi • हरियाणवी", "Desi Beats & Trending Hits"),
+        Triple("tamil", "Tamil • தமிழ்", "Kollywood, Anirudh & Melody"),
+        Triple("telugu", "Telugu • తెలుగు", "Tollywood, Mass Beats & OST"),
+        Triple("marathi", "Marathi • मराठी", "Marathi Pop, Natya & Classics"),
+        Triple("bengali", "Bengali • বাংলা", "Tollywood, Rabindra & Indie"),
+        Triple("gujarati", "Gujarati • ગુજરાતી", "Garba, Sugam & Modern Pop"),
+        Triple("kannada", "Kannada • ಕನ್ನಡ", "Sandalwood & Kannada Hits"),
+        Triple("malayalam", "Malayalam • മലയാളം", "Mollywood & Melodic Vibes"),
+        Triple("odia", "Odia • ଓଡ଼ିଆ", "Ollywood & Odia Melodies"),
+        Triple("assamese", "Assamese • অসমীয়া", "Bihu, Indie & Zubeen Classics"),
+        Triple("rajasthani", "Rajasthani • राजस्थानी", "Folk, Marwari & Sufi Beats"),
+        Triple("urdu", "Urdu • اُردو / Sufi", "Ghazal, Qawwali & Sufi Classics")
     )
 
     fun getAppearanceMode(ctx: Context): String =

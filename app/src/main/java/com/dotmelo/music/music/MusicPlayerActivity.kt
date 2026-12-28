@@ -107,6 +107,7 @@ class MusicPlayerActivity : AppCompatActivity() {
     private var lastUiVideoSearching: Boolean? = null
     private var lastUiQueueSig: String = ""
     private var lastUiSeekStyle: String = ""
+    private var lastUiSpeed: Float = -1f
     private var vinylAnimator: ObjectAnimator? = null
     private var playBtnSpinAnimator: ObjectAnimator? = null
     private var glowAnimator: AnimatorSet? = null
@@ -1456,6 +1457,21 @@ class MusicPlayerActivity : AppCompatActivity() {
                 val queueSig = "${st.queue.size}:${st.currentIndex}:${st.shuffleEnabled}:${st.repeatMode}:${st.likedIds.size}"
                 val queueChanged = queueSig != lastUiQueueSig || trackChanged || playChanged
 
+                val speedChanged = kotlin.math.abs(st.playbackSpeed - lastUiSpeed) > 0.01f
+                if (speedChanged || trackChanged) {
+                    val speedStr = if (kotlin.math.abs(st.playbackSpeed - st.playbackSpeed.toInt()) < 0.01f) {
+                        "${st.playbackSpeed.toInt()}.0x"
+                    } else {
+                        String.format(java.util.Locale.US, "%.2f", st.playbackSpeed).trimEnd('0').trimEnd('.') + "x"
+                    }
+                    binding.mpSpeedChip.text = speedStr
+                    if (speedChanged && !trackChanged && !MusicThemeManager.isReducedMotion(this@MusicPlayerActivity)) {
+                        binding.mpSpeedChip.animate().scaleX(1.16f).scaleY(1.16f).setDuration(110L).withEndAction {
+                            binding.mpSpeedChip.animate().scaleX(1f).scaleY(1f).setDuration(150L).start()
+                        }.start()
+                    }
+                }
+
                 if (trackChanged || bufChanged || playChanged || st.errorMessage != null) {
                     binding.mpTitle.text = tr.title
                     binding.mpArtist.text = tr.artist
@@ -1580,6 +1596,7 @@ class MusicPlayerActivity : AppCompatActivity() {
                 lastUiBuffering = st.isBuffering
                 lastUiVideoCount = st.videoOptions.size
                 lastUiVideoSearching = st.isVideoSearching
+                lastUiSpeed = st.playbackSpeed
 
                 if (tr.imageUrl != loadedArtUrl) {
                     loadedArtUrl = tr.imageUrl
@@ -1596,19 +1613,9 @@ class MusicPlayerActivity : AppCompatActivity() {
                             .start()
                     }
                     if (tr.imageUrl.isNotBlank()) {
-                        binding.mpArtwork.imageTintList = null
-                        binding.mpArtwork.load(tr.imageUrl) {
-                            crossfade(true)
-                            placeholder(R.drawable.ic_music)
-                        }
-                        binding.mpVinylCenterArt.load(tr.imageUrl) {
-                            crossfade(true)
-                            placeholder(R.drawable.ic_music)
-                        }
-                        binding.mpFullBleedArt.load(tr.imageUrl) {
-                            crossfade(true)
-                            placeholder(R.drawable.ic_music)
-                        }
+                        binding.mpArtwork.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
+                        binding.mpVinylCenterArt.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
+                        binding.mpFullBleedArt.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
                         extractArtworkGlow(tr.imageUrl)
                     } else {
                         dynamicAccentTop = null
@@ -1997,6 +2004,10 @@ class MusicPlayerActivity : AppCompatActivity() {
             dialog.dismiss()
             DotWaveDialogs.showSongDetailsDialog(this, tr, stNow.videoOptions.isNotEmpty())
         })
+        actions.add("↗ Share DotMelo (Android / Windows / Web)" to {
+            dialog.dismiss()
+            DotWaveDialogs.showPlatformShareDialog(this)
+        })
         actions.add("✦ Vertical Music Flow Reels" to {
             dialog.dismiss()
             stopBgVideo()
@@ -2280,18 +2291,21 @@ class MusicPlayerActivity : AppCompatActivity() {
             val baseThemeNow = MusicThemeManager.current(this)
             val onDarkSurface = binding.mpBgVideoWrap.isVisible || !baseThemeNow.isLight || !baseThemeNow.isNothingMono
             val activeCol = when {
-                lStyle == "typewriter_mono" || playerStyle == "nothing_dots" -> if (baseThemeNow.isNothingMono) Color.parseColor("#D71921") else theme.accentColor
+                lStyle == "typewriter_mono" -> if (baseThemeNow.isNothingMono) Color.parseColor("#FF4550") else theme.accentColor
                 playerStyle == "lime_volt" -> Color.parseColor("#C8F526")
                 onDarkSurface -> Color.WHITE
-                else -> baseThemeNow.primaryTextColor
+                else -> baseThemeNow.accentColor
             }
-            val mutedCol = if (onDarkSurface) Color.parseColor("#D6FFFFFF") else ColorUtils.setAlphaComponent(baseThemeNow.primaryTextColor, 175)
+            val mutedCol = when {
+                dist == 1 -> if (onDarkSurface) Color.parseColor("#C4CBD8") else ColorUtils.setAlphaComponent(baseThemeNow.primaryTextColor, 180)
+                else -> if (onDarkSurface) Color.parseColor("#8894A8") else ColorUtils.setAlphaComponent(baseThemeNow.primaryTextColor, 130)
+            }
             tv.setTextColor(if (active) activeCol else mutedCol)
             tv.textSize = when {
-                active && lStyle == "spotify_bold" -> 25f
-                active -> 23.5f
-                dist == 1 -> 19f
-                else -> 17f
+                active && lStyle == "spotify_bold" -> 26f
+                active -> 24.5f
+                dist == 1 -> 18.5f
+                else -> 16.5f
             }
             tv.setTypeface(
                 if (lStyle == "typewriter_mono") Typeface.MONOSPACE else Typeface.DEFAULT,
@@ -2300,39 +2314,41 @@ class MusicPlayerActivity : AppCompatActivity() {
             if (lineChanged) {
                 val targetAlpha = when {
                     active -> 1f
-                    dist == 1 -> 0.72f
-                    dist == 2 -> 0.45f
-                    else -> 0.28f
+                    dist == 1 -> 0.78f
+                    dist == 2 -> 0.48f
+                    else -> 0.26f
                 }
-                val targetScale = if (active) 1.035f else if (dist == 1) 0.99f else 0.96f
+                val targetScale = if (active) 1.055f else if (dist == 1) 0.99f else 0.955f
                 tv.animate()
                     .alpha(targetAlpha)
                     .scaleX(targetScale)
                     .scaleY(targetScale)
-                    .setDuration(260L)
-                    .setInterpolator(DecelerateInterpolator(1.6f))
+                    .setDuration(280L)
+                    .setInterpolator(if (active) OvershootInterpolator(1.15f) else DecelerateInterpolator(1.5f))
                     .start()
             }
             tv.background = when {
                 !active -> null
-                lStyle == "typewriter_mono" -> MusicThemeManager.pillDrawable(
-                    ColorUtils.setAlphaComponent(theme.accentColor, 34),
-                    ColorUtils.setAlphaComponent(theme.accentColor, 175),
-                    12f,
-                    dp
-                )
-                lStyle == "cinema_sub" -> MusicThemeManager.pillDrawable(
-                    Color.parseColor("#CC05070C"),
-                    ColorUtils.setAlphaComponent(theme.accentColor, 195),
-                    14f,
-                    dp
-                )
-                else -> MusicThemeManager.pillDrawable(
-                    ColorUtils.setAlphaComponent(theme.accentColor, if (onDarkSurface) 58 else 32),
-                    ColorUtils.setAlphaComponent(if (onDarkSurface) Color.WHITE else theme.accentColor, if (onDarkSurface) 46 else 110),
-                    18f,
-                    dp
-                )
+                lStyle == "typewriter_mono" -> GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(theme.accentColor, 62),
+                        ColorUtils.setAlphaComponent(theme.accentColor, 14),
+                        Color.TRANSPARENT
+                    )
+                ).apply { cornerRadius = 14f * dp }
+                lStyle == "cinema_sub" -> GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.TRANSPARENT, Color.parseColor("#BA060912"), Color.TRANSPARENT)
+                ).apply { cornerRadius = 16f * dp }
+                else -> GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(theme.accentColor, if (onDarkSurface) 52 else 34),
+                        ColorUtils.setAlphaComponent(theme.accentEndColor, if (onDarkSurface) 22 else 14),
+                        Color.TRANSPARENT
+                    )
+                ).apply { cornerRadius = 20f * dp }
             }
             if (active && autoScroll && lineChanged) {
                 binding.mpLyricsScroll.post {

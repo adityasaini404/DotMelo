@@ -90,9 +90,12 @@ class MusicFlowActivity : AppCompatActivity() {
 
     private var tracks: MutableList<MusicTrack> = mutableListOf()
     private var videoEnabled: Boolean = true
-    private var fullFrameMode: Boolean = true
+    private var fullFrameMode: Boolean = false
+    private var autoCamFollow: Boolean = true
     private var lastVideoWidth: Int = 0
     private var lastVideoHeight: Int = 0
+    private var currentSubjectPanX: Float = 0f
+    private var prevPanLuma: IntArray? = null
     private var pendingSeekSyncedTrackId: String = ""
     private var pendingResumeVideoPosMs: Long = -1L
     private var reResolveVideoTrackId: String = ""
@@ -102,10 +105,18 @@ class MusicFlowActivity : AppCompatActivity() {
     private var activeQualityHeight: Int = 0
     private var requestedVideoTrackId: String = ""
     private val triedVideoUrls = mutableSetOf<String>()
-    private var currentReelScale: Float = 1.04f
+    private var currentReelScale: Float = 1.0f
     private var videoFrameRendered: Boolean = false
     private val flowHandler = Handler(Looper.getMainLooper())
     private val letterboxScanRunnable = Runnable { detectAndCropBakedLetterbox() }
+    private val smartPanRunnable = object : Runnable {
+        override fun run() {
+            updateSmartSubjectPan()
+            if (!isFinishing && !isDestroyed && videoEnabled && autoCamFollow && !fullFrameMode) {
+                flowHandler.postDelayed(this, 240L)
+            }
+        }
+    }
     private var reelVideoPlayer: ExoPlayer? = null
     private var sharedVideoView: PlayerView? = null
     private var activePageHolder: FlowVH? = null
@@ -209,7 +220,7 @@ class MusicFlowActivity : AppCompatActivity() {
             ).apply { marginStart = (8 * dp).toInt() }
         }
         scaleModePill = TextView(this).apply {
-            text = "Full"
+            text = "Auto Cam"
             setTextColor(Color.WHITE)
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
@@ -223,7 +234,18 @@ class MusicFlowActivity : AppCompatActivity() {
             setOnClickListener {
                 MusicHaptics.tick(it)
                 animateTapBounce(it)
-                fullFrameMode = !fullFrameMode
+                when {
+                    !fullFrameMode && autoCamFollow -> {
+                        autoCamFollow = false
+                    }
+                    !fullFrameMode && !autoCamFollow -> {
+                        fullFrameMode = true
+                    }
+                    else -> {
+                        fullFrameMode = false
+                        autoCamFollow = true
+                    }
+                }
                 applyScaleModeToVideoView()
                 updateTopModeUi(MusicPlayerController.state.value)
             }
@@ -334,6 +356,9 @@ class MusicFlowActivity : AppCompatActivity() {
                 MusicPlayerController.state.value.currentTrack?.let { tr ->
                     bindActivePageForTrack(pager.currentItem, tr)
                 }
+                if (videoEnabled && tracks.size > 1) {
+                    MusicPlayerController.prewarmAdjacentVideos(this, tracks, pager.currentItem)
+                }
             }
         }
 
@@ -348,6 +373,9 @@ class MusicFlowActivity : AppCompatActivity() {
                 if (videoEnabled && tr.id != requestedVideoTrackId) {
                     requestedVideoTrackId = tr.id
                     MusicPlayerController.ensureVideoOptions(this@MusicFlowActivity)
+                }
+                if (videoEnabled && tracks.size > 1) {
+                    MusicPlayerController.prewarmAdjacentVideos(this@MusicFlowActivity, tracks, position)
                 }
                 bindActivePageForTrack(position, tr)
             }
@@ -440,11 +468,21 @@ class MusicFlowActivity : AppCompatActivity() {
             pv.scaleX = 1.0f
             pv.scaleY = 1.0f
             pv.translationY = 0f
+            (pv.videoSurfaceView as? TextureView)?.let { tv ->
+                tv.translationX = 0f
+            }
+            currentSubjectPanX = 0f
         } else {
             pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-            currentReelScale = if (lastVideoWidth > lastVideoHeight && !fullFrameMode) 1.06f else 1.0f
+            currentReelScale = 1.0f
             pv.scaleX = currentReelScale
             pv.scaleY = currentReelScale
+            if (!autoCamFollow || isPortraitSource) {
+                (pv.videoSurfaceView as? TextureView)?.let { tv ->
+                    tv.translationX = 0f
+                }
+                currentSubjectPanX = 0f
+            }
         }
         pv.requestLayout()
     }
@@ -618,10 +656,15 @@ class MusicFlowActivity : AppCompatActivity() {
                                 h.artGlow.isVisible = false
                             }
                             updateTopModeUi(MusicPlayerController.state.value)
+                            prevPanLuma = null
+                            currentSubjectPanX = 0f
                             if (!fullFrameMode) {
                                 scheduleLetterboxCropCheck(280L)
                                 scheduleLetterboxCropCheck(1000L)
-                                scheduleLetterboxCropCheck(2200L)
+                                flowHandler.removeCallbacks(smartPanRunnable)
+                                if (autoCamFollow) {
+                                    flowHandler.postDelayed(smartPanRunnable, 360L)
+                                }
                             }
                         }
                         override fun onPlayerError(error: PlaybackException) {
@@ -668,12 +711,19 @@ class MusicFlowActivity : AppCompatActivity() {
 
     private fun stopReelVideo() {
         flowHandler.removeCallbacks(letterboxScanRunnable)
+        flowHandler.removeCallbacks(smartPanRunnable)
+        prevPanLuma = null
+        currentSubjectPanX = 0f
+        (sharedVideoView?.videoSurfaceView as? TextureView)?.let { tv ->
+            tv.animate().cancel()
+            tv.translationX = 0f
+        }
         val wasActive = activeVideoTrackId.isNotEmpty() || videoFrameRendered || sharedVideoView?.player != null
         videoFrameRendered = false
         activeVideoTrackId = ""
         activeReelVideoUrl = ""
         activeQualityHeight = 0
-        currentReelScale = 1.04f
+        currentReelScale = 1.0f
         if (wasActive) {
             runCatching {
                 reelVideoPlayer?.pause()
@@ -725,7 +775,11 @@ class MusicFlowActivity : AppCompatActivity() {
             artModeBtn.background = null
             artModeBtn.setTextColor(Color.parseColor("#CBD5E1"))
             scaleModePill.isVisible = true
-            scaleModePill.text = if (fullFrameMode) "Full" else "Crop"
+            scaleModePill.text = when {
+                fullFrameMode -> "Fit All"
+                autoCamFollow -> "Auto Cam"
+                else -> "Centered"
+            }
             qualityPill.isVisible = true
             qualityPill.text = if (activeQualityHeight > 0) "${activeQualityHeight}p ▾" else "HD ▾"
         } else {
@@ -810,6 +864,62 @@ class MusicFlowActivity : AppCompatActivity() {
 
     private fun scheduleLetterboxCropCheck(delayMs: Long) {
         flowHandler.postDelayed(letterboxScanRunnable, delayMs)
+    }
+
+    private fun updateSmartSubjectPan() {
+        if (isFinishing || isDestroyed || !videoEnabled || !autoCamFollow || fullFrameMode) return
+        if (lastVideoWidth <= lastVideoHeight || lastVideoWidth <= 0 || lastVideoHeight <= 0) return
+        val rp = reelVideoPlayer ?: return
+        if (!rp.isPlaying) return
+        val pv = sharedVideoView ?: return
+        val tv = pv.videoSurfaceView as? TextureView ?: return
+        if (pv.width <= 0 || tv.width <= 0) return
+
+        val overflowHalfPx = ((tv.width * pv.scaleX - pv.width) / 2f)
+        if (overflowHalfPx < 24f) return
+
+        val w = 48
+        val h = 27
+        val bmp = runCatching { tv.getBitmap(w, h) }.getOrNull() ?: return
+        try {
+            val curr = IntArray(w * h)
+            val prev = prevPanLuma
+            var weightedX = 0.0
+            var totalWeight = 0.0
+            for (y in 3 until (h - 4)) {
+                for (x in 2 until (w - 2)) {
+                    val c = bmp.getPixel(x, y)
+                    val luma = (Color.red(c) * 30 + Color.green(c) * 59 + Color.blue(c) * 11) / 100
+                    curr[y * w + x] = luma
+                    val leftLuma = if (x > 2) curr[y * w + (x - 1)] else luma
+                    val edge = kotlin.math.abs(luma - leftLuma)
+                    val motion = if (prev != null && prev.size == curr.size) kotlin.math.abs(luma - prev[y * w + x]) else 0
+                    val weight = (motion * 2.2) + (edge * 0.65)
+                    if (weight > 12.0) {
+                        val nx = (x.toDouble() / (w - 1).toDouble()) * 2.0 - 1.0
+                        weightedX += nx * weight
+                        totalWeight += weight
+                    }
+                }
+            }
+            prevPanLuma = curr
+            if (totalWeight > 280.0) {
+                val centroidNorm = (weightedX / totalWeight).toFloat().coerceIn(-0.85f, 0.85f)
+                val targetPan = (-centroidNorm * overflowHalfPx * 0.90f).coerceIn(-overflowHalfPx, overflowHalfPx)
+                val nextPan = currentSubjectPanX + (targetPan - currentSubjectPanX) * 0.22f
+                if (kotlin.math.abs(nextPan - currentSubjectPanX) > 4f) {
+                    currentSubjectPanX = nextPan
+                    tv.animate().cancel()
+                    tv.animate()
+                        .translationX(nextPan)
+                        .setDuration(230L)
+                        .setInterpolator(DecelerateInterpolator())
+                        .start()
+                }
+            }
+        } finally {
+            bmp.recycle()
+        }
     }
 
     private fun detectAndCropBakedLetterbox() {
@@ -1306,8 +1416,8 @@ class MusicFlowActivity : AppCompatActivity() {
                 ArtistProfileActivity.launchByName(root.context, tr.artist, tr.imageUrl)
             }
             badgeTv.text = tr.displayQualityBadge()
-            blurBg.load(tr.imageUrl) { crossfade(true); placeholder(R.drawable.ic_music) }
-            artImg.load(tr.imageUrl) { crossfade(true); placeholder(R.drawable.ic_music) }
+            blurBg.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, currentTheme.accentColor)
+            artImg.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, currentTheme.accentColor)
             val showingVideo = videoEnabled && videoFrameRendered && activeVideoTrackId == tr.id
             val loadingVideo = videoEnabled && activeVideoTrackId == tr.id && !showingVideo
             videoSlot.isVisible = showingVideo || loadingVideo

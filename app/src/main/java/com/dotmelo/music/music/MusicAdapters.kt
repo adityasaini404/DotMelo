@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
@@ -15,6 +16,39 @@ import com.dotmelo.music.databinding.ItemMusicCollectionBinding
 import com.dotmelo.music.databinding.ItemMusicHeroBinding
 import com.dotmelo.music.databinding.ItemMusicTrackBinding
 import com.dotmelo.music.databinding.ItemMusicVideoBinding
+
+internal fun ImageView.loadHdArtwork(rawUrl: String, placeholderRes: Int, fallbackTintColor: Int) {
+    val clean = rawUrl.trim()
+    if (clean.isBlank()) {
+        setImageResource(placeholderRes)
+        imageTintList = ColorStateList.valueOf(fallbackTintColor)
+        return
+    }
+    imageTintList = null
+    load(clean) {
+        crossfade(true)
+        placeholder(placeholderRes)
+        error(placeholderRes)
+        listener(
+            onError = { _, _ ->
+                val downgrade = when {
+                    clean.contains("maxresdefault.jpg", true) -> clean.replace("maxresdefault.jpg", "hqdefault.jpg")
+                    clean.contains("sddefault.jpg", true) -> clean.replace("sddefault.jpg", "hqdefault.jpg")
+                    else -> null
+                }
+                if (!downgrade.isNullOrBlank() && downgrade != clean) {
+                    post {
+                        load(downgrade) {
+                            crossfade(true)
+                            placeholder(placeholderRes)
+                            error(placeholderRes)
+                        }
+                    }
+                }
+            }
+        )
+    }
+}
 
 private fun animateMusicItemEntrance(view: View, position: Int, lastAnimatedPos: Int): Int {
     if (position <= lastAnimatedPos) {
@@ -81,17 +115,7 @@ class MusicArtistAdapter(
         }
         holder.b.artistName.text = artist.name
         holder.b.artistName.setTextColor(theme.primaryTextColor)
-        if (artist.imageUrl.isNotBlank()) {
-            holder.b.artistArt.imageTintList = null
-            holder.b.artistArt.load(artist.imageUrl) {
-                crossfade(true)
-                placeholder(R.drawable.ic_nexplay_music)
-                error(R.drawable.ic_nexplay_music)
-            }
-        } else {
-            holder.b.artistArt.setImageResource(R.drawable.ic_nexplay_music)
-            holder.b.artistArt.imageTintList = ColorStateList.valueOf(theme.accentColor)
-        }
+        holder.b.artistArt.loadHdArtwork(artist.imageUrl, R.drawable.ic_nexplay_music, theme.accentColor)
         holder.b.root.setOnClickListener {
             MusicHaptics.tick(it)
             onClick(artist)
@@ -173,17 +197,7 @@ class MusicHeroAdapter(
         holder.b.heroPlayWrap.background = MusicThemeManager.playButtonDrawable(theme, 23f, dp)
         holder.b.heroPlayIcon.imageTintList = ColorStateList.valueOf(MusicThemeManager.playButtonIconColor(theme))
 
-        if (item.imageUrl.isNotBlank()) {
-            holder.b.heroArt.imageTintList = null
-            holder.b.heroArt.load(item.imageUrl) {
-                crossfade(true)
-                placeholder(R.drawable.ic_music)
-                error(R.drawable.ic_music)
-            }
-        } else {
-            holder.b.heroArt.setImageResource(R.drawable.ic_music)
-            holder.b.heroArt.imageTintList = ColorStateList.valueOf(theme.accentColor)
-        }
+        holder.b.heroArt.loadHdArtwork(item.imageUrl, R.drawable.ic_music, theme.accentColor)
         holder.b.root.setOnClickListener {
             MusicHaptics.tick(it)
             onClick(item, position)
@@ -231,11 +245,7 @@ class MusicCollectionAdapter(
         holder.b.collectionSub.text = item.subtitle.ifBlank { item.type.uppercase() }
         holder.b.collectionSub.setTextColor(theme.mutedTextColor)
 
-        holder.b.collectionArt.load(item.imageUrl) {
-            crossfade(true)
-            placeholder(R.drawable.ic_music)
-            error(R.drawable.ic_music)
-        }
+        holder.b.collectionArt.loadHdArtwork(item.imageUrl, R.drawable.ic_music, theme.accentColor)
         holder.b.root.setOnClickListener {
             MusicHaptics.tick(it)
             onClick(item)
@@ -286,11 +296,7 @@ class MusicVideoAdapter(
             cornerRadius = 6f * dp
             setColor(Color.parseColor("#B3000000"))
         }
-        holder.b.videoThumb.load(item.imageUrl) {
-            crossfade(true)
-            placeholder(R.drawable.ic_music)
-            error(R.drawable.ic_music)
-        }
+        holder.b.videoThumb.loadHdArtwork(item.imageUrl, R.drawable.ic_music, theme.accentColor)
         holder.b.root.setOnClickListener { onClick(item, position) }
         lastAnimatedPos = animateMusicItemEntrance(holder.itemView, position, lastAnimatedPos)
     }
@@ -398,19 +404,7 @@ class MusicTrackAdapter(
             holder.b.trackPlayingIcon.scaleY = 1f
         }
 
-        if (track.imageUrl.isNotBlank()) {
-            holder.b.trackArt.load(track.imageUrl) {
-                crossfade(true)
-                placeholder(R.drawable.ic_music)
-                error(R.drawable.ic_music)
-            }
-        } else {
-            holder.b.trackArt.setImageResource(R.drawable.ic_music)
-            holder.b.trackArt.imageTintList = ColorStateList.valueOf(theme.accentColor)
-        }
-        if (track.imageUrl.isNotBlank()) {
-            holder.b.trackArt.imageTintList = null
-        }
+        holder.b.trackArt.loadHdArtwork(track.imageUrl, R.drawable.ic_music, theme.accentColor)
 
         holder.b.trackLikeBtn.visibility = if (isQueueMode) View.GONE else View.VISIBLE
         holder.b.trackLikeBtn.setImageResource(if (isLiked) R.drawable.ic_heart else R.drawable.ic_heart_outline)

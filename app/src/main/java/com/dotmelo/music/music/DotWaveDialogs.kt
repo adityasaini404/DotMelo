@@ -1475,4 +1475,152 @@ object DotWaveDialogs {
             canvas.drawText(if (remMs > 0L) "COUNTING" else "INACTIVE", cx, cy + 23f * dp, labelPaint)
         }
     }
+
+    fun showPlatformShareDialog(ctx: Context) {
+        val theme = MusicThemeManager.current(ctx)
+        val dp = ctx.resources.displayMetrics.density
+        val (dialog, card) = createStyledDialog(ctx, theme, cancelable = true)
+
+        card.addView(TextView(ctx).apply {
+            text = "✦ SHARE & MULTI-PLATFORM DOTMELO"
+            textSize = 11f
+            letterSpacing = 0.08f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(theme.accentColor)
+        })
+        card.addView(TextView(ctx).apply {
+            text = "Android, Windows Laptop & Web"
+            textSize = 18.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.primaryTextColor)
+            setPadding(0, (3 * dp).toInt(), 0, (4 * dp).toInt())
+        })
+        card.addView(TextView(ctx).apply {
+            text = "Share DotMelo with friends for Android phones, Windows laptops (.exe), or play instantly on any browser (Mac / Linux / iOS / PC)."
+            textSize = 12f
+            setTextColor(theme.mutedTextColor)
+            setPadding(0, 0, 0, (14 * dp).toInt())
+        })
+
+        data class PlatformItem(val badge: String, val title: String, val sub: String, val url: String, val shareMsg: String)
+        val platforms = listOf(
+            PlatformItem(
+                "APK",
+                "Android App (v1.0.0 APK)",
+                "Ad-free Music, 1080p Reels & Listening Party",
+                "https://github.com/adityasaini404/DotMelo/releases/latest",
+                "Download DotMelo for Android (Ad-Free 320kbps + HD Reels + Party Mode):\nhttps://github.com/adityasaini404/DotMelo/releases/latest\nOfficial Site: https://adityasaini404.github.io/DotMelo/"
+            ),
+            PlatformItem(
+                "WIN",
+                "Windows Laptop / PC (.exe)",
+                "Desktop App with CORS-free Audio + Party Sync",
+                "https://github.com/adityasaini404/DotMelo/releases/latest",
+                "Download DotMelo Laptop / Windows PC (.exe):\nhttps://github.com/adityasaini404/DotMelo/releases/latest\nLive Web Player: https://adityasaini404.github.io/DotMelo/player.html"
+            ),
+            PlatformItem(
+                "WEB",
+                "Web Browser App (PC / Mac / Any Device)",
+                "Stream songs & join 4-digit Party rooms live online",
+                "https://adityasaini404.github.io/DotMelo/player.html",
+                "Open DotMelo Web Player & Join Live Listening Party on any Laptop/Browser:\nhttps://adityasaini404.github.io/DotMelo/player.html"
+            ),
+            PlatformItem(
+                "ALL",
+                "Official DotMelo Portal (All Platforms)",
+                "Share complete website + APK + EXE + Web links",
+                "https://adityasaini404.github.io/DotMelo/",
+                "Check out DotMelo — Free Open-Source Music, HD Reels & Party Sync for Android, Windows & Web:\nhttps://adityasaini404.github.io/DotMelo/"
+            )
+        )
+
+        platforms.forEach { p ->
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding((12 * dp).toInt(), (11 * dp).toInt(), (12 * dp).toInt(), (11 * dp).toInt())
+                background = MusicThemeManager.cardDrawable(theme, 16f, dp)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (8 * dp).toInt() }
+            }
+            val tag = TextView(ctx).apply {
+                text = p.badge
+                textSize = 10f
+                typeface = Typeface.MONOSPACE
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(MusicThemeManager.ctaTextColor(theme))
+                gravity = Gravity.CENTER
+                background = MusicThemeManager.ctaDrawable(theme, 10f, dp)
+                layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), (32 * dp).toInt()).apply {
+                    marginEnd = (11 * dp).toInt()
+                }
+            }
+            val col = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(ctx).apply {
+                text = p.title
+                textSize = 13.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(theme.primaryTextColor)
+            })
+            col.addView(TextView(ctx).apply {
+                text = p.sub
+                textSize = 11f
+                setTextColor(theme.mutedTextColor)
+            })
+            val shareAction = TextView(ctx).apply {
+                text = "↗ Share"
+                textSize = 11.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(theme.accentColor)
+                background = MusicThemeManager.pillDrawable(
+                    ColorUtils.setAlphaComponent(theme.accentColor, 26),
+                    ColorUtils.setAlphaComponent(theme.accentColor, 140),
+                    12f,
+                    dp
+                )
+                setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                setOnClickListener {
+                    MusicHaptics.confirm(it)
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, p.shareMsg)
+                    }
+                    ctx.startActivity(android.content.Intent.createChooser(send, "Share ${p.title}"))
+                }
+            }
+            row.setOnClickListener {
+                MusicHaptics.tick(it)
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText(p.title, p.url))
+                android.widget.Toast.makeText(ctx, "Copied link: ${p.url}", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            row.addView(tag)
+            row.addView(col)
+            row.addView(shareAction)
+            card.addView(row)
+        }
+
+        val closeBtn = TextView(ctx).apply {
+            text = "Done"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.primaryTextColor)
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
+            setPadding(0, (11 * dp).toInt(), 0, (11 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (4 * dp).toInt() }
+            setOnClickListener { MusicHaptics.tick(it); dialog.dismiss() }
+        }
+        card.addView(closeBtn)
+        finalizeAndShow(dialog, card, ctx)
+    }
 }

@@ -4,7 +4,9 @@ plugins {
 }
 
 android {
-    namespace = "com.dotmelo.music"
+    namespace = "com.dotmelo" +
+            "" +
+            ".music"
     compileSdk {
         version = release(37)
     }

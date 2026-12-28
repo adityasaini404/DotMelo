@@ -1293,6 +1293,49 @@ object MusicRepository {
         }
     }
 
+    fun inferTrackLanguage(track: MusicTrack): String? {
+        val text = "${track.title} ${track.artist} ${track.album}"
+        val lower = text.lowercase()
+        return when {
+            text.any { it in '\u0B80'..'\u0BFF' } || listOf("tamil", "kollywood", "anirudh", "thalapathy", "yuvan", "ilayaraja", "gv prakash").any { lower.contains(it) } -> "tamil"
+            text.any { it in '\u0C00'..'\u0C7F' } || listOf("telugu", "tollywood", "ss thaman", "thaman s", "devi sri prasad", "allu arjun", "pushpa", "devara").any { lower.contains(it) } -> "telugu"
+            text.any { it in '\u0D00'..'\u0D7F' } || listOf("malayalam", "mollywood").any { lower.contains(it) } -> "malayalam"
+            text.any { it in '\u0C80'..'\u0CFF' } || listOf("kannada", "sandalwood", "kantara").any { lower.contains(it) } -> "kannada"
+            text.any { it in '\u0980'..'\u09FF' } || listOf("bengali", "bangla", "rabindra").any { lower.contains(it) } -> "bengali"
+            text.any { it in '\u0A80'..'\u0AFF' } || listOf("gujarati", "garba", "kinjal dave", "jignesh kaviraj").any { lower.contains(it) } -> "gujarati"
+            text.any { it in '\u0A00'..'\u0A7F' } || listOf("punjabi", "bhangra", "sidhu moose", "diljit", "karan aujla", "ap dhillon", "shubh", "ammy virk").any { lower.contains(it) } -> "punjabi"
+            listOf("bhojpuri", "pawan singh", "khesari", "nirahua", "akansha", "neelkamal").any { lower.contains(it) } -> "bhojpuri"
+            listOf("haryanvi", "sapna choudhary", "masoom sharma", "renuka panwar", "gulzaar chhaniwala").any { lower.contains(it) } -> "haryanvi"
+            listOf("marathi", "ajay-atul", "lavani", "sairat").any { lower.contains(it) } -> "marathi"
+            text.any { it in '\u0B00'..'\u0B7F' } || lower.contains("odia") -> "odia"
+            lower.contains("assamese") || lower.contains("zubeen") || lower.contains("bihu") -> "assamese"
+            lower.contains("rajasthani") || lower.contains("marwari") -> "rajasthani"
+            text.any { it in '\u0900'..'\u097F' } || listOf(
+                "arijit singh", "pritam", "shreya ghoshal", "jubin nautiyal", "atif aslam",
+                "sonu nigam", "alka yagnik", "kumar sanu", "udit narayan", "kishore kumar",
+                "neha kakkar", "b praak", "darshan raval", "vishal-shekhar", "sachin-jigar",
+                "mithoon", "armaan malik", "sunidhi chauhan", "badshah", "tanishk bagchi",
+                "tum hi", "dil ", "pyaar", "ishq", "aashiqui", "bollywood", "hindi"
+            ).any { lower.contains(it) } -> "hindi"
+            else -> null
+        }
+    }
+
+    fun filterTracksForStrictLanguage(langId: String, tracks: List<MusicTrack>): List<MusicTrack> {
+        val clean = langId.lowercase().trim()
+        if (clean.isBlank() || clean == "all" || tracks.isEmpty()) return tracks
+        val matched = tracks.filter { tr ->
+            val inferred = inferTrackLanguage(tr)
+            inferred == clean || (inferred == null && "${tr.title} ${tr.artist} ${tr.album}".lowercase().contains(clean))
+        }
+        if (matched.size >= 3) return matched
+        val noCrossRegional = tracks.filter { tr ->
+            val inferred = inferTrackLanguage(tr)
+            inferred == null || inferred == clean
+        }
+        return noCrossRegional.ifEmpty { tracks }
+    }
+
     fun filterTracksBySelectedLanguages(ctx: android.content.Context, tracks: List<MusicTrack>): List<MusicTrack> {
         val langs = MusicThemeManager.getMusicLanguages(ctx).map { it.lowercase() }.filter { it != "all" }.toSet()
         if (langs.isEmpty() || tracks.isEmpty()) return tracks
@@ -1310,12 +1353,20 @@ object MusicRepository {
         if (!langs.contains("bhojpuri")) {
             excludeMarkers.addAll(listOf("bhojpuri", "pawan singh", "khesari", "nirahua"))
         }
+        if (!langs.contains("haryanvi")) {
+            excludeMarkers.addAll(listOf("haryanvi", "masoom sharma", "sapna choudhary"))
+        }
+        if (!langs.contains("gujarati")) {
+            excludeMarkers.addAll(listOf("gujarati", "garba", "kinjal dave"))
+        }
         if (!langs.contains("punjabi") && !langs.contains("hindi")) {
             excludeMarkers.addAll(listOf("punjabi", "bhangra", "sidhu moose", "diljit", "karan aujla"))
         }
         if (excludeMarkers.isEmpty()) return tracks
 
         val filtered = tracks.filter { tr ->
+            val inferred = inferTrackLanguage(tr)
+            if (inferred != null && inferred !in langs) return@filter false
             val hay = "${tr.title} ${tr.artist} ${tr.album}".lowercase()
             excludeMarkers.none { marker -> hay.contains(marker) }
         }
@@ -1329,8 +1380,10 @@ object MusicRepository {
             .replace("150x150", "500x500")
             .replace("100x100bb", "600x600bb")
             .replace("200x200bb", "600x600bb")
-            .replace("hqdefault.jpg", "sddefault.jpg")
-            .replace("mqdefault.jpg", "hqdefault.jpg")
+            .replace(Regex("""=[ws]\d+(?:-h\d+)?[^&?]*"""), "=w800-h800-l90-rj")
+            .replace("/default.jpg", "/maxresdefault.jpg")
+            .replace("mqdefault.jpg", "maxresdefault.jpg")
+            .replace("hqdefault.jpg", "maxresdefault.jpg")
     }
 
     private fun decodeEntities(text: String): String {

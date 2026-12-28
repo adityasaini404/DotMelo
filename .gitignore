@@ -20,6 +20,11 @@ local.properties
 *.keystore
 *.p12
 *.pepk
+*.pfx
+*.cer
+*.pvk
+*.spc
+*.snk
 keystore.properties
 signing.properties
 google-services.json

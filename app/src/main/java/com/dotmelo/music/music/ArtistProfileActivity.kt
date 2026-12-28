@@ -514,13 +514,9 @@ class ArtistProfileActivity : AppCompatActivity() {
     }
 
     private fun bindHeroImage(url: String) {
-        if (url.isNotBlank()) {
-            heroBackdrop.load(url) { crossfade(true); placeholder(R.drawable.ic_music) }
-            artistAvatar.load(url) { crossfade(true); placeholder(R.drawable.ic_nexplay_music) }
-        } else {
-            artistAvatar.setImageResource(R.drawable.ic_nexplay_music)
-            artistAvatar.imageTintList = ColorStateList.valueOf(theme.accentColor)
-        }
+        val accent = MusicThemeManager.current(this).accentColor
+        heroBackdrop.loadHdArtwork(url, R.drawable.ic_music, accent)
+        artistAvatar.loadHdArtwork(url, R.drawable.ic_nexplay_music, accent)
     }
 
     private fun loadArtistProfile() {

@@ -139,7 +139,8 @@
                 android:background="@android:color/transparent"
                 android:contentDescription="Random Song Mix"
                 android:padding="7dp"
-                android:src="@drawable/ic_shuffle" />
+                android:src="@drawable/ic_shuffle"
+                android:visibility="gone" />
 
             <ImageButton
                 android:id="@+id/btnMusicAccount"
@@ -841,6 +842,15 @@
                         android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
+
+                <ProgressBar
+                    android:id="@+id/musicDlStorageBar"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp"
+                    android:layout_marginTop="10dp"
+                    android:max="100"
+                    android:progress="8" />
             </LinearLayout>
 
             <!-- Segmented Pill Switcher -->
