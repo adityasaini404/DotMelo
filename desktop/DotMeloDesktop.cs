@@ -67,7 +67,7 @@ namespace DotMeloDesktop
             _tray = new NotifyIcon
             {
                 Icon = LoadAppIcon(),
-                Text = "DotMelo Desktop Studio (v1.0.0)",
+                Text = "DotMelo Desktop Studio (v1.1.0)",
                 Visible = true
             };
             var menu = new ContextMenuStrip();
@@ -213,7 +213,7 @@ namespace DotMeloDesktop
                 }
                 if (path == "/api/ping")
                 {
-                    SendJson(res, "{\"ok\":true,\"platform\":\"windows\",\"version\":\"1.0.0\"}");
+                    SendJson(res, "{\"ok\":true,\"platform\":\"windows\",\"version\":\"1.1.0\"}");
                     return;
                 }
                 if (path == "/api/search")

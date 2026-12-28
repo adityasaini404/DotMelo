@@ -9,6 +9,7 @@
 .gradle/
 build/
 */build/
+app/release/
 !gradle/wrapper/
 
 # Local configuration & SDK paths (NEVER commit)

@@ -1,0 +1,9 @@
+DotMelo v1.1.0 Release Notes:
+- Brand-new Floating Control Deck Player & Studio Lyrics glow transitions
+- 4-Digit Listening Party live sync across Android Phones, Web Browser & Windows Laptop (.exe)
+- Full-screen uniform Reels with Auto-Cam horizontal subject tracking & fast adjacent video pre-warming
+- HD YouTube artwork (maxresdefault.jpg with smart fallback) & cleaner Trending / For You top bar
+- 3 core Theme Families (DotMatrix OS, Material UI, Liquid Glass) in Dark & Light modes
+- 17 Indian + Global languages, Hindi-strict Auto-Radio queue sync & fixed live 1.5x speed chip
+- Region & Network adaptive streaming (Wi-Fi/5G/4G/3G), In-App GitHub Release Updater & Multi-Platform Share
+- Signed Windows Laptop Desktop App (.exe) & Live Web/Party Player

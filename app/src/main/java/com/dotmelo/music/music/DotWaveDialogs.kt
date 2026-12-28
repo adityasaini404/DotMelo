@@ -1507,7 +1507,7 @@ object DotWaveDialogs {
         val platforms = listOf(
             PlatformItem(
                 "APK",
-                "Android App (v1.0.0 APK)",
+                "Android App (v${com.dotmelo.music.BuildConfig.VERSION_NAME} APK)",
                 "Ad-free Music, 1080p Reels & Listening Party",
                 "https://github.com/adityasaini404/DotMelo/releases/latest",
                 "Download DotMelo for Android (Ad-Free 320kbps + HD Reels + Party Mode):\nhttps://github.com/adityasaini404/DotMelo/releases/latest\nOfficial Site: https://adityasaini404.github.io/DotMelo/"

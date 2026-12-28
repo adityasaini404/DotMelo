@@ -63,7 +63,7 @@ async function hydrateLatestRelease() {
     const resp = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`);
     if (!resp.ok) throw new Error("Release not published yet");
     const data = await resp.json();
-    const tag = data.tag_name || "v1.0.0";
+    const tag = data.tag_name || "v1.1.0";
     const assets = Array.isArray(data.assets) ? data.assets : [];
 
     if (versionPill) versionPill.textContent = `Latest: ${tag}`;
@@ -109,8 +109,8 @@ async function hydrateLatestRelease() {
       }
     });
   } catch (_) {
-    // Graceful fallback before v1.0.0 GitHub Release is published
-    if (versionPill) versionPill.textContent = "Release: v1.0.0";
+    // Graceful fallback before latest GitHub Release is published
+    if (versionPill) versionPill.textContent = "Release: v1.1.0";
     if (sizePill) sizePill.textContent = "R8 Shrunk • Multi-ABI Splits";
     primaryBtns.forEach((btn) => {
       btn.href = releasesPageUrl;

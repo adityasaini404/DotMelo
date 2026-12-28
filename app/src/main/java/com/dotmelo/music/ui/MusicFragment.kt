@@ -3005,7 +3005,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             SettingEntry("storage", "Open Offline Music Vault", "Manage downloaded tracks & device audio") {
                 (requireActivity() as? MainActivity)?.openDownloadsSection()
             },
-            SettingEntry("storage", "DotMelo Audio Studio", "v1.0.0 • Open-Source Dot-Matrix Edition") { }
+            SettingEntry("storage", "DotMelo Audio Studio", "v${BuildConfig.VERSION_NAME} • Open-Source Dot-Matrix Edition") { }
         )
 
         val groups = listOf(
