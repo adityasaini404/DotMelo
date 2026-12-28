@@ -34,6 +34,13 @@ data class PartyReactionEvent(
     val tsMs: Long
 )
 
+data class PartySongRequest(
+    val id: String,
+    val sender: String,
+    val track: MusicTrack,
+    val tsMs: Long
+)
+
 data class PartyRoomState(
     val active: Boolean = false,
     val roomCode: String = "",
@@ -46,7 +53,8 @@ data class PartyRoomState(
     val syncedArtist: String = "",
     val statusText: String = "",
     val reactions: List<PartyReactionEvent> = emptyList(),
-    val membersSeen: Set<String> = emptySet()
+    val membersSeen: Set<String> = emptySet(),
+    val pendingRequests: List<PartySongRequest> = emptyList()
 )
 
 /**
@@ -217,6 +225,51 @@ object PartyRoomManager {
         scope.launch { postTopicMessage(st.roomCode, payload.toString()) }
     }
 
+    fun enqueuePendingRequest(
+        current: List<PartySongRequest>,
+        incoming: PartySongRequest
+    ): List<PartySongRequest> {
+        val dup = current.any {
+            it.id == incoming.id ||
+                (it.track.title.equals(incoming.track.title, true) &&
+                    it.sender.equals(incoming.sender, true))
+        }
+        if (dup) return current
+        return (current + incoming).takeLast(20)
+    }
+
+    fun approveRequest(requestId: String) {
+        val st = _roomState.value
+        val ctx = appContext ?: return
+        if (!st.active || !st.isHost) return
+        val req = st.pendingRequests.firstOrNull { it.id == requestId } ?: return
+        _roomState.value = st.copy(
+            pendingRequests = st.pendingRequests.filterNot { it.id == requestId }
+        )
+        scope.launch {
+            val resolved = resolveTrackGuaranteed(req.track)
+            publishReactionPayload(st.roomCode, st.memberName, "✓ Approved '${resolved.title}' (by ${req.sender})")
+            mainHandler.post {
+                Toast.makeText(ctx, "Approved & playing '${resolved.title}'", Toast.LENGTH_SHORT).show()
+                MusicPlayerController.playSingleTrack(ctx, resolved)
+            }
+        }
+    }
+
+    fun rejectRequest(requestId: String) {
+        val st = _roomState.value
+        if (!st.active || !st.isHost) return
+        val req = st.pendingRequests.firstOrNull { it.id == requestId } ?: return
+        _roomState.value = st.copy(
+            pendingRequests = st.pendingRequests.filterNot { it.id == requestId }
+        )
+        appContext?.let { ctx ->
+            mainHandler.post {
+                Toast.makeText(ctx, "Declined '${req.track.title}'", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     fun onHostPlaybackChanged(force: Boolean = false) {
         val st = _roomState.value
         if (!st.active || !st.isHost) return
@@ -227,7 +280,7 @@ object PartyRoomManager {
         hostHeartbeatJob?.cancel()
         hostHeartbeatJob = scope.launch {
             while (_roomState.value.active && _roomState.value.isHost) {
-                delay(8_000L)
+                delay(4_500L)
                 if (MusicPlayerController.state.value.currentTrack != null) {
                     broadcastHostState(force = false)
                 }
@@ -269,9 +322,9 @@ object PartyRoomManager {
         if (!st.active || !st.isHost || st.roomCode.length != 4) return
         val pb = MusicPlayerController.state.value
         val tr = pb.currentTrack
-        val key = "${tr?.id.orEmpty()}|${pb.isPlaying}|${pb.positionMs / 2500L}|${st.djOpen}|${tr?.bestPlayableUrl().orEmpty().take(32)}"
+        val key = "${tr?.id.orEmpty()}|${pb.isPlaying}|${pb.positionMs / 2000L}|${st.djOpen}|${tr?.bestPlayableUrl().orEmpty().take(32)}"
         val now = System.currentTimeMillis()
-        if (!force && key == lastBroadcastKey && now - lastBroadcastAtMs < 7_500L) return
+        if (!force && key == lastBroadcastKey && now - lastBroadcastAtMs < 4_000L) return
         lastBroadcastKey = key
         lastBroadcastAtMs = now
         val nextSeq = maxOf(now, lastSentSeq + 1L)
@@ -401,6 +454,10 @@ object PartyRoomManager {
             val newReactions = (listOf(ev) + cur.reactions).distinctBy { it.id }.take(18)
             val newMembers = cur.membersSeen + senderName
             _roomState.value = cur.copy(reactions = newReactions, membersSeen = newMembers)
+            // When any new guest joins, Host immediately pushes exact current track + timestamp!
+            if (cur.isHost && senderId != devicePeerId && text.contains("joined", ignoreCase = true)) {
+                broadcastHostState(force = true)
+            }
             if (!silentToast && senderId != devicePeerId && text.isNotBlank()) {
                 mainHandler.post {
                     appContext?.let { ctx ->
@@ -414,22 +471,28 @@ object PartyRoomManager {
         if (type == "request") {
             val senderName = payload.optString("sender", "Friend").ifBlank { "Friend" }
             val trJson = payload.optJSONObject("track") ?: return null to true
+            val ts = payload.optLong("sentAtMs", System.currentTimeMillis())
             val reqTrack = decodeTrackJson(trJson)
             if (cur.isHost && senderId != devicePeerId) {
-                if (cur.djOpen) {
-                    scope.launch {
-                        val resolved = resolveTrackGuaranteed(reqTrack)
-                        mainHandler.post {
-                            appContext?.let { ctx ->
-                                Toast.makeText(ctx, "Co-DJ $senderName played: ${resolved.title}", Toast.LENGTH_SHORT).show()
-                                MusicPlayerController.playSingleTrack(ctx, resolved)
-                            }
-                        }
-                    }
-                } else if (!silentToast) {
+                val reqObj = PartySongRequest(
+                    id = evId.ifBlank { "${ts}_$senderId" },
+                    sender = senderName,
+                    track = reqTrack,
+                    tsMs = ts
+                )
+                val updatedPending = enqueuePendingRequest(cur.pendingRequests, reqObj)
+                _roomState.value = cur.copy(
+                    pendingRequests = updatedPending,
+                    membersSeen = cur.membersSeen + senderName
+                )
+                if (!silentToast) {
                     mainHandler.post {
                         appContext?.let { ctx ->
-                            Toast.makeText(ctx, "$senderName suggested: ${reqTrack.title}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(
+                                ctx,
+                                "🎵 $senderName suggested '${reqTrack.title}' — Open Party to Approve",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 }
@@ -540,12 +603,19 @@ object PartyRoomManager {
 
         if (!sameTrack) {
             val token = remoteSyncToken.incrementAndGet()
+            val resolveStartedMs = System.currentTimeMillis()
             scope.launch {
                 val resolved = resolveTrackGuaranteed(track)
                 if (remoteSyncToken.get() != token) return@launch
+                val resolveDelayMs = if (isPlaying) {
+                    (System.currentTimeMillis() - resolveStartedMs).coerceIn(0L, 15_000L)
+                } else {
+                    0L
+                }
+                val finalPosMs = (targetPosMs + resolveDelayMs).coerceAtLeast(0L)
                 mainHandler.post {
                     if (remoteSyncToken.get() == token && _roomState.value.active) {
-                        MusicPlayerController.applyPartySyncState(ctx, resolved, targetPosMs, isPlaying)
+                        MusicPlayerController.applyPartySyncState(ctx, resolved, finalPosMs, isPlaying)
                     }
                 }
             }

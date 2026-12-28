@@ -318,7 +318,7 @@ object PartyDialogs {
                 })
                 contentHolder.addView(shareRow)
 
-                // Co-DJ Control Row + Member Count
+                // Party Status Row + Member Count + Suggest/Filter Info
                 val djRow = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -331,7 +331,7 @@ object PartyDialogs {
                 }
                 val memberText = TextView(ctx).apply {
                     id = android.R.id.summary
-                    text = "${st.membersSeen.size} online • ${if (st.djOpen) "Co-DJ Unlocked" else "Host Controls"}"
+                    text = "${st.membersSeen.size} online • ${if (st.isHost) "Host Approval Filter Active" else "Synced to ${st.hostName.ifBlank { "Host" }}"}"
                     textSize = 11.5f
                     setTypeface(null, Typeface.BOLD)
                     setTextColor(theme.primaryTextColor)
@@ -339,23 +339,17 @@ object PartyDialogs {
                 }
                 djRow.addView(memberText)
                 if (st.isHost) {
-                    val djToggle = TextView(ctx).apply {
-                        text = if (st.djOpen) "Co-DJ: ON" else "Co-DJ: OFF"
-                        textSize = 11f
+                    djRow.addView(TextView(ctx).apply {
+                        text = "✓ Host Approval ON"
+                        textSize = 10.5f
                         setTypeface(null, Typeface.BOLD)
-                        setTextColor(if (st.djOpen) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
-                        background = if (st.djOpen) MusicThemeManager.ctaDrawable(theme, 12f, dp) else MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 12f, dp)
+                        setTextColor(MusicThemeManager.ctaTextColor(theme))
+                        background = MusicThemeManager.ctaDrawable(theme, 12f, dp)
                         setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
-                        setOnClickListener {
-                            MusicHaptics.confirm(it)
-                            PartyRoomManager.toggleDjOpen(!PartyRoomManager.roomState.value.djOpen)
-                            renderBody(PartyRoomManager.roomState.value)
-                        }
-                    }
-                    djRow.addView(djToggle)
+                    })
                 } else {
                     val suggestBtn = TextView(ctx).apply {
-                        text = if (st.djOpen) "♪ Queue Current Song" else "♪ Suggest Song"
+                        text = "♪ Suggest Current"
                         textSize = 11f
                         setTypeface(null, Typeface.BOLD)
                         setTextColor(theme.accentColor)
@@ -366,15 +360,124 @@ object PartyDialogs {
                             val curTr = MusicPlayerController.state.value.currentTrack
                             if (curTr != null) {
                                 PartyRoomManager.suggestOrPlayTrack(curTr)
-                                Toast.makeText(ctx, "Sent '${curTr.title}' to party!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(ctx, "Sent '${curTr.title}' for Host approval!", Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(ctx, "Play a song first to suggest it", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(ctx, "Play or tap ⋮ on any song to suggest", Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
                     djRow.addView(suggestBtn)
                 }
                 contentHolder.addView(djRow)
+
+                // Host-Only Pending Song Suggestions Approval Filter Queue
+                if (st.isHost) {
+                    val pendingContainer = LinearLayout(ctx).apply {
+                        id = android.R.id.list
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = (10 * dp).toInt() }
+                    }
+                    contentHolder.addView(pendingContainer)
+                    fun populatePending(reqs: List<PartySongRequest>) {
+                        pendingContainer.removeAllViews()
+                        pendingContainer.tag = reqs.map { it.id }
+                        val headerTv = TextView(ctx).apply {
+                            text = if (reqs.isEmpty()) {
+                                "SONG REQUESTS FILTER (0 PENDING)"
+                            } else {
+                                "PENDING SONG REQUESTS (${reqs.size}) — TAP TO APPROVE"
+                            }
+                            textSize = 10f
+                            letterSpacing = 0.08f
+                            setTypeface(null, Typeface.BOLD)
+                            setTextColor(if (reqs.isEmpty()) theme.mutedTextColor else theme.accentColor)
+                            setPadding(0, (2 * dp).toInt(), 0, (6 * dp).toInt())
+                        }
+                        pendingContainer.addView(headerTv)
+                        if (reqs.isEmpty()) {
+                            pendingContainer.addView(TextView(ctx).apply {
+                                text = "Guests can suggest songs from Search, Player (⋮), or Website — only songs you approve will play."
+                                textSize = 11.5f
+                                setTextColor(theme.mutedTextColor)
+                                background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
+                                setPadding((12 * dp).toInt(), (9 * dp).toInt(), (12 * dp).toInt(), (9 * dp).toInt())
+                            })
+                        } else {
+                            reqs.forEach { req ->
+                                val card = LinearLayout(ctx).apply {
+                                    orientation = LinearLayout.HORIZONTAL
+                                    gravity = Gravity.CENTER_VERTICAL
+                                    background = MusicThemeManager.cardDrawable(theme, 14f, dp)
+                                    setPadding((11 * dp).toInt(), (9 * dp).toInt(), (11 * dp).toInt(), (9 * dp).toInt())
+                                    layoutParams = LinearLayout.LayoutParams(
+                                        LinearLayout.LayoutParams.MATCH_PARENT,
+                                        LinearLayout.LayoutParams.WRAP_CONTENT
+                                    ).apply { bottomMargin = (6 * dp).toInt() }
+                                }
+                                val metaCol = LinearLayout(ctx).apply {
+                                    orientation = LinearLayout.VERTICAL
+                                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                                        marginEnd = (8 * dp).toInt()
+                                    }
+                                }
+                                metaCol.addView(TextView(ctx).apply {
+                                    text = req.track.title
+                                    textSize = 13f
+                                    setTypeface(null, Typeface.BOLD)
+                                    setTextColor(theme.primaryTextColor)
+                                    maxLines = 1
+                                    ellipsize = android.text.TextUtils.TruncateAt.END
+                                })
+                                metaCol.addView(TextView(ctx).apply {
+                                    text = "${req.track.artist} • Suggested by ${req.sender}"
+                                    textSize = 11f
+                                    setTextColor(theme.mutedTextColor)
+                                    maxLines = 1
+                                    ellipsize = android.text.TextUtils.TruncateAt.END
+                                })
+                                card.addView(metaCol)
+                                card.addView(TextView(ctx).apply {
+                                    text = "✓ Approve"
+                                    textSize = 11f
+                                    setTypeface(null, Typeface.BOLD)
+                                    setTextColor(MusicThemeManager.ctaTextColor(theme))
+                                    background = MusicThemeManager.ctaDrawable(theme, 11f, dp)
+                                    setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                                    layoutParams = LinearLayout.LayoutParams(
+                                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                                        LinearLayout.LayoutParams.WRAP_CONTENT
+                                    ).apply { marginEnd = (6 * dp).toInt() }
+                                    setOnClickListener {
+                                        MusicHaptics.confirm(it)
+                                        PartyRoomManager.approveRequest(req.id)
+                                    }
+                                })
+                                card.addView(TextView(ctx).apply {
+                                    text = "✕"
+                                    textSize = 12f
+                                    setTypeface(null, Typeface.BOLD)
+                                    setTextColor(Color.parseColor("#EF4444"))
+                                    background = MusicThemeManager.pillDrawable(
+                                        Color.parseColor("#24EF4444"),
+                                        Color.parseColor("#EF4444"),
+                                        11f,
+                                        dp
+                                    )
+                                    setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                                    setOnClickListener {
+                                        MusicHaptics.tick(it)
+                                        PartyRoomManager.rejectRequest(req.id)
+                                    }
+                                })
+                                pendingContainer.addView(card)
+                            }
+                        }
+                    }
+                    populatePending(st.pendingRequests)
+                }
 
                 // Quick Live Reactions Bar
                 val reactRow = LinearLayout(ctx).apply {
@@ -499,11 +602,16 @@ object PartyDialogs {
                     contentHolder.findViewById<TextView>(android.R.id.text1)?.text =
                         st.statusText.ifBlank { "Room #${st.roomCode}" }
                     contentHolder.findViewById<TextView>(android.R.id.summary)?.text =
-                        "${st.membersSeen.size} online • ${if (st.djOpen) "Co-DJ Unlocked" else "Host Controls"}"
+                        "${st.membersSeen.size} online • ${if (st.isHost) "Host Approval Filter Active" else "Synced to ${st.hostName.ifBlank { "Host" }}"}"
                     contentHolder.findViewById<TextView>(android.R.id.text2)?.text = if (st.reactions.isEmpty()) {
                         "Tap an emoji above to react live with friends in #${st.roomCode}"
                     } else {
                         st.reactions.take(5).joinToString("\n") { "${it.sender}: ${it.text}" }
+                    }
+                    val pendingContainer = contentHolder.findViewById<LinearLayout>(android.R.id.list)
+                    val curIds = st.pendingRequests.map { it.id }
+                    if (st.isHost && pendingContainer != null && pendingContainer.tag != curIds) {
+                        renderBody(st)
                     }
                 }
             }

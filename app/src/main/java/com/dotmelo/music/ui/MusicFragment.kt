@@ -1773,6 +1773,23 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 DotWaveDialogs.showSongDetailsDialog(ctx, track, track.youtubeUrl.isNotBlank())
             }
         )
+        val partySt = PartyRoomManager.roomState.value
+        if (partySt.active) {
+            val pLabel = if (partySt.isHost) {
+                "▶ Play for Party #${partySt.roomCode}"
+            } else {
+                "♪ Suggest to Party #${partySt.roomCode}"
+            }
+            opts.add(0, pLabel to {
+                PartyRoomManager.suggestOrPlayTrack(track)
+                val msg = if (partySt.isHost) {
+                    "Playing '${track.title}' for Party #${partySt.roomCode}"
+                } else {
+                    "Sent '${track.title}' to Party Host for approval!"
+                }
+                Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+            })
+        }
         if (openedUserPlaylistId.isNotBlank()) {
             val plId = openedUserPlaylistId
             opts.add("Remove from This Playlist" to {

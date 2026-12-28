@@ -867,3 +867,33 @@ body {
     display: none;
   }
 }
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0 16px;
+  }
+  .navbar .pill-btn:not(.primary) {
+    padding: 8px 12px;
+    font-size: 0.78rem;
+  }
+  .hero {
+    padding: 36px 0 38px;
+  }
+  .hero h1 {
+    font-size: clamp(1.95rem, 8vw, 2.55rem);
+  }
+  .hero-sub {
+    font-size: 0.96rem;
+  }
+  .cta-main, .cta-sec {
+    width: 100%;
+    justify-content: center;
+  }
+  .phone-shot-frame {
+    width: 248px;
+    border-radius: 30px;
+  }
+  .download-box {
+    padding: 20px 16px;
+  }
+}

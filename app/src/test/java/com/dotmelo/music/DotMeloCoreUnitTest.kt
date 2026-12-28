@@ -3,6 +3,7 @@ package com.dotmelo.music
 import com.dotmelo.music.music.MusicRepository
 import com.dotmelo.music.music.MusicTrack
 import com.dotmelo.music.music.PartyRoomManager
+import com.dotmelo.music.music.PartySongRequest
 import com.dotmelo.music.music.YouTubeNewPipeSource
 import com.dotmelo.music.utils.AppUpdateManager
 import com.dotmelo.music.utils.RegionNetworkHelper
@@ -81,5 +82,24 @@ class DotMeloCoreUnitTest {
         assertTrue(ytHd.endsWith("/maxresdefault.jpg"))
         val gHd = YouTubeNewPipeSource.upgradeThumbUrl("https://lh3.googleusercontent.com/xyz=w120-h120-l90-rj")
         assertTrue(gHd.contains("=w800-h800-l90-rj"))
+    }
+
+    @Test
+    fun testPartySongApprovalFilterQueue() {
+        val tr1 = MusicTrack(id = "t1", title = "Kesariya", artist = "Arijit Singh")
+        val tr2 = MusicTrack(id = "t2", title = "Apna Bana Le", artist = "Arijit Singh")
+        val req1 = PartySongRequest(id = "r1", sender = "Rahul", track = tr1, tsMs = 1000L)
+        val reqDup = PartySongRequest(id = "r99", sender = "rahul", track = tr1.copy(title = "kesariya"), tsMs = 1200L)
+        val reqOther = PartySongRequest(id = "r2", sender = "Neha", track = tr2, tsMs = 1300L)
+
+        var list = PartyRoomManager.enqueuePendingRequest(emptyList(), req1)
+        assertEquals(1, list.size)
+
+        list = PartyRoomManager.enqueuePendingRequest(list, reqDup)
+        assertEquals("Duplicate guest suggestion should be ignored", 1, list.size)
+
+        list = PartyRoomManager.enqueuePendingRequest(list, reqOther)
+        assertEquals(2, list.size)
+        assertEquals("Apna Bana Le", list.last().track.title)
     }
 }

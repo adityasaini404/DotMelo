@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-family="dotmatrix">
+<html lang="en" data-theme="dark" data-family="dotmatrix" data-mobile-tab="songs">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DotMelo Web &amp; Laptop Studio — Full Music, HD Video &amp; Listening Party</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DotMelo Web &amp; Mobile Player — Full Music, HD Video &amp; Listening Party</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#D71921" />
   <link rel="icon" type="image/png" href="icon.png" />
@@ -53,15 +53,15 @@
     html[data-family="glass"] {
       --accent: #06b6d4;
       --accent2: #38bdf8;
-      --surface: rgba(17, 25, 40, 0.72);
-      --elevated: rgba(30, 42, 66, 0.65);
+      --surface: rgba(17, 25, 40, 0.74);
+      --elevated: rgba(30, 42, 66, 0.68);
       --stroke: rgba(255, 255, 255, 0.18);
       --radius: 24px;
     }
     html[data-theme="light"][data-family="glass"] {
       --bg: #eaf3fd;
-      --surface: rgba(255, 255, 255, 0.78);
-      --elevated: rgba(235, 243, 255, 0.85);
+      --surface: rgba(255, 255, 255, 0.80);
+      --elevated: rgba(235, 243, 255, 0.86);
       --stroke: rgba(255, 255, 255, 0.92);
       --accent: #0284c7;
     }
@@ -74,6 +74,7 @@
       color: var(--text);
       min-height: 100vh;
       padding-bottom: 112px;
+      overflow-x: hidden;
     }
     html[data-family="dotmatrix"] body {
       background-image: radial-gradient(color-mix(in srgb, var(--muted) 16%, transparent) 1px, transparent 1px),
@@ -83,106 +84,161 @@
     }
     .mono { font-family: var(--mono); }
     .hidden { display: none !important; }
+
+    /* Sticky Topbar */
     .topbar {
-      position: sticky; top: 0; z-index: 40;
+      position: sticky; top: 0; z-index: 45;
       backdrop-filter: blur(20px);
-      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      background: color-mix(in srgb, var(--bg) 84%, transparent);
       border-bottom: 1px solid var(--stroke);
-      padding: 11px 20px;
+      padding: 10px 18px;
       display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-weight: 700; letter-spacing: 0.06em; }
-    .brand img { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--stroke); }
-    .pill-row { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); font-weight: 700; letter-spacing: 0.06em; }
+    .brand img { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--stroke); }
+    .pill-row { display: flex; align-items: center; gap: 7px; margin-left: auto; flex-wrap: wrap; }
     .btn {
       border: 1px solid var(--stroke);
       background: var(--elevated);
       color: var(--text);
       padding: 8px 13px;
       border-radius: 999px;
-      font: inherit; font-size: 0.82rem; font-weight: 600;
+      font: inherit; font-size: 0.81rem; font-weight: 600;
       cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
       transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      white-space: nowrap;
     }
     .btn:hover { transform: translateY(-1px); border-color: var(--accent); }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--cta-text); }
+    .btn.danger { color: #ef4444; border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.12); }
+
+    /* Auto-Sync Unlock Banner (Shown cleanly if browser paused autoplay on ?party=XXXX) */
+    .sync-unlock-bar {
+      max-width: 1280px; margin: 10px auto 0; padding: 11px 16px; border-radius: 16px;
+      background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 68%, #111));
+      color: #ffffff;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      box-shadow: 0 12px 32px color-mix(in srgb, var(--accent) 42%, transparent);
+      animation: syncPulse 1.8s ease-in-out infinite;
+      cursor: pointer;
+    }
+    @keyframes syncPulse {
+      0%, 100% { box-shadow: 0 8px 26px color-mix(in srgb, var(--accent) 36%, transparent); }
+      50% { box-shadow: 0 12px 36px color-mix(in srgb, var(--accent) 68%, transparent); }
+    }
+
     .app-banner {
-      max-width: 1280px; margin: 12px auto 0; padding: 12px 18px; border-radius: 18px;
+      max-width: 1280px; margin: 10px auto 0; padding: 11px 16px; border-radius: 16px;
       background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 26%, var(--surface)), var(--surface));
       border: 1px solid var(--accent);
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
+
+    /* Main Desktop 2-Column Layout */
     .shell {
-      max-width: 1280px; width: 100%; margin: 16px auto 0; padding: 0 18px;
-      display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; align-items: start;
+      max-width: 1280px; width: 100%; margin: 14px auto 0; padding: 0 16px;
+      display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start;
     }
-    @media (max-width: 960px) { .shell { grid-template-columns: 1fr; } }
+    .main-col, .side-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .card {
       background: var(--surface);
       border: 1px solid var(--stroke);
       border-radius: var(--radius);
-      padding: 18px;
+      padding: 16px;
       backdrop-filter: blur(20px);
       box-shadow: 0 12px 34px rgba(0,0,0,0.22);
+      min-width: 0;
     }
+
+    /* Stage & Artwork */
     .stage-hero {
-      display: flex; gap: 16px; align-items: center; margin-bottom: 14px;
-      padding: 14px; border-radius: calc(var(--radius) - 4px);
-      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--elevated)), var(--elevated));
+      display: flex; gap: 14px; align-items: center;
+      padding: 12px; border-radius: calc(var(--radius) - 4px);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--elevated)), var(--elevated));
       border: 1px solid var(--stroke);
     }
-    .stage-hero img { width: 82px; height: 82px; border-radius: 16px; object-fit: cover; flex-shrink: 0; box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
+    .stage-hero img { width: 78px; height: 78px; border-radius: 16px; object-fit: cover; flex-shrink: 0; box-shadow: 0 10px 24px rgba(0,0,0,0.35); }
     .stage-meta { flex: 1; min-width: 0; }
-    .stage-meta h2 { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .stage-meta p { font-size: 0.84rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .stage-meta h2 { font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stage-meta p { font-size: 0.82rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .stage-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .video-stage {
-      position: relative; margin-bottom: 14px; border-radius: 18px; overflow: hidden;
+      position: relative; margin-top: 12px; border-radius: 16px; overflow: hidden;
       border: 1px solid var(--stroke); aspect-ratio: 16/9; background: #000;
       display: none;
     }
     .video-stage.open { display: block; }
-    /* Keep YT player rendered inside 2px corner when audio-only mode so browser keeps playing full song cleanly */
     .yt-audio-hidden {
       position: fixed; right: 6px; bottom: 6px; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; overflow: hidden; z-index: -1;
     }
+
+    /* Inline Mobile Full Player Card Extras (shown nicely on phone Player tab) */
+    .mobile-stage-controls { display: none; margin-top: 14px; flex-direction: column; gap: 12px; }
+    .mobile-big-art-wrap { display: none; margin: 12px auto 6px; max-width: 300px; width: 100%; }
+    .mobile-big-art-wrap img { width: 100%; aspect-ratio: 1/1; border-radius: 24px; object-fit: cover; box-shadow: 0 18px 42px rgba(0,0,0,0.45); border: 1px solid var(--stroke); }
+
+    /* Search & Horizontal Scroll Chips */
     .search-bar {
-      display: flex; gap: 10px; align-items: center;
+      display: flex; gap: 8px; align-items: center;
       background: var(--elevated); border: 1px solid var(--stroke);
-      border-radius: 999px; padding: 6px 8px 6px 16px; margin-bottom: 12px;
+      border-radius: 999px; padding: 5px 7px 5px 15px; margin-bottom: 11px;
     }
     .search-bar input {
-      flex: 1; background: transparent; border: none; outline: none;
-      color: var(--text); font: inherit; font-size: 0.96rem;
+      flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+      color: var(--text); font: inherit; font-size: 0.94rem;
     }
-    .lang-chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+    .lang-chips {
+      display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .lang-chips::-webkit-scrollbar { display: none; }
     .chip {
       border: 1px solid var(--stroke); background: var(--elevated); color: var(--text);
-      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+      padding: 6px 13px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
     }
     .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .track-list { display: flex; flex-direction: column; gap: 9px; max-height: 500px; overflow-y: auto; padding-right: 4px; }
+
+    /* Track List & Shimmer Skeletons */
+    .track-list { display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; padding-right: 2px; }
     .track-item {
-      display: flex; align-items: center; gap: 12px; padding: 9px 11px;
+      display: flex; align-items: center; gap: 11px; padding: 8px 10px;
       border-radius: calc(var(--radius) - 5px); border: 1px solid var(--stroke);
       background: color-mix(in srgb, var(--elevated) 72%, transparent);
       cursor: pointer; transition: border-color 0.14s ease, transform 0.14s ease;
     }
     .track-item:hover { border-color: var(--accent); transform: translateX(2px); }
     .track-item.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--elevated)); }
-    .track-item img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: #1c1c24; }
+    .track-item img { width: 50px; height: 50px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: #1c1c24; }
     .track-meta { flex: 1; min-width: 0; }
-    .track-meta strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.94rem; }
-    .track-meta span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .track-meta strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.92rem; }
+    .track-meta span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .track-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .suggest-chip-btn {
+      border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+      background: color-mix(in srgb, var(--accent) 16%, var(--elevated));
+      color: var(--accent); padding: 5px 9px; border-radius: 999px;
+      font-size: 0.7rem; font-weight: 700; cursor: pointer;
+    }
+    .suggest-chip-btn:hover { background: var(--accent); color: #fff; }
     .badge {
-      font-family: var(--mono); font-size: 0.68rem; font-weight: 700;
+      font-family: var(--mono); font-size: 0.67rem; font-weight: 700;
       padding: 3px 8px; border-radius: 999px;
       border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
       color: var(--accent); white-space: nowrap;
     }
-    .side-col { display: flex; flex-direction: column; gap: 16px; }
+    .skeleton-row {
+      height: 66px; border-radius: 15px;
+      background: linear-gradient(90deg, var(--elevated) 25%, color-mix(in srgb, var(--muted) 16%, var(--elevated)) 50%, var(--elevated) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.1s infinite linear;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    /* Party & Host Filter */
     .party-code-big {
-      font-family: var(--mono); font-size: 2rem; font-weight: 700; letter-spacing: 0.25em;
-      text-align: center; padding: 11px; border-radius: 16px; margin: 10px 0 8px;
+      font-family: var(--mono); font-size: 1.95rem; font-weight: 700; letter-spacing: 0.24em;
+      text-align: center; padding: 10px; border-radius: 16px; margin: 10px 0 8px;
       border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--elevated));
     }
     .party-row { display: flex; gap: 8px; margin-top: 8px; }
@@ -190,6 +246,19 @@
       flex: 1; min-width: 0; background: var(--elevated); border: 1px solid var(--stroke); border-radius: 12px;
       color: var(--text); padding: 9px 12px; font: inherit; font-size: 0.88rem; outline: none;
     }
+    .pending-box {
+      margin-top: 10px; padding: 10px; border-radius: 14px;
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--stroke));
+      background: color-mix(in srgb, var(--accent) 8%, var(--elevated));
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .pending-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 9px;
+      border-radius: 12px; background: var(--surface); border: 1px solid var(--stroke);
+    }
+    .pending-item-meta { flex: 1; min-width: 0; }
+    .pending-item-meta strong { display: block; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pending-item-meta span { display: block; font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .react-bar { display: flex; gap: 6px; margin-top: 9px; }
     .react-btn {
       flex: 1; padding: 7px 0; border-radius: 12px; border: 1px solid var(--stroke);
@@ -198,40 +267,108 @@
     .react-btn:hover { border-color: var(--accent); transform: scale(1.06); }
     .feed-box {
       margin-top: 9px; font-size: 0.8rem; color: var(--muted); background: var(--elevated);
-      border-radius: 12px; padding: 10px 12px; min-height: 60px; max-height: 128px; overflow-y: auto;
+      border-radius: 12px; padding: 10px 12px; min-height: 54px; max-height: 120px; overflow-y: auto;
       display: flex; flex-direction: column; gap: 4px;
     }
     .lyrics-box {
-      max-height: 290px; overflow-y: auto; padding: 12px 6px;
+      max-height: 310px; overflow-y: auto; padding: 12px 6px;
       display: flex; flex-direction: column; gap: 10px; text-align: center;
     }
-    .lyric-line { color: var(--muted); font-size: 0.92rem; transition: all 0.24s ease; cursor: pointer; opacity: 0.45; }
+    .lyric-line { color: var(--muted); font-size: 0.94rem; transition: all 0.24s ease; cursor: pointer; opacity: 0.48; }
     .lyric-line.active {
-      color: var(--text); font-size: 1.18rem; font-weight: 700; opacity: 1;
+      color: var(--text); font-size: 1.2rem; font-weight: 700; opacity: 1;
       transform: scale(1.03);
       text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 68%, transparent);
     }
+
+    /* Bottom Dock */
     .player-dock {
       position: fixed; left: 16px; right: 16px; bottom: 12px; z-index: 60;
-      max-width: 1244px; margin: 0 auto;
-      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      max-width: 1248px; margin: 0 auto;
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
       backdrop-filter: blur(22px);
-      border: 1px solid var(--stroke); border-radius: 24px;
+      border: 1px solid var(--stroke); border-radius: 22px;
       padding: 10px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
       box-shadow: 0 18px 42px rgba(0,0,0,0.48);
     }
-    .dock-track { display: flex; align-items: center; gap: 10px; min-width: 210px; flex: 1; }
-    .dock-track img { width: 48px; height: 48px; border-radius: 13px; object-fit: cover; background: var(--elevated); }
+    .dock-track { display: flex; align-items: center; gap: 10px; min-width: 200px; flex: 1; cursor: pointer; }
+    .dock-track img { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; background: var(--elevated); }
     .dock-controls { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1.45; min-width: 250px; }
     .ctrl-btns { display: flex; align-items: center; gap: 8px; }
     .seek-row { width: 100%; display: flex; align-items: center; gap: 8px; font-size: 0.72rem; color: var(--muted); font-family: var(--mono); }
     input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    .dock-vol { display: flex; align-items: center; gap: 8px; min-width: 128px; }
+
+    /* Native Mobile App Bottom Tabs (only shown <= 768px) */
+    .mobile-bottom-nav { display: none; }
+
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 95;
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 95;
       display: none; align-items: center; justify-content: center; padding: 18px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-card { max-width: 470px; width: 100%; }
+
+    /* Mobile-First Native App Experience (<= 768px) */
+    @media (max-width: 960px) {
+      .shell { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 768px) {
+      body { padding-bottom: 144px; }
+      .topbar { padding: 9px 12px; }
+      .hide-xs { display: none !important; }
+      .shell { margin-top: 10px; padding: 0 10px; gap: 12px; }
+      .card { padding: 14px; border-radius: 18px; }
+      .track-list { max-height: none; }
+
+      /* Tab Routing like Android App */
+      .card-stage, .card-catalog, .card-party, .card-lyrics { display: none; }
+      html[data-mobile-tab="songs"] .card-catalog { display: block; }
+      html[data-mobile-tab="player"] .card-stage { display: block; }
+      html[data-mobile-tab="lyrics"] .card-lyrics { display: block; }
+      html[data-mobile-tab="party"] .card-party { display: block; }
+
+      /* Big Native Artwork + Controls inside Mobile Player Tab */
+      html[data-mobile-tab="player"] .mobile-big-art-wrap { display: block; }
+      html[data-mobile-tab="player"] .stage-hero img { display: none; }
+      html[data-mobile-tab="player"] .mobile-stage-controls { display: flex; }
+      html[data-mobile-tab="player"] .lyrics-box, .card-lyrics .lyrics-box { max-height: 62vh; }
+
+      /* Compact Mobile Mini-Player Dock sitting cleanly above Bottom Nav */
+      .player-dock {
+        left: 10px; right: 10px; bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+        padding: 8px 11px; border-radius: 18px; flex-wrap: nowrap; gap: 10px;
+      }
+      .dock-vol, .seek-row, #prevBtn, #speedBtn { display: none; }
+      .dock-controls { flex: 0 0 auto; min-width: 0; align-items: flex-end; }
+      .dock-track { min-width: 0; }
+      html[data-mobile-tab="player"] .player-dock { display: none; }
+
+      .mobile-bottom-nav {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 75;
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+        padding: 7px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+        background: color-mix(in srgb, var(--surface) 96%, transparent);
+        backdrop-filter: blur(22px);
+        border-top: 1px solid var(--stroke);
+      }
+      .mob-tab {
+        border: none; background: transparent; color: var(--muted);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        padding: 5px 4px; border-radius: 14px; font: inherit; font-size: 0.72rem; font-weight: 600;
+        cursor: pointer; position: relative;
+      }
+      .mob-tab span.ico { font-size: 1.15rem; line-height: 1.1; }
+      .mob-tab.active {
+        color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 14%, transparent);
+      }
+      .tab-badge {
+        position: absolute; top: 2px; right: 16%;
+        background: var(--accent); color: #fff; font-size: 0.62rem; font-weight: 700;
+        padding: 1px 5px; border-radius: 999px; font-family: var(--mono);
+      }
+    }
   </style>
 </head>
 <body>
@@ -239,25 +376,25 @@
     <a class="brand" href="index.html">
       <img src="icon.png" alt="DotMelo" />
       <span class="mono">DOTMELO</span>
-      <span id="modeBadge" class="badge">FULL STUDIO</span>
+      <span id="modeBadge" class="badge hide-xs">FULL STUDIO</span>
     </a>
     <div class="pill-row">
       <select id="familySelect" class="btn" aria-label="Theme Family">
-        <option value="dotmatrix">DotMatrix OS</option>
+        <option value="dotmatrix">DotMatrix</option>
         <option value="material">Material UI</option>
         <option value="glass">Liquid Glass</option>
       </select>
       <button id="themeBtn" class="btn mono" type="button">○ LIGHT</button>
-      <button id="installPwaBtn" class="btn primary" type="button">⊕ Install / Pin Laptop App</button>
+      <button id="installPwaBtn" class="btn primary hide-xs" type="button">⊕ Pin App</button>
       <button id="shareBtn" class="btn" type="button">↗ Share</button>
-      <a class="btn" href="index.html#download">⬇ Android APK</a>
+      <a class="btn hide-xs" href="index.html#download">⬇ APK</a>
     </div>
   </header>
 
-  <div id="androidAppBanner" class="app-banner hidden">
+  <div id="androidAppBanner" class="app-banner hidden" style="margin-left:auto;margin-right:auto;width:calc(100% - 24px);">
     <div>
       <strong id="bannerPartyTitle">DotMelo Listening Party Invite</strong>
-      <p style="font-size:0.82rem;color:var(--muted);">Already have DotMelo Android App installed? Open directly inside the app!</p>
+      <p style="font-size:0.8rem;color:var(--muted);">Open inside your DotMelo Android App or keep listening live right here!</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <a id="openAndroidAppLink" class="btn primary" href="#">▶ Open in DotMelo App</a>
@@ -265,62 +402,101 @@
     </div>
   </div>
 
+  <div id="syncUnlockBar" class="sync-unlock-bar hidden" style="margin-left:auto;margin-right:auto;width:calc(100% - 24px);">
+    <div>
+      <strong id="syncUnlockTitle">▶ Tap to Sync Live Audio with Party</strong>
+      <p id="syncUnlockSub" style="font-size:0.78rem;opacity:0.9;">Browser paused unmuted autoplay — tap once to jump straight to Host's exact live timestamp!</p>
+    </div>
+    <span class="btn" style="background:#ffffff;color:#0b0d14;border:none;">▶ Sync Now</span>
+  </div>
+
   <main class="shell">
-    <section class="card">
-      <div class="stage-hero">
-        <img id="heroArt" src="icon.png" alt="Now Playing" />
-        <div class="stage-meta">
-          <span id="stageSourceBadge" class="badge" style="margin-bottom:5px;display:inline-block;">READY</span>
-          <h2 id="heroTitle">Welcome to DotMelo Studio</h2>
-          <p id="heroArtist">Full-Length YouTube Music • JioSaavn • Audius • 4-Digit Party Sync</p>
+    <div class="main-col">
+      <!-- NOW PLAYING / VIDEO STAGE CARD -->
+      <section class="card card-stage">
+        <div class="stage-hero">
+          <img id="heroArt" src="icon.png" alt="Now Playing" />
+          <div class="stage-meta">
+            <span id="stageSourceBadge" class="badge" style="margin-bottom:4px;display:inline-block;">READY</span>
+            <h2 id="heroTitle">Welcome to DotMelo Studio</h2>
+            <p id="heroArtist">Full-Length YouTube Music • Audius • 4-Digit Party Sync</p>
+          </div>
+          <div class="stage-actions">
+            <button id="toggleVideoBtn" class="btn" type="button">▶ Video</button>
+            <button id="suggestHeroBtn" class="btn hidden" type="button">♪ Suggest</button>
+          </div>
         </div>
-        <button id="toggleVideoBtn" class="btn" type="button">▶ HD Video</button>
-      </div>
 
-      <div id="videoStage" class="video-stage"></div>
-      <div id="ytHiddenHost" class="yt-audio-hidden"><div id="ytPlayerMount"></div></div>
+        <div id="mobileBigArtWrap" class="mobile-big-art-wrap">
+          <img id="mobileBigArt" src="icon.png" alt="Album Cover" />
+        </div>
 
-      <div class="search-bar">
-        <input id="searchInput" type="search" placeholder="Search full Hindi, Punjabi, Bollywood, English songs or artists..." />
-        <button id="searchBtn" class="btn primary" type="button">Search</button>
-      </div>
+        <div id="videoStage" class="video-stage"></div>
+        <div id="ytHiddenHost" class="yt-audio-hidden"><div id="ytPlayerMount"></div></div>
 
-      <div id="moodChips" class="lang-chips">
-        <button class="chip active" data-q="Trending Hindi Songs" type="button">Trending</button>
-        <button class="chip" data-q="Arijit Singh Hits" type="button">For You</button>
-        <button class="chip" data-q="Latest Bollywood Hindi Hits" type="button">Hindi</button>
-        <button class="chip" data-q="Top Punjabi Songs" type="button">Punjabi</button>
-        <button class="chip" data-q="Top English Pop Songs" type="button">English</button>
-        <button class="chip" data-q="Trending Bhojpuri Songs" type="button">Bhojpuri</button>
-        <button class="chip" data-q="Haryanvi Hit Songs" type="button">Haryanvi</button>
-        <button class="chip" data-q="Tamil Hit Songs" type="button">Tamil</button>
-        <button class="chip" data-q="Telugu Hit Songs" type="button">Telugu</button>
-        <button class="chip" data-q="Marathi Hits" type="button">Marathi</button>
-        <button class="chip" data-q="Bengali Songs" type="button">Bengali</button>
-        <button class="chip" data-q="Lofi Chill India" type="button">Lofi</button>
-      </div>
+        <div class="mobile-stage-controls">
+          <div class="seek-row" style="display:flex;">
+            <span id="mCurTime">0:00</span>
+            <input id="mSeekRange" type="range" min="0" max="1000" value="0" />
+            <span id="mTotTime">0:00</span>
+          </div>
+          <div class="ctrl-btns" style="justify-content:center;gap:14px;">
+            <button id="mPrevBtn" class="btn" type="button">⏮</button>
+            <button id="mPlayBtn" class="btn primary" style="padding:12px 26px;font-size:1rem;" type="button">▶ Play</button>
+            <button id="mNextBtn" class="btn" type="button">⏭</button>
+            <button id="mSpeedBtn" class="btn mono" type="button">1.0x</button>
+          </div>
+        </div>
+      </section>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <strong id="listHeading">Full-Length Catalog</strong>
-        <span id="catalogMeta" class="mono" style="font-size:0.74rem;color:var(--muted);">Full Tracks Enabled</span>
-      </div>
+      <!-- SEARCH & CATALOG CARD -->
+      <section class="card card-catalog">
+        <div class="search-bar">
+          <input id="searchInput" type="search" placeholder="Search full Hindi, Punjabi, English songs or artists..." />
+          <button id="searchBtn" class="btn primary" type="button">Search</button>
+        </div>
 
-      <div id="trackList" class="track-list">
-        <p class="mono" style="color:var(--muted);padding:20px;text-align:center;">Loading full catalog...</p>
-      </div>
-    </section>
+        <div id="moodChips" class="lang-chips">
+          <button class="chip active" data-q="Trending Hindi Songs" type="button">Trending</button>
+          <button class="chip" data-q="Arijit Singh Hits" type="button">For You</button>
+          <button class="chip" data-q="Latest Bollywood Hindi Hits" type="button">Hindi</button>
+          <button class="chip" data-q="Top Punjabi Songs" type="button">Punjabi</button>
+          <button class="chip" data-q="Top English Pop Songs" type="button">English</button>
+          <button class="chip" data-q="Trending Bhojpuri Songs" type="button">Bhojpuri</button>
+          <button class="chip" data-q="Haryanvi Hit Songs" type="button">Haryanvi</button>
+          <button class="chip" data-q="Tamil Hit Songs" type="button">Tamil</button>
+          <button class="chip" data-q="Telugu Hit Songs" type="button">Telugu</button>
+          <button class="chip" data-q="Marathi Hits" type="button">Marathi</button>
+          <button class="chip" data-q="Bengali Songs" type="button">Bengali</button>
+          <button class="chip" data-q="Lofi Chill India" type="button">Lofi</button>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;">
+          <strong id="listHeading">Full-Length Catalog</strong>
+          <span id="catalogMeta" class="mono" style="font-size:0.72rem;color:var(--muted);">Fast Parallel Search</span>
+        </div>
+
+        <div id="trackList" class="track-list">
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+        </div>
+      </section>
+    </div>
 
     <aside class="side-col">
-      <div class="card">
+      <!-- LISTENING PARTY + HOST APPROVAL FILTER -->
+      <section class="card card-party">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <strong>✦ Listening Party Pro</strong>
           <span id="partyStatusBadge" class="badge">OFFLINE</span>
         </div>
-        <p style="font-size:0.8rem;color:var(--muted);margin-top:4px;">Real-time song, seek, Co-DJ &amp; live chat across Android phones and laptops.</p>
+        <p style="font-size:0.79rem;color:var(--muted);margin-top:4px;">Real-time song &amp; millisecond sync across phones &amp; laptops. Host approves every guest suggestion.</p>
 
         <div id="partySetup">
           <div class="party-row">
-            <input id="nickInput" type="text" placeholder="Your name (e.g. Aditya)" value="Laptop" maxlength="18" />
+            <input id="nickInput" type="text" placeholder="Your name (e.g. Aditya)" maxlength="18" />
             <button id="hostPartyBtn" class="btn primary" type="button">Host Party</button>
           </div>
           <div class="party-row">
@@ -331,12 +507,22 @@
 
         <div id="partyActive" class="hidden">
           <div id="partyCodeDisplay" class="party-code-big">4829</div>
-          <p id="partyRoleText" style="font-size:0.82rem;text-align:center;color:var(--muted);"></p>
+          <p id="partyRoleText" style="font-size:0.81rem;text-align:center;color:var(--muted);"></p>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--elevated);border:1px solid var(--stroke);">
-            <span id="partyMembersText" style="font-size:0.78rem;font-weight:600;">1 online • Host Controls</span>
-            <button id="djToggleBtn" class="btn hidden" style="padding:5px 10px;font-size:0.74rem;" type="button">Co-DJ: OFF</button>
-            <button id="suggestCurrentBtn" class="btn hidden" style="padding:5px 10px;font-size:0.74rem;" type="button">♪ Send Song</button>
+            <span id="partyMembersText" style="font-size:0.77rem;font-weight:600;">1 online • Host Approval ON</span>
+            <span id="hostFilterPill" class="badge hidden">✓ HOST APPROVAL</span>
+            <button id="suggestCurrentBtn" class="btn hidden" style="padding:5px 10px;font-size:0.74rem;" type="button">♪ Suggest Song</button>
+          </div>
+
+          <div id="pendingBox" class="pending-box hidden">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <strong id="pendingHeader" style="font-size:0.77rem;color:var(--accent);">PENDING SONG SUGGESTIONS (0)</strong>
+              <span class="mono" style="font-size:0.66rem;color:var(--muted);">APPROVAL FILTER</span>
+            </div>
+            <div id="pendingList" style="display:flex;flex-direction:column;gap:6px;">
+              <span style="font-size:0.74rem;color:var(--muted);">No pending song suggestions yet. Friends can tap ♪ on any track to suggest.</span>
+            </div>
           </div>
 
           <div class="react-bar">
@@ -356,12 +542,13 @@
 
           <div class="party-row" style="margin-top:10px;">
             <button id="copyInviteBtn" class="btn" style="flex:1;justify-content:center;" type="button">Copy Invite Link</button>
-            <button id="leavePartyBtn" class="btn" style="flex:1;justify-content:center;color:#ef4444;border-color:#ef4444;" type="button">Leave</button>
+            <button id="leavePartyBtn" class="btn danger" style="flex:1;justify-content:center;" type="button">Leave</button>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div class="card">
+      <!-- SYNCED LYRICS CARD -->
+      <section class="card card-lyrics">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <strong>Synced Lyrics Studio</strong>
           <span id="lyricsSourceBadge" class="badge">LRCLIB</span>
@@ -369,23 +556,24 @@
         <div id="lyricsBox" class="lyrics-box">
           <p class="lyric-line active">Pick any track to view full synced lyrics.</p>
         </div>
-      </div>
+      </section>
     </aside>
   </main>
 
+  <!-- PERSISTENT BOTTOM PLAYER DOCK / MOBILE MINI-PLAYER -->
   <footer class="player-dock">
-    <div class="dock-track">
+    <div id="dockTrackTrigger" class="dock-track">
       <img id="dockArt" src="icon.png" alt="Track Art" />
       <div class="track-meta">
         <strong id="dockTitle">Tap any song to play full track</strong>
-        <span id="dockArtist">DotMelo Web &amp; Laptop Studio</span>
+        <span id="dockArtist">DotMelo Web &amp; Mobile Player</span>
       </div>
     </div>
 
     <div class="dock-controls">
       <div class="ctrl-btns">
         <button id="prevBtn" class="btn" type="button">⏮</button>
-        <button id="playBtn" class="btn primary" style="padding:9px 18px;" type="button">▶ Play</button>
+        <button id="playBtn" class="btn primary" style="padding:8px 16px;" type="button">▶ Play</button>
         <button id="nextBtn" class="btn" type="button">⏭</button>
         <button id="speedBtn" class="btn mono" type="button">1.0x</button>
       </div>
@@ -396,45 +584,68 @@
       </div>
     </div>
 
-    <div style="display:flex;align-items:center;gap:8px;min-width:130px;">
+    <div class="dock-vol">
       <span>🔊</span>
       <input id="volRange" type="range" min="0" max="1" step="0.02" value="0.95" />
     </div>
   </footer>
 
+  <!-- NATIVE-STYLE MOBILE BOTTOM NAVIGATION BAR -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button class="mob-tab active" data-tab="songs" type="button">
+      <span class="ico">🎵</span>
+      <span>Songs</span>
+    </button>
+    <button class="mob-tab" data-tab="player" type="button">
+      <span class="ico">▶</span>
+      <span>Player</span>
+    </button>
+    <button class="mob-tab" data-tab="lyrics" type="button">
+      <span class="ico">📝</span>
+      <span>Lyrics</span>
+    </button>
+    <button class="mob-tab" data-tab="party" type="button">
+      <span class="ico">🎉</span>
+      <span>Party</span>
+      <span id="mobilePartyBadge" class="tab-badge hidden">0</span>
+    </button>
+  </nav>
+
   <div id="shareModal" class="modal-backdrop">
     <div class="card modal-card">
-      <h3 style="margin-bottom:6px;">Share &amp; Pin DotMelo Everywhere</h3>
-      <p style="font-size:0.84rem;color:var(--muted);margin-bottom:14px;">Shared party links open automatically inside the Android DotMelo App if installed, or play live in Web Studio:</p>
+      <h3 style="margin-bottom:6px;">Share &amp; Install DotMelo</h3>
+      <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">Party links automatically launch inside the DotMelo Android App when installed, or open directly in Browser!</p>
       <div style="display:flex;flex-direction:column;gap:9px;">
         <button class="btn" style="justify-content:space-between;" data-copy-link="https://github.com/adityasaini404/DotMelo/releases/latest" type="button">
-          <span>🤖 Android App (v1.1.0 Multi-ABI APK)</span><span class="badge">Copy Link</span>
+          <span>🤖 Android App (v1.1.0 Multi-ABI APK)</span><span class="badge">Copy</span>
         </button>
         <button class="btn" style="justify-content:space-between;" data-copy-link="https://adityasaini404.github.io/DotMelo/player.html" type="button">
-          <span>💻 Laptop / PC Desktop App (PWA — Zero Blocks)</span><span class="badge">Copy Link</span>
+          <span>💻 Web &amp; Laptop PWA Studio</span><span class="badge">Copy</span>
         </button>
         <button class="btn" id="copyCurrentPartyLinkBtn" style="justify-content:space-between;" data-copy-link="https://adityasaini404.github.io/DotMelo/player.html" type="button">
-          <span>🎉 Current Party / Web Invite Link</span><span class="badge">Copy Link</span>
+          <span>🎉 Current Party / Web Invite Link</span><span class="badge">Copy</span>
         </button>
         <button id="closeShareBtn" class="btn primary" style="justify-content:center;margin-top:6px;" type="button">Done</button>
       </div>
     </div>
   </div>
 
-  <!-- Note: no crossorigin="anonymous" so third-party CDNs without ACAO still play full audio -->
-  <audio id="audioEl" preload="auto"></audio>
+  <!-- No crossorigin="anonymous" so external full audio URLs play cleanly without CORS rejection -->
+  <audio id="audioEl" preload="auto" playsinline></audio>
 
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
     const audioEl = document.getElementById("audioEl");
     const peerId = "web_" + Math.random().toString(36).slice(2, 10);
-    const INVIDIOUS_SEEDS = ["https://yt.chocolatemoo53.com", "https://yewtu.be"];
+    const INVIDIOUS_SEEDS = ["https://yt.chocolatemoo53.com", "https://yewtu.be", "https://inv.nadeko.net"];
     let liveInvidiousBases = [...INVIDIOUS_SEEDS];
+    const searchCache = new Map();
+    const isPhoneUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
     const state = {
       isLocalDesktop: false,
       proxyBase: "",
-      activeEngine: "none", // "audio" | "yt"
+      activeEngine: "none",
       ytPlayer: null,
       ytReady: false,
       pendingYtLoad: null,
@@ -446,11 +657,14 @@
       syncedLyrics: [],
       seenIds: new Set(),
       party: {
-        active: false, code: "", isHost: false, djOpen: false, nick: "Laptop",
+        active: false, code: "", isHost: false, nick: isPhoneUa ? "Mobile" : "Laptop",
         hostName: "", ws: null, lastAppliedSeq: 0, timer: null, pollTimer: null,
-        reactions: [], members: new Set(), syncToken: 0
+        reactions: [], members: new Set(), pendingRequests: [], syncToken: 0,
+        lastRemotePacket: null, autoplayBlocked: false
       }
     };
+
+    document.getElementById("nickInput").value = state.party.nick;
 
     const rootHtml = document.documentElement;
     const themeBtn = document.getElementById("themeBtn");
@@ -474,6 +688,20 @@
       applyPrefs();
     };
 
+    // Mobile Tab Navigation
+    function switchMobileTab(tab) {
+      rootHtml.setAttribute("data-mobile-tab", tab);
+      document.querySelectorAll("#mobileBottomNav .mob-tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+    }
+    document.querySelectorAll("#mobileBottomNav .mob-tab").forEach(b => {
+      b.onclick = () => switchMobileTab(b.dataset.tab);
+    });
+    document.getElementById("dockTrackTrigger").onclick = () => {
+      if (window.innerWidth <= 768) switchMobileTab("player");
+    };
+
     function fmtSec(s) {
       s = Math.max(0, Math.floor(s || 0));
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -482,7 +710,24 @@
       return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     }
 
-    // YouTube IFrame API bootstrap
+    // Unlock HTML5 media synchronously inside click/tap gestures for zero-friction Party auto-sync
+    function unlockBrowserMedia() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        }
+      } catch (_) {}
+      try {
+        if (!audioEl.src) {
+          audioEl.muted = true;
+          audioEl.play().then(() => { audioEl.pause(); audioEl.muted = false; }).catch(() => { audioEl.muted = false; });
+        }
+      } catch (_) {}
+    }
+
+    // YouTube IFrame API
     window.onYouTubeIframeAPIReady = () => {
       state.ytPlayer = new YT.Player("ytPlayerMount", {
         height: "100%",
@@ -500,17 +745,48 @@
           onStateChange: (ev) => {
             if (state.activeEngine !== "yt") return;
             if (ev.data === YT.PlayerState.PLAYING) {
-              document.getElementById("playBtn").textContent = "❚❚ Pause";
+              state.party.autoplayBlocked = false;
+              updateSyncUnlockBanner();
+              syncPlayButtonsUi(true);
               broadcastPartyState(true);
             } else if (ev.data === YT.PlayerState.PAUSED) {
-              document.getElementById("playBtn").textContent = "▶ Play";
+              syncPlayButtonsUi(false);
               broadcastPartyState(true);
             } else if (ev.data === YT.PlayerState.ENDED) {
-              playTrackAt((state.idx + 1) % Math.max(1, state.queue.length));
+              if (!state.party.active || state.party.isHost) {
+                playTrackAt((state.idx + 1) % Math.max(1, state.queue.length));
+              }
             }
           }
         }
       });
+    };
+
+    function syncPlayButtonsUi(playing) {
+      const lbl = playing ? "❚❚ Pause" : "▶ Play";
+      document.getElementById("playBtn").textContent = lbl;
+      document.getElementById("mPlayBtn").textContent = lbl;
+    }
+
+    function updateSyncUnlockBanner() {
+      const bar = document.getElementById("syncUnlockBar");
+      const show = state.party.active && !state.party.isHost && state.party.autoplayBlocked;
+      bar.classList.toggle("hidden", !show);
+      if (show && state.party.lastRemotePacket?.track) {
+        document.getElementById("syncUnlockTitle").textContent =
+          `▶ Tap to Play '${state.party.lastRemotePacket.track.title}' Live with #${state.party.code}`;
+      }
+    }
+
+    document.getElementById("syncUnlockBar").onclick = async () => {
+      unlockBrowserMedia();
+      state.party.autoplayBlocked = false;
+      updateSyncUnlockBanner();
+      if (state.party.lastRemotePacket) {
+        await handleRemotePartyState(state.party.lastRemotePacket, true);
+      } else {
+        togglePlayPauseUnified();
+      }
     };
 
     function placeYtHost(showVideo) {
@@ -531,7 +807,7 @@
           hidden.innerHTML = "";
           hidden.appendChild(iframeOrMount);
         }
-        document.getElementById("toggleVideoBtn").textContent = "▶ HD Video";
+        document.getElementById("toggleVideoBtn").textContent = "▶ Video";
       }
     }
 
@@ -546,6 +822,15 @@
       state.ytPlayer.setVolume?.(Math.round(parseFloat(document.getElementById("volRange").value || "0.95") * 100));
       if (autoPlay) {
         state.ytPlayer.loadVideoById({ videoId: vid, startSeconds: Math.floor(seekSec || 0) });
+        if (state.party.active && !state.party.isHost) {
+          setTimeout(() => {
+            const ys = state.ytPlayer?.getPlayerState?.();
+            if (state.activeEngine === "yt" && ys !== YT.PlayerState.PLAYING && ys !== YT.PlayerState.BUFFERING) {
+              state.party.autoplayBlocked = true;
+              updateSyncUnlockBanner();
+            }
+          }, 1100);
+        }
       } else {
         state.ytPlayer.cueVideoById({ videoId: vid, startSeconds: Math.floor(seekSec || 0) });
       }
@@ -554,7 +839,7 @@
 
     async function hydrateCorsInvidiousInstances() {
       try {
-        const resp = await fetch("https://api.invidious.io/instances.json");
+        const resp = await fetch("https://api.invidious.io/instances.json", { signal: AbortSignal.timeout(3800) });
         if (!resp.ok) return;
         const arr = await resp.json();
         const corsNodes = arr
@@ -566,13 +851,21 @@
       } catch (_) {}
     }
 
+    // Parallel Racing Invidious Search + Cache for ultra-fast mobile/desktop loading!
     async function searchInvidiousFullTracks(query, limit = 14) {
-      for (const base of liveInvidiousBases) {
+      const cacheKey = `${query.toLowerCase().trim()}_${limit}`;
+      if (searchCache.has(cacheKey)) return searchCache.get(cacheKey);
+
+      const candidates = liveInvidiousBases.slice(0, 5);
+      const racers = candidates.map(async (base) => {
+        const ctrl = new AbortController();
+        const to = setTimeout(() => ctrl.abort(), 4500);
         try {
-          const r = await fetch(`${base}/api/v1/search?q=${encodeURIComponent(query)}&type=video`);
-          if (!r.ok) continue;
+          const r = await fetch(`${base}/api/v1/search?q=${encodeURIComponent(query)}&type=video`, { signal: ctrl.signal });
+          clearTimeout(to);
+          if (!r.ok) throw new Error("bad_status");
           const items = await r.json();
-          if (!Array.isArray(items) || !items.length) continue;
+          if (!Array.isArray(items) || !items.length) throw new Error("empty");
           const mapped = [];
           for (const it of items) {
             if (it.type !== "video" || !it.videoId || (it.lengthSeconds || 0) < 45 || (it.lengthSeconds || 0) > 2400) continue;
@@ -588,19 +881,31 @@
             });
             if (mapped.length >= limit) break;
           }
-          if (mapped.length) return mapped;
-        } catch (_) {}
+          if (!mapped.length) throw new Error("no_tracks");
+          return mapped;
+        } catch (err) {
+          clearTimeout(to);
+          throw err;
+        }
+      });
+
+      try {
+        const best = await Promise.any(racers);
+        searchCache.set(cacheKey, best);
+        return best;
+      } catch (_) {
+        return [];
       }
-      return [];
     }
 
     async function detectDesktopProxy() {
+      if (isPhoneUa) return false;
       const candidates = (location.hostname === "127.0.0.1" || location.hostname === "localhost")
         ? ["", "http://127.0.0.1:48480"]
         : ["http://127.0.0.1:48480"];
       for (const base of candidates) {
         try {
-          const r = await fetch(`${base}/api/ping`);
+          const r = await fetch(`${base}/api/ping`, { signal: AbortSignal.timeout(1200) });
           if (r.ok) {
             state.isLocalDesktop = true;
             state.proxyBase = base;
@@ -613,9 +918,9 @@
     }
 
     async function fetchCatalog(query) {
-      document.getElementById("listHeading").textContent = query ? `Results • ${query}` : "Trending Full Catalog";
+      document.getElementById("listHeading").textContent = query ? `Catalog • ${query}` : "Trending Full Catalog";
       const listEl = document.getElementById("trackList");
-      listEl.innerHTML = `<p class="mono" style="color:var(--muted);padding:16px;">Fetching full-length songs...</p>`;
+      listEl.innerHTML = `<div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div>`;
 
       if (state.isLocalDesktop) {
         try {
@@ -623,45 +928,57 @@
           const data = await r.json();
           if (Array.isArray(data) && data.length) {
             state.queue = data;
+            document.getElementById("catalogMeta").textContent = `${data.length} Proxy Tracks Ready`;
             renderTrackList();
             return;
           }
         } catch (_) {}
       }
 
-      // Priority 1 in Web Studio: Full-length Invidious + YouTube Official Music (ZERO 30s cutoff!)
-      const ytTracks = await searchInvidiousFullTracks(`${query || "Trending Hindi Songs"} song`, 14);
-      if (ytTracks.length) {
-        state.queue = ytTracks;
-        document.getElementById("catalogMeta").textContent = `${ytTracks.length} Full Tracks Ready`;
+      const [ytTracks, audTracks] = await Promise.all([
+        searchInvidiousFullTracks(`${query || "Trending Hindi Songs"} song`, 14),
+        (async () => {
+          try {
+            const audUrl = query
+              ? `https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(query)}&app_name=DotMelo&limit=6`
+              : `https://api.audius.co/v1/tracks/trending?app_name=DotMelo&limit=6`;
+            const ar = await fetch(audUrl, { signal: AbortSignal.timeout(4000) });
+            if (!ar.ok) return [];
+            const aj = await ar.json();
+            return (aj.data || []).filter(t => t.id && t.title).map(t => ({
+              id: "au_" + t.id,
+              title: t.title,
+              artist: (t.user && t.user.name) || "Audius Artist",
+              album: "Audius Full MP3",
+              dur: t.duration || 0,
+              img: (t.artwork && (t.artwork["480x480"] || t.artwork["150x150"])) || "icon.png",
+              streamUrl: `https://api.audius.co/v1/tracks/${t.id}/stream?app_name=DotMelo`,
+              stag: "FULL MP3"
+            }));
+          } catch (_) { return []; }
+        })()
+      ]);
+
+      const combined = ytTracks.length ? ytTracks : audTracks;
+      if (combined.length) {
+        state.queue = combined;
+        document.getElementById("catalogMeta").textContent = `${combined.length} Full Tracks Ready`;
         renderTrackList();
         return;
       }
 
-      // Fallback: Audius Full-Length Open MP3s
-      try {
-        const audUrl = query
-          ? `https://api.audius.co/v1/tracks/search?query=${encodeURIComponent(query)}&app_name=DotMelo&limit=14`
-          : `https://api.audius.co/v1/tracks/trending?app_name=DotMelo&limit=14`;
-        const ar = await fetch(audUrl);
-        if (ar.ok) {
-          const aj = await ar.json();
-          state.queue = (aj.data || []).filter(t => t.id && t.title).map(t => ({
-            id: "au_" + t.id,
-            title: t.title,
-            artist: (t.user && t.user.name) || "Audius Artist",
-            album: "Audius Full MP3",
-            dur: t.duration || 0,
-            img: (t.artwork && (t.artwork["480x480"] || t.artwork["150x150"])) || "icon.png",
-            streamUrl: `https://api.audius.co/v1/tracks/${t.id}/stream?app_name=DotMelo`,
-            stag: "FULL MP3"
-          }));
-          renderTrackList();
-          return;
-        }
-      } catch (_) {}
+      listEl.innerHTML = `<p style="color:var(--muted);padding:18px;text-align:center;">Unable to load catalog right now. Tap Retry above or search again.</p>`;
+    }
 
-      listEl.innerHTML = `<p style="color:var(--muted);padding:18px;">Unable to load catalog right now. Try searching again.</p>`;
+    function sendTrackSuggestion(tr) {
+      if (!state.party.active) return;
+      const ytUrl = tr.youtubeId ? `https://www.youtube.com/watch?v=${tr.youtubeId}` : "";
+      postToParty({
+        type: "request", room: state.party.code, senderId: peerId, sender: state.party.nick, sentAtMs: Date.now(),
+        track: { id: tr.id, title: tr.title, artist: tr.artist, album: tr.album || "", dur: tr.dur || 0, img: tr.img || "", yt: ytUrl, url: tr.streamUrl || "" }
+      });
+      state.party.reactions.unshift({ sender: state.party.nick, text: `♪ Suggested '${tr.title}' (waiting for Host approval)` });
+      updatePartyUi();
     }
 
     function renderTrackList() {
@@ -672,15 +989,34 @@
         const row = document.createElement("div");
         row.className = "track-item" + (i === state.idx ? " active" : "");
         const durTxt = tr.dur > 0 ? ` • ${fmtSec(tr.dur)}` : "";
+        const partySuggestHtml = (state.party.active && !state.party.isHost)
+          ? `<button class="suggest-chip-btn" data-suggest-idx="${i}" type="button">♪ Suggest</button>`
+          : "";
         row.innerHTML = `
-          <img src="${tr.img || 'icon.png'}" onerror="this.src='icon.png'" alt="" />
+          <img src="${tr.img || 'icon.png'}" loading="lazy" onerror="this.src='icon.png'" alt="" />
           <div class="track-meta">
             <strong>${escapeHtml(tr.title)}</strong>
             <span>${escapeHtml(tr.artist)}${durTxt}</span>
           </div>
-          <span class="badge">${escapeHtml(tr.stag || "FULL")}</span>
+          <div class="track-actions">
+            ${partySuggestHtml}
+            <span class="badge">${escapeHtml(tr.stag || "FULL")}</span>
+          </div>
         `;
-        row.onclick = () => playTrackAt(i);
+        const sugBtn = row.querySelector("[data-suggest-idx]");
+        if (sugBtn) {
+          sugBtn.onclick = (e) => {
+            e.stopPropagation();
+            sendTrackSuggestion(tr);
+            sugBtn.textContent = "Sent ✓";
+            setTimeout(() => { sugBtn.textContent = "♪ Suggest"; }, 1800);
+          };
+        }
+        row.onclick = () => {
+          unlockBrowserMedia();
+          playTrackAt(i);
+          if (window.innerWidth <= 768) switchMobileTab("player");
+        };
         listEl.appendChild(row);
       });
     }
@@ -689,17 +1025,19 @@
       if (index < 0 || index >= state.queue.length) return;
       state.idx = index;
       const tr = state.queue[index];
+      const art = tr.img || "icon.png";
       document.getElementById("dockTitle").textContent = tr.title;
       document.getElementById("dockArtist").textContent = tr.artist;
-      document.getElementById("dockArt").src = tr.img || "icon.png";
+      document.getElementById("dockArt").src = art;
       document.getElementById("heroTitle").textContent = tr.title;
       document.getElementById("heroArtist").textContent = `${tr.artist}${tr.dur > 0 ? " • " + fmtSec(tr.dur) : ""}`;
-      document.getElementById("heroArt").src = tr.img || "icon.png";
+      document.getElementById("heroArt").src = art;
+      document.getElementById("mobileBigArt").src = art;
       document.getElementById("stageSourceBadge").textContent = tr.stag || "FULL TRACK";
+      document.getElementById("suggestHeroBtn").classList.toggle("hidden", !state.party.active || state.party.isHost);
       renderTrackList();
       loadLyricsForTrack(tr);
 
-      // Direct non-YouTube audio stream (Audius / Local JioSaavn Proxy)
       if (tr.streamUrl) {
         if (state.ytPlayer?.pauseVideo) try { state.ytPlayer.pauseVideo(); } catch (_) {}
         placeYtHost(false);
@@ -714,10 +1052,20 @@
         audioEl.onloadedmetadata = () => {
           if (seekSec > 1 && audioEl.duration > seekSec) audioEl.currentTime = seekSec;
         };
-        if (autoPlay) audioEl.play().catch(() => {});
-        else audioEl.pause();
+        if (autoPlay) {
+          audioEl.play().then(() => {
+            state.party.autoplayBlocked = false;
+            updateSyncUnlockBanner();
+          }).catch(() => {
+            if (state.party.active && !state.party.isHost) {
+              state.party.autoplayBlocked = true;
+              updateSyncUnlockBanner();
+            }
+          });
+        } else {
+          audioEl.pause();
+        }
       } else {
-        // Resolve videoId if needed & play Full-Length YouTube track
         let vid = tr.youtubeId;
         if (!vid) {
           const found = await searchInvidiousFullTracks(`${tr.title} ${(tr.artist || "").split(",")[0]}`, 2);
@@ -751,6 +1099,7 @@
     }
 
     function togglePlayPauseUnified() {
+      unlockBrowserMedia();
       if (state.idx < 0 && state.queue.length) return playTrackAt(0);
       if (state.activeEngine === "yt" && state.ytPlayer) {
         const ys = state.ytPlayer.getPlayerState?.();
@@ -763,10 +1112,16 @@
     setInterval(() => {
       if (state.idx < 0) return;
       const { cur, dur, isPlaying } = getCurrentPlaybackSnapshot();
-      document.getElementById("curTime").textContent = fmtSec(cur);
-      document.getElementById("totTime").textContent = fmtSec(dur);
-      if (dur > 0) document.getElementById("seekRange").value = Math.round((cur / dur) * 1000);
-      document.getElementById("playBtn").textContent = isPlaying ? "❚❚ Pause" : "▶ Play";
+      const cStr = fmtSec(cur);
+      const dStr = fmtSec(dur);
+      const sVal = dur > 0 ? Math.round((cur / dur) * 1000) : 0;
+      document.getElementById("curTime").textContent = cStr;
+      document.getElementById("totTime").textContent = dStr;
+      document.getElementById("seekRange").value = sVal;
+      document.getElementById("mCurTime").textContent = cStr;
+      document.getElementById("mTotTime").textContent = dStr;
+      document.getElementById("mSeekRange").value = sVal;
+      syncPlayButtonsUi(isPlaying);
 
       if (state.syncedLyrics.length) {
         const ms = cur * 1000;
@@ -782,31 +1137,57 @@
       }
     }, 350);
 
-    audioEl.onplay = () => { if (state.activeEngine === "audio") broadcastPartyState(true); };
+    audioEl.onplay = () => {
+      if (state.activeEngine === "audio") {
+        state.party.autoplayBlocked = false;
+        updateSyncUnlockBanner();
+        broadcastPartyState(true);
+      }
+    };
     audioEl.onpause = () => { if (state.activeEngine === "audio") broadcastPartyState(true); };
-    audioEl.onended = () => { if (state.activeEngine === "audio") playTrackAt((state.idx + 1) % Math.max(1, state.queue.length)); };
+    audioEl.onended = () => {
+      if (state.activeEngine === "audio" && (!state.party.active || state.party.isHost)) {
+        playTrackAt((state.idx + 1) % Math.max(1, state.queue.length));
+      }
+    };
 
     document.getElementById("playBtn").onclick = togglePlayPauseUnified;
+    document.getElementById("mPlayBtn").onclick = togglePlayPauseUnified;
     document.getElementById("prevBtn").onclick = () => playTrackAt(Math.max(0, state.idx - 1));
+    document.getElementById("mPrevBtn").onclick = () => playTrackAt(Math.max(0, state.idx - 1));
     document.getElementById("nextBtn").onclick = () => playTrackAt((state.idx + 1) % Math.max(1, state.queue.length));
-    document.getElementById("speedBtn").onclick = () => {
+    document.getElementById("mNextBtn").onclick = () => playTrackAt((state.idx + 1) % Math.max(1, state.queue.length));
+
+    function cycleSpeed() {
       state.speedIdx = (state.speedIdx + 1) % state.speedList.length;
       const sp = state.speedList[state.speedIdx];
       audioEl.playbackRate = sp;
       if (state.ytPlayer?.setPlaybackRate) try { state.ytPlayer.setPlaybackRate(sp); } catch (_) {}
-      document.getElementById("speedBtn").textContent = sp.toFixed(sp % 1 === 0 ? 1 : 2).replace(/0$/, "") + "x";
-    };
-    document.getElementById("seekRange").oninput = (e) => {
+      const txt = sp.toFixed(sp % 1 === 0 ? 1 : 2).replace(/0$/, "") + "x";
+      document.getElementById("speedBtn").textContent = txt;
+      document.getElementById("mSpeedBtn").textContent = txt;
+    }
+    document.getElementById("speedBtn").onclick = cycleSpeed;
+    document.getElementById("mSpeedBtn").onclick = cycleSpeed;
+
+    function handleSeekInput(e) {
       const { dur } = getCurrentPlaybackSnapshot();
       if (dur > 0) seekUnified((e.target.value / 1000) * dur);
-    };
+    }
+    document.getElementById("seekRange").oninput = handleSeekInput;
+    document.getElementById("mSeekRange").oninput = handleSeekInput;
     document.getElementById("seekRange").onchange = () => broadcastPartyState(true);
+    document.getElementById("mSeekRange").onchange = () => broadcastPartyState(true);
     document.getElementById("volRange").oninput = (e) => {
       const v = parseFloat(e.target.value);
       audioEl.volume = v;
       if (state.ytPlayer?.setVolume) try { state.ytPlayer.setVolume(Math.round(v * 100)); } catch (_) {}
     };
     document.getElementById("toggleVideoBtn").onclick = () => placeYtHost(!state.videoOpen);
+    document.getElementById("suggestHeroBtn").onclick = () => {
+      const tr = state.queue[state.idx];
+      if (tr) sendTrackSuggestion(tr);
+    };
 
     async function loadLyricsForTrack(tr) {
       const box = document.getElementById("lyricsBox");
@@ -815,7 +1196,7 @@
       try {
         const clean = tr.title.replace(/\([^)]*\)|\[[^\]]*\]|Lyrical:|Official\s*Video|Full\s*Song/gi, "").trim();
         const artist = (tr.artist || "").split(",")[0].trim();
-        const resp = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(clean + " " + artist)}`);
+        const resp = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(clean + " " + artist)}`, { signal: AbortSignal.timeout(4500) });
         const arr = await resp.json();
         const hit = Array.isArray(arr) && (arr.find(x => x.syncedLyrics) || arr[0]);
         if (hit && hit.syncedLyrics) {
@@ -825,7 +1206,7 @@
             if (m && m[3].trim()) parsed.push({ ms: parseInt(m[1], 10) * 60000 + Math.round(parseFloat(m[2]) * 1000), text: m[3].trim() });
           }
           state.syncedLyrics = parsed;
-          box.innerHTML = parsed.map((l, i) => `<p class="lyric-line" data-ms="${l.ms}">${escapeHtml(l.text)}</p>`).join("");
+          box.innerHTML = parsed.map((l) => `<p class="lyric-line" data-ms="${l.ms}">${escapeHtml(l.text)}</p>`).join("");
           box.querySelectorAll("[data-ms]").forEach(el => {
             el.onclick = () => seekUnified(parseInt(el.dataset.ms, 10) / 1000);
           });
@@ -839,27 +1220,105 @@
       box.innerHTML = `<p class="lyric-line">Lyrics unavailable for this track.</p>`;
     }
 
-    // 4-Digit Listening Party Pro (Synced with Android DotMelo)
+    // =========================================================================
+    // 4-Digit Listening Party Pro + Mandatory Host Song Approval Filter
+    // =========================================================================
+    function renderPendingRequestsBox() {
+      const p = state.party;
+      const box = document.getElementById("pendingBox");
+      const list = document.getElementById("pendingList");
+      const hdr = document.getElementById("pendingHeader");
+      const mobBadge = document.getElementById("mobilePartyBadge");
+
+      if (!p.active) {
+        box.classList.add("hidden");
+        mobBadge.classList.add("hidden");
+        return;
+      }
+
+      if (p.isHost && p.pendingRequests.length > 0) {
+        mobBadge.textContent = String(p.pendingRequests.length);
+        mobBadge.classList.remove("hidden");
+      } else if (p.active) {
+        mobBadge.textContent = "•";
+        mobBadge.classList.remove("hidden");
+      } else {
+        mobBadge.classList.add("hidden");
+      }
+
+      if (!p.isHost) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      hdr.textContent = `PENDING SONG SUGGESTIONS (${p.pendingRequests.length})`;
+      if (!p.pendingRequests.length) {
+        list.innerHTML = `<span style="font-size:0.74rem;color:var(--muted);">No pending song suggestions yet. Guests can tap ♪ on any track to request it.</span>`;
+        return;
+      }
+      list.innerHTML = "";
+      p.pendingRequests.forEach(req => {
+        const row = document.createElement("div");
+        row.className = "pending-item";
+        row.innerHTML = `
+          <div class="pending-item-meta">
+            <strong>${escapeHtml(req.track.title)}</strong>
+            <span>${escapeHtml(req.track.artist || "Track")} • Suggested by ${escapeHtml(req.sender)}</span>
+          </div>
+          <button class="btn primary" style="padding:5px 10px;font-size:0.73rem;" type="button">✓ Approve</button>
+          <button class="btn danger" style="padding:5px 9px;font-size:0.73rem;" type="button">✕</button>
+        `;
+        const [appBtn, rejBtn] = row.querySelectorAll("button");
+        appBtn.onclick = async () => {
+          p.pendingRequests = p.pendingRequests.filter(x => x.id !== req.id);
+          renderPendingRequestsBox();
+          postToParty({ type: "reaction", room: p.code, senderId: peerId, sender: p.nick, text: `✓ Approved '${req.track.title}' (by ${req.sender})`, sentAtMs: Date.now() });
+          await playRemotePayloadTrack(req.track, 0, true, false);
+        };
+        rejBtn.onclick = () => {
+          p.pendingRequests = p.pendingRequests.filter(x => x.id !== req.id);
+          renderPendingRequestsBox();
+        };
+        list.appendChild(row);
+      });
+    }
+
     function updatePartyUi() {
       const p = state.party;
       document.getElementById("partySetup").classList.toggle("hidden", p.active);
       document.getElementById("partyActive").classList.toggle("hidden", !p.active);
       document.getElementById("partyStatusBadge").textContent = p.active ? `LIVE #${p.code}` : "OFFLINE";
+      document.getElementById("suggestHeroBtn").classList.toggle("hidden", !p.active || p.isHost || state.idx < 0);
       if (p.active) {
         const inviteUrl = `https://adityasaini404.github.io/DotMelo/player.html?party=${p.code}`;
         document.getElementById("copyCurrentPartyLinkBtn").dataset.copyLink = inviteUrl;
         document.getElementById("partyCodeDisplay").textContent = p.code.split("").join(" ");
         document.getElementById("partyRoleText").textContent = p.isHost
-          ? `Hosting as ${p.nick} • Friends can open link or enter #${p.code}`
+          ? `Hosting as ${p.nick} • Friends sync instantaneously on join`
           : `Synced with ${p.hostName || "Host"} in Room #${p.code}`;
-        document.getElementById("partyMembersText").textContent = `${Math.max(1, p.members.size)} online • ${p.djOpen ? "Co-DJ Unlocked" : "Host Controls"}`;
-        document.getElementById("djToggleBtn").classList.toggle("hidden", !p.isHost);
-        document.getElementById("djToggleBtn").textContent = p.djOpen ? "Co-DJ: ON" : "Co-DJ: OFF";
+        document.getElementById("partyMembersText").textContent = p.isHost
+          ? `${Math.max(1, p.members.size)} online • Approval Filter ON`
+          : `${Math.max(1, p.members.size)} online • Guest Mode`;
+        document.getElementById("hostFilterPill").classList.toggle("hidden", !p.isHost);
         document.getElementById("suggestCurrentBtn").classList.toggle("hidden", p.isHost);
         document.getElementById("partyFeed").innerHTML = p.reactions.length
           ? p.reactions.slice(0, 12).map(r => `<div><strong>${escapeHtml(r.sender)}</strong>: ${escapeHtml(r.text)}</div>`).join("")
           : "Connected! Send a reaction or chat message.";
       }
+      renderPendingRequestsBox();
+      renderTrackList();
+      updateSyncUnlockBanner();
+    }
+
+    function enqueuePendingSuggestion(req) {
+      const p = state.party;
+      const dup = p.pendingRequests.some(x =>
+        x.id === req.id || (x.track.title.toLowerCase() === req.track.title.toLowerCase() && x.sender.toLowerCase() === req.sender.toLowerCase())
+      );
+      if (dup) return;
+      p.pendingRequests.push(req);
+      if (p.pendingRequests.length > 20) p.pendingRequests = p.pendingRequests.slice(-20);
+      updatePartyUi();
     }
 
     async function pollPartySnapshot(code) {
@@ -911,18 +1370,29 @@
           if (payload.type === "reaction") {
             if (payload.sender) state.party.members.add(payload.sender);
             state.party.reactions.unshift({ sender: payload.sender || "Friend", text: payload.text || "" });
+            // Host immediately pushes current song + live timestamp whenever someone joins!
+            if (state.party.isHost && payload.senderId !== peerId && String(payload.text || "").toLowerCase().includes("joined")) {
+              broadcastPartyState(true);
+            }
             updatePartyUi();
           } else if (payload.type === "request" && state.party.isHost && payload.senderId !== peerId && payload.track) {
             if (payload.sender) state.party.members.add(payload.sender);
-            state.party.reactions.unshift({ sender: payload.sender || "Guest", text: `🎵 Requested: ${payload.track.title}` });
-            updatePartyUi();
-            if (state.party.djOpen) {
-              await playRemotePayloadTrack(payload.track, 0, true);
-            }
+            const sender = payload.sender || "Guest";
+            state.party.reactions.unshift({ sender, text: `♪ Suggested '${payload.track.title}' — waiting approval` });
+            enqueuePendingSuggestion({
+              id: outer.id || `${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+              sender,
+              track: payload.track
+            });
           } else if (payload.type === "state" && !state.party.isHost && payload.senderId !== peerId) {
             await handleRemotePartyState(payload);
           }
         } catch (_) {}
+      };
+      ws.onclose = () => {
+        if (state.party.active && state.party.code === code) {
+          setTimeout(() => { if (state.party.active && state.party.code === code) connectPartyWs(code); }, 3200);
+        }
       };
     }
 
@@ -933,8 +1403,9 @@
       return "";
     }
 
-    async function playRemotePayloadTrack(tr, targetPos, shouldPlay) {
+    async function playRemotePayloadTrack(tr, targetPos, shouldPlay, skipBroadcast = true) {
       const myToken = ++state.party.syncToken;
+      const resolveStart = Date.now();
       let vid = extractYtId(tr.yt, tr.id);
       let directUrl = (!state.isLocalDesktop && tr.url && !String(tr.url).includes("googlevideo.com") && !String(tr.url).includes("saavncdn.com"))
         ? tr.url
@@ -955,6 +1426,8 @@
       }
       if (myToken !== state.party.syncToken) return;
 
+      const resolveElapsedSec = shouldPlay ? Math.min(15, (Date.now() - resolveStart) / 1000) : 0;
+      const finalPos = Math.max(0, (targetPos || 0) + resolveElapsedSec);
       const resolvedTrack = {
         id: tr.id || (vid ? "yt_" + vid : "party_" + Date.now()),
         youtubeId: vid,
@@ -967,38 +1440,41 @@
         stag: "PARTY SYNC"
       };
       state.queue = [resolvedTrack, ...state.queue.filter(x => x.id !== resolvedTrack.id).slice(0, 24)];
-      await playTrackAt(0, targetPos, shouldPlay, true);
+      await playTrackAt(0, finalPos, shouldPlay, skipBroadcast);
     }
 
-    async function handleRemotePartyState(payload) {
+    async function handleRemotePartyState(payload, forceResync = false) {
       const seq = payload.seq || payload.sentAtMs || 0;
-      if (seq > 0 && seq < state.party.lastAppliedSeq) return;
+      if (!forceResync && seq > 0 && seq < state.party.lastAppliedSeq) return;
       if (seq > 0) state.party.lastAppliedSeq = seq;
+      state.party.lastRemotePacket = payload;
+
       if (payload.hostName) {
         state.party.hostName = payload.hostName;
         state.party.members.add(payload.hostName);
       }
-      state.party.djOpen = !!payload.djOpen;
       updatePartyUi();
 
       const tr = payload.track;
       if (!tr || !tr.title) return;
       const targetPos = ((payload.posMs || 0) + (payload.isPlaying ? Math.min(120000, Math.max(0, Date.now() - (payload.sentAtMs || Date.now()))) : 0)) / 1000;
       const cur = state.queue[state.idx];
-      const same = cur && cur.title.toLowerCase() === tr.title.toLowerCase();
+      const same = !forceResync && cur && cur.title.toLowerCase() === tr.title.toLowerCase();
 
       if (!same) {
-        await playRemotePayloadTrack(tr, targetPos, !!payload.isPlaying);
+        await playRemotePayloadTrack(tr, targetPos, !!payload.isPlaying, true);
       } else {
         const snap = getCurrentPlaybackSnapshot();
         if (!!payload.isPlaying !== snap.isPlaying) {
           if (state.activeEngine === "yt" && state.ytPlayer) {
             payload.isPlaying ? state.ytPlayer.playVideo() : state.ytPlayer.pauseVideo();
           } else {
-            payload.isPlaying ? audioEl.play().catch(() => {}) : audioEl.pause();
+            payload.isPlaying
+              ? audioEl.play().catch(() => { state.party.autoplayBlocked = true; updateSyncUnlockBanner(); })
+              : audioEl.pause();
           }
         }
-        if (Math.abs((snap.cur || 0) - targetPos) > 2.6) seekUnified(targetPos);
+        if (Math.abs((snap.cur || 0) - targetPos) > 2.4) seekUnified(targetPos);
       }
     }
 
@@ -1016,7 +1492,7 @@
       const { cur, isPlaying } = getCurrentPlaybackSnapshot();
       const ytUrl = tr?.youtubeId ? `https://www.youtube.com/watch?v=${tr.youtubeId}` : "";
       postToParty({
-        type: "state", room: p.code, senderId: peerId, hostName: p.nick, djOpen: p.djOpen,
+        type: "state", room: p.code, senderId: peerId, hostName: p.nick, djOpen: false,
         seq: Date.now(), isPlaying, posMs: Math.round((cur || 0) * 1000), sentAtMs: Date.now(),
         track: tr ? {
           id: tr.id, title: tr.title, artist: tr.artist, album: tr.album || "",
@@ -1028,12 +1504,13 @@
     async function joinPartyByCode(rawCode) {
       const code = String(rawCode || "").replace(/\D/g, "");
       if (code.length !== 4) return false;
-      const nick = document.getElementById("nickInput").value.trim() || "Laptop";
+      const nick = document.getElementById("nickInput").value.trim() || (isPhoneUa ? "Mobile" : "Laptop");
       state.seenIds.clear();
       state.party = {
-        active: true, code, isHost: false, djOpen: false, nick, hostName: "Host",
+        active: true, code, isHost: false, nick, hostName: "Host",
         ws: null, lastAppliedSeq: 0, timer: null, pollTimer: null,
-        reactions: [], members: new Set([nick]), syncToken: 0
+        reactions: [], members: new Set([nick]), pendingRequests: [], syncToken: 0,
+        lastRemotePacket: null, autoplayBlocked: false
       };
       document.getElementById("codeInput").value = code;
       updatePartyUi();
@@ -1044,43 +1521,36 @@
     }
 
     document.getElementById("hostPartyBtn").onclick = () => {
+      unlockBrowserMedia();
       const code = String(Math.floor(1000 + Math.random() * 9000));
-      const nick = document.getElementById("nickInput").value.trim() || "Laptop";
+      const nick = document.getElementById("nickInput").value.trim() || (isPhoneUa ? "Mobile" : "Laptop");
       state.seenIds.clear();
       state.party = {
-        active: true, code, isHost: true, djOpen: false, nick, hostName: nick,
+        active: true, code, isHost: true, nick, hostName: nick,
         ws: null, lastAppliedSeq: 0, timer: null, pollTimer: null,
-        reactions: [], members: new Set([nick]), syncToken: 0
+        reactions: [], members: new Set([nick]), pendingRequests: [], syncToken: 0,
+        lastRemotePacket: null, autoplayBlocked: false
       };
       connectPartyWs(code);
       broadcastPartyState();
-      state.party.timer = setInterval(() => { if (state.party.active && state.party.isHost) broadcastPartyState(); }, 8000);
+      state.party.timer = setInterval(() => { if (state.party.active && state.party.isHost) broadcastPartyState(); }, 4500);
       updatePartyUi();
     };
     document.getElementById("joinPartyBtn").onclick = async () => {
+      unlockBrowserMedia();
       const code = document.getElementById("codeInput").value.replace(/\D/g, "");
       if (code.length !== 4) return alert("Enter a valid 4-digit Party code");
       await joinPartyByCode(code);
     };
-    document.getElementById("djToggleBtn").onclick = () => {
-      if (!state.party.isHost) return;
-      state.party.djOpen = !state.party.djOpen;
-      broadcastPartyState();
-      updatePartyUi();
-    };
     document.getElementById("suggestCurrentBtn").onclick = () => {
       const tr = state.queue[state.idx];
-      if (!tr) return alert("Pick a song first to suggest to the party");
-      const ytUrl = tr.youtubeId ? `https://www.youtube.com/watch?v=${tr.youtubeId}` : "";
-      postToParty({
-        type: "request", room: state.party.code, senderId: peerId, sender: state.party.nick, sentAtMs: Date.now(),
-        track: { id: tr.id, title: tr.title, artist: tr.artist, album: tr.album || "", dur: tr.dur || 0, img: tr.img || "", yt: ytUrl, url: tr.streamUrl || "" }
-      });
+      if (!tr) return alert("Pick a song or tap ♪ Suggest on any song in Catalog");
+      sendTrackSuggestion(tr);
     };
     document.getElementById("leavePartyBtn").onclick = () => {
       if (state.party.ws) try { state.party.ws.close(); } catch (_) {}
       clearInterval(state.party.timer);
-      state.party = { active: false, code: "", isHost: false, djOpen: false, nick: "Laptop", hostName: "", ws: null, lastAppliedSeq: 0, timer: null, pollTimer: null, reactions: [], members: new Set(), syncToken: 0 };
+      state.party = { active: false, code: "", isHost: false, nick: state.party.nick, hostName: "", ws: null, lastAppliedSeq: 0, timer: null, pollTimer: null, reactions: [], members: new Set(), pendingRequests: [], syncToken: 0, lastRemotePacket: null, autoplayBlocked: false };
       updatePartyUi();
     };
     document.getElementById("copyInviteBtn").onclick = () => {
@@ -1121,7 +1591,7 @@
       btn.onclick = () => {
         navigator.clipboard?.writeText(btn.dataset.copyLink);
         btn.querySelector(".badge").textContent = "Copied ✓";
-        setTimeout(() => btn.querySelector(".badge").textContent = "Copy Link", 1500);
+        setTimeout(() => btn.querySelector(".badge").textContent = "Copy", 1500);
       };
     });
 
@@ -1133,20 +1603,19 @@
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      installPwaBtn.textContent = "⊕ Install / Pin App";
+      installPwaBtn.textContent = "⊕ Pin App";
     });
     installPwaBtn.onclick = async () => {
       if (deferredPrompt) {
         deferredPrompt.prompt();
         const choice = await deferredPrompt.userChoice;
-        if (choice.outcome === "accepted") installPwaBtn.textContent = "✓ Pinned / Installed";
+        if (choice.outcome === "accepted") installPwaBtn.textContent = "✓ Installed";
         deferredPrompt = null;
       } else {
-        alert("Pin / Install DotMelo on ANY Laptop (Zero Smart App Control blocks):\n\n• Microsoft Edge: Click (⋯) top-right → Apps → Install this site as an app → Pin to taskbar\n• Google Chrome: Click (⋮) → Cast, save, and share → Install DotMelo");
+        alert("Pin / Install DotMelo on ANY Laptop or Phone:\n\n• Desktop Edge/Chrome: Menu → Install / Pin DotMelo\n• Mobile Chrome/Safari: Add to Home Screen");
       }
     };
 
-    // Deep link handling: ?party=4829
     const urlParams = new URLSearchParams(location.search);
     const partyParam = (urlParams.get("party") || urlParams.get("code") || "").replace(/\D/g, "");
     if (partyParam.length === 4 && /Android/i.test(navigator.userAgent)) {
@@ -1155,7 +1624,11 @@
       document.getElementById("bannerPartyTitle").textContent = `Listening Party Invite #${partyParam}`;
       const intentUri = `intent://adityasaini404.github.io/DotMelo/player.html?party=${partyParam}#Intent;scheme=https;package=com.dotmelo.music;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
       document.getElementById("openAndroidAppLink").href = intentUri;
-      document.getElementById("stayWebBtn").onclick = () => banner.classList.add("hidden");
+      document.getElementById("stayWebBtn").onclick = () => {
+        unlockBrowserMedia();
+        banner.classList.add("hidden");
+        if (state.party.lastRemotePacket) handleRemotePartyState(state.party.lastRemotePacket, true);
+      };
     }
 
     (async () => {
@@ -1163,6 +1636,7 @@
       await fetchCatalog("Trending Hindi Songs");
       if (partyParam.length === 4) {
         await joinPartyByCode(partyParam);
+        if (window.innerWidth <= 768) switchMobileTab("player");
       }
     })();
   </script>

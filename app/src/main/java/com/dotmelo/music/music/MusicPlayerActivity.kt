@@ -2004,6 +2004,24 @@ class MusicPlayerActivity : AppCompatActivity() {
             dialog.dismiss()
             DotWaveDialogs.showSongDetailsDialog(this, tr, stNow.videoOptions.isNotEmpty())
         })
+        val partySt = PartyRoomManager.roomState.value
+        if (partySt.active) {
+            val partyActionLabel = if (partySt.isHost) {
+                "▶ Broadcast Track to Party #${partySt.roomCode}"
+            } else {
+                "♪ Suggest Current Track to Party #${partySt.roomCode}"
+            }
+            actions.add(partyActionLabel to {
+                dialog.dismiss()
+                PartyRoomManager.suggestOrPlayTrack(tr)
+                val toastTxt = if (partySt.isHost) {
+                    "Synced '${tr.title}' with Party #${partySt.roomCode}"
+                } else {
+                    "Sent '${tr.title}' for Host approval in #${partySt.roomCode}"
+                }
+                Toast.makeText(this, toastTxt, Toast.LENGTH_SHORT).show()
+            })
+        }
         actions.add("↗ Share DotMelo (Android / Windows / Web)" to {
             dialog.dismiss()
             DotWaveDialogs.showPlatformShareDialog(this)
