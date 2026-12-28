@@ -14,13 +14,13 @@
 
 [![Version](https://img.shields.io/badge/Version-v1.1.0-D71921?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![Android](https://img.shields.io/badge/Android-6.0%2B_(SDK_23--37)-0A0A0C?style=for-the-badge&logo=android&logoColor=white)](https://github.com/adityasaini404/DotMelo/releases/latest)
-[![Windows](https://img.shields.io/badge/Windows_PC-.EXE_Laptop_App-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/adityasaini404/DotMelo/releases/latest)
+[![Laptop Web App](https://img.shields.io/badge/Desktop-PWA_•_Win11_Safe-0078D4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://adityasaini404.github.io/DotMelo/player.html)
 [![Obtainium](https://img.shields.io/badge/Obtainium-Auto--Updates-7C3AED?style=for-the-badge)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D)
 [![R8 Shrunk](https://img.shields.io/badge/APK-5.5_MB_•_R8_%2B_ABI_Split-1F2937?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![License](https://img.shields.io/badge/License-GPL--3.0-111827?style=for-the-badge)](LICENSE)
 [![Open Source](https://img.shields.io/badge/100%25-FOSS%20%26%20Ad--Free-10B981?style=for-the-badge)](README.md)
 
-**[Official Website](https://adityasaini404.github.io/DotMelo/) · [Web & Party Player](https://adityasaini404.github.io/DotMelo/player.html) · [Download v1.1.0 (APK & .EXE)](https://github.com/adityasaini404/DotMelo/releases/latest) · [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues)**
+**[Official Website](https://adityasaini404.github.io/DotMelo/) · [Web & Party Player](https://adityasaini404.github.io/DotMelo/player.html) · [Download v1.1.0](https://github.com/adityasaini404/DotMelo/releases/latest) · [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues)**
 
 </div>
 
@@ -132,8 +132,8 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 
 ## Download & Installation (Multiple Channels)
 
-### 1. Direct Android APK & Windows Laptop `.exe` Download (v1.1.0)
-Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + ABI splitting** (~5.5 MB each), plus a signed **Windows Laptop Desktop App**:
+### 1. Direct Android APK & Laptop Web App Download (v1.1.0)
+Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + ABI splitting** (~5.5 MB each), plus an installable **Desktop Web Studio (PWA)** that pins straight to Windows/Mac/Linux with zero Smart App Control blocks:
 
 | Platform / Variant | Best For | Architecture | Direct Download (`v1.1.0`) |
 | :--- | :--- | :--- | :--- |
@@ -141,8 +141,8 @@ Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + A
 | **`universal` APK** | Works on every Android phone & tablet | All Android ABIs | [Download Universal APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-universal.apk) |
 | **`armeabi-v7a` APK** | Older 32-bit Android devices | Android 32-bit ARM | [Download armeabi-v7a APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-armeabi-v7a.apk) |
 | **`x86_64` / `x86` APK** | Android Emulators, ChromeOS & x86 tablets | Android x86 / 64-bit | [x86_64](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-x86_64.apk) · [x86](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-x86.apk) |
-| **`Windows` / `Mac` / `Linux` *(Laptop)* ** | **Recommended for Windows 11 (Zero Smart App Control blocks)**: Edge/Chrome **Install App (PWA)** or `node desktop/dotmelo-server.mjs` (320 kbps proxy) | Desktop App | [Install / Launch Laptop App](https://adityasaini404.github.io/DotMelo/player.html) |
-| **`Windows-x64.exe`** *(Self-Signed)* | Developer preview `.exe` (Windows 11 *Smart App Control* blocks self-signed publishers until Store/Trusted CA verified — use PWA or Node above on SAC PCs) | Windows x64 | [Release Assets](https://github.com/adityasaini404/DotMelo/releases/latest) |
+| **`Desktop PWA` / `DotMelo-Laptop-App.html`** | **Windows 11/10, Mac, Linux & Chromebook** (1-click install / pin to Taskbar, zero Smart App Control warnings) | Any Browser | [Open & Install Web App](https://adityasaini404.github.io/DotMelo/player.html) · [Release Launcher HTML](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-Laptop-App.html) |
+| **Local 320k Node Studio** *(Optional)* | Power users running local 320 kbps JioSaavn proxy via signed Node.js (`node desktop/dotmelo-server.mjs`) | Node.js v18+ | [See Desktop Server](desktop/dotmelo-server.mjs) |
 
 ### 2. Official Website & Releases Mirror
 - **Official Website:** **[adityasaini404.github.io/DotMelo/#download](https://adityasaini404.github.io/DotMelo/#download)** *(auto-detects latest release sizes & direct links)*

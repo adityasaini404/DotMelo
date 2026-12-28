@@ -72,7 +72,7 @@ async function hydrateLatestRelease() {
     const findAsset = (abi) =>
       assets.find((a) => {
         const name = (a.name || "").toLowerCase();
-        if (abi.endsWith(".exe")) return name.endsWith(".exe") && name.includes("windows");
+        if (abi.endsWith(".html")) return name.endsWith(".html") && name.includes("laptop");
         return name.endsWith(".apk") && name.includes(abi.toLowerCase());
       });
 
@@ -100,8 +100,12 @@ async function hydrateLatestRelease() {
         card.href = asset.browser_download_url;
         card.setAttribute("download", asset.name);
         if (sizeEl) {
-          const mb = (asset.size / (1024 * 1024)).toFixed(1);
-          sizeEl.textContent = asset.name.endsWith(".exe") ? `${mb} MB .EXE ⬇` : `${mb} MB ⬇`;
+          if (asset.name.endsWith(".html")) {
+            sizeEl.textContent = "Launcher HTML ⬇";
+          } else {
+            const mb = (asset.size / (1024 * 1024)).toFixed(1);
+            sizeEl.textContent = `${mb} MB ⬇`;
+          }
         }
       } else {
         card.href = releasesPageUrl;
