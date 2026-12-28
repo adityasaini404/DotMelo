@@ -1513,11 +1513,11 @@ object DotWaveDialogs {
                 "Download DotMelo for Android (Ad-Free 320kbps + HD Reels + Party Mode):\nhttps://github.com/adityasaini404/DotMelo/releases/latest\nOfficial Site: https://adityasaini404.github.io/DotMelo/"
             ),
             PlatformItem(
-                "WIN",
-                "Windows Laptop / PC (.exe)",
-                "Desktop App with CORS-free Audio + Party Sync",
-                "https://github.com/adityasaini404/DotMelo/releases/latest",
-                "Download DotMelo Laptop / Windows PC (.exe):\nhttps://github.com/adityasaini404/DotMelo/releases/latest\nLive Web Player: https://adityasaini404.github.io/DotMelo/player.html"
+                "PC",
+                "Laptop Desktop App (Win 11 / Mac / Linux)",
+                "Zero Windows Smart App Control blocks — Install via Edge/Chrome PWA",
+                "https://adityasaini404.github.io/DotMelo/player.html",
+                "Install DotMelo Laptop App (Works on Windows 11, Mac & Linux with Party Sync):\nhttps://adityasaini404.github.io/DotMelo/player.html"
             ),
             PlatformItem(
                 "WEB",

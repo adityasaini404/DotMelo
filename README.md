@@ -141,8 +141,8 @@ Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + A
 | **`universal` APK** | Works on every Android phone & tablet | All Android ABIs | [Download Universal APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-universal.apk) |
 | **`armeabi-v7a` APK** | Older 32-bit Android devices | Android 32-bit ARM | [Download armeabi-v7a APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-armeabi-v7a.apk) |
 | **`x86_64` / `x86` APK** | Android Emulators, ChromeOS & x86 tablets | Android x86 / 64-bit | [x86_64](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-x86_64.apk) · [x86](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-x86.apk) |
-| **`Windows-x64.exe`** *(Laptop)* | Windows 10 / 11 Laptops & PCs (Standalone signed app) | Windows x64 | [Download Windows .EXE](https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-Windows-x64.exe) |
-| **Web & Party Player** | Mac, Linux, iOS, Chromebook & Browser Listening Party | Any Web Browser | [Launch Live Web Player](https://adityasaini404.github.io/DotMelo/player.html) |
+| **`Windows` / `Mac` / `Linux` *(Laptop)* ** | **Recommended for Windows 11 (Zero Smart App Control blocks)**: Edge/Chrome **Install App (PWA)** or `node desktop/dotmelo-server.mjs` (320 kbps proxy) | Desktop App | [Install / Launch Laptop App](https://adityasaini404.github.io/DotMelo/player.html) |
+| **`Windows-x64.exe`** *(Self-Signed)* | Developer preview `.exe` (Windows 11 *Smart App Control* blocks self-signed publishers until Store/Trusted CA verified — use PWA or Node above on SAC PCs) | Windows x64 | [Release Assets](https://github.com/adityasaini404/DotMelo/releases/latest) |
 
 ### 2. Official Website & Releases Mirror
 - **Official Website:** **[adityasaini404.github.io/DotMelo/#download](https://adityasaini404.github.io/DotMelo/#download)** *(auto-detects latest release sizes & direct links)*

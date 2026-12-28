@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DotMelo Web &amp; Laptop Studio — Music, HD Reels &amp; Listening Party</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#D71921" />
   <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -223,8 +226,9 @@
       </select>
       <button id="themeBtn" class="btn mono" type="button">○ LIGHT</button>
       <button id="bassBtn" class="btn" type="button" title="Web Audio Bass Boost (Active in Laptop App)">Bass Boost: OFF</button>
+      <button id="installPwaBtn" class="btn primary" type="button">⊕ Install Laptop App</button>
       <button id="shareBtn" class="btn" type="button">↗ Share App</button>
-      <a class="btn primary" href="index.html#download">⬇ Get APK / .EXE</a>
+      <a class="btn" href="index.html#download">⬇ Android APK</a>
     </div>
   </header>
 
@@ -426,16 +430,21 @@
     }
 
     async function detectDesktopProxy() {
-      if (location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+      const candidates = (location.hostname === "127.0.0.1" || location.hostname === "localhost")
+        ? ["", "http://127.0.0.1:48480"]
+        : ["http://127.0.0.1:48480"];
+      for (const base of candidates) {
         try {
-          const r = await fetch("/api/ping");
+          const r = await fetch(`${base}/api/ping`);
           if (r.ok) {
             state.isLocalDesktop = true;
-            document.getElementById("modeBadge").textContent = "LAPTOP DESKTOP APP";
+            state.proxyBase = base;
+            document.getElementById("modeBadge").textContent = "LAPTOP STUDIO 320K";
             return true;
           }
         } catch (_) {}
       }
+      state.proxyBase = "";
       return false;
     }
 
@@ -446,7 +455,7 @@
 
       if (state.isLocalDesktop) {
         try {
-          const r = await fetch(`/api/search?q=${encodeURIComponent(query || "Trending Hindi Songs")}`);
+          const r = await fetch(`${state.proxyBase}/api/search?q=${encodeURIComponent(query || "Trending Hindi Songs")}`);
           const data = await r.json();
           if (Array.isArray(data) && data.length) {
             state.queue = data;
@@ -544,12 +553,12 @@
 
       let playableUrl = tr.streamUrl || "";
       if (state.isLocalDesktop && playableUrl.startsWith("https://")) {
-        playableUrl = `/api/stream?url=${encodeURIComponent(playableUrl)}`;
+        playableUrl = `${state.proxyBase}/api/stream?url=${encodeURIComponent(playableUrl)}`;
       }
       if (!playableUrl && state.isLocalDesktop) {
-        const rs = await fetch(`/api/resolve?title=${encodeURIComponent(tr.title)}&artist=${encodeURIComponent(tr.artist)}`);
+        const rs = await fetch(`${state.proxyBase}/api/resolve?title=${encodeURIComponent(tr.title)}&artist=${encodeURIComponent(tr.artist)}`);
         const rj = await rs.json();
-        if (rj.streamUrl) playableUrl = `/api/stream?url=${encodeURIComponent(rj.streamUrl)}`;
+        if (rj.streamUrl) playableUrl = `${state.proxyBase}/api/stream?url=${encodeURIComponent(rj.streamUrl)}`;
       }
 
       if (playableUrl) {
@@ -801,6 +810,27 @@
         setTimeout(() => btn.querySelector(".badge").textContent = "Copy Link", 1500);
       };
     });
+
+    let deferredPrompt = null;
+    const installPwaBtn = document.getElementById("installPwaBtn");
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installPwaBtn.textContent = "⊕ Install DotMelo App";
+    });
+    installPwaBtn.onclick = async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice.outcome === "accepted") installPwaBtn.textContent = "✓ Installed";
+        deferredPrompt = null;
+      } else {
+        alert("To install DotMelo on ANY Laptop (Zero Smart App Control blocks):\n\n• Microsoft Edge: Click (⋯) top-right → Apps → Install this site as an app\n• Google Chrome: Click (⋮) → Cast, save, and share → Install DotMelo\n• Offline/320k Audio Server: Run 'node desktop/dotmelo-server.mjs' from the GitHub repo.");
+      }
+    };
 
     (async () => {
       await detectDesktopProxy();
