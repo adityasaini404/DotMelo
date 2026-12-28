@@ -236,3 +236,39 @@ if (shareAppBtn) {
     }
   });
 }
+
+// Register PWA Service Worker & Quick Laptop Install + Hero Party Join
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+let siteDeferredPrompt = null;
+const heroInstallBtn = document.getElementById("heroInstallBtn");
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  siteDeferredPrompt = e;
+  if (heroInstallBtn) heroInstallBtn.innerHTML = "<span>⊕ Install / Pin Laptop App</span>";
+});
+if (heroInstallBtn) {
+  heroInstallBtn.addEventListener("click", async () => {
+    if (siteDeferredPrompt) {
+      siteDeferredPrompt.prompt();
+      await siteDeferredPrompt.userChoice;
+      siteDeferredPrompt = null;
+    } else {
+      window.location.href = "player.html";
+    }
+  });
+}
+
+const heroPartyCodeInput = document.getElementById("heroPartyCodeInput");
+const heroJoinPartyBtn = document.getElementById("heroJoinPartyBtn");
+function goHeroParty() {
+  const code = (heroPartyCodeInput?.value || "").replace(/\D/g, "");
+  if (code.length !== 4) {
+    window.location.href = "player.html";
+    return;
+  }
+  window.location.href = `player.html?party=${code}`;
+}
+if (heroJoinPartyBtn) heroJoinPartyBtn.addEventListener("click", goHeroParty);
+if (heroPartyCodeInput) heroPartyCodeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") goHeroParty(); });

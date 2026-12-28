@@ -372,12 +372,19 @@ object MusicPlayerController {
 
     fun audioSessionId(): Int = player?.audioSessionId ?: 0
 
-    fun playQueue(context: Context, tracks: List<MusicTrack>, startIndex: Int = 0, resumePositionMs: Long = 0L) {
+    fun playQueue(
+        context: Context,
+        tracks: List<MusicTrack>,
+        startIndex: Int = 0,
+        resumePositionMs: Long = 0L,
+        autoPlay: Boolean = true,
+        fromPartySync: Boolean = false
+    ) {
         if (tracks.isEmpty()) return
         val gen = playbackGeneration.incrementAndGet()
         val idx = startIndex.coerceIn(0, tracks.lastIndex)
         val app = context.applicationContext
-        val langFiltered = MusicRepository.filterTracksBySelectedLanguages(app, tracks)
+        val langFiltered = if (fromPartySync) tracks else MusicRepository.filterTracksBySelectedLanguages(app, tracks)
         val finalTracks = if (langFiltered.any { it.id == tracks[idx].id }) langFiltered else listOf(tracks[idx]) + langFiltered.filterNot { it.id == tracks[idx].id }
         val finalIdx = finalTracks.indexOfFirst { it.id == tracks[idx].id }.coerceAtLeast(0)
         val rawTrack = finalTracks[finalIdx]
@@ -390,7 +397,7 @@ object MusicPlayerController {
             finalTracks
         }
         init(context)
-        isVideoHandoffPaused = false
+        isVideoHandoffPaused = !autoPlay
         ytReResolveTriedIds.remove(track.id)
         fallbackTriedIds.remove(track.id)
         recordRecent(app, track)
@@ -409,10 +416,12 @@ object MusicPlayerController {
         )
         startAndPlayTrack(app, track, gen, resumePositionMs = resumePositionMs)
         probePlayableVideoAsync(app, track, gen)
-        PartyRoomManager.onHostPlaybackChanged(force = true)
-        if ((effectiveQueue.size - finalIdx <= 2) && MusicThemeManager.isAutoplaySimilar(app)) {
+        if (!fromPartySync) {
+            PartyRoomManager.onHostPlaybackChanged(force = true)
+        }
+        if (!fromPartySync && (effectiveQueue.size - finalIdx <= 2) && MusicThemeManager.isAutoplaySimilar(app)) {
             autoPopulateSimilarQueue(app, track, gen)
-        } else {
+        } else if (!fromPartySync) {
             prewarmNextInQueue(app, effectiveQueue, finalIdx, gen)
         }
     }
@@ -700,6 +709,7 @@ object MusicPlayerController {
                     val q = _state.value.queue.map { if (it.id == resolved.id) resolved else it }
                     _state.value = _state.value.copy(currentTrack = resolved, queue = q)
                     playResolvedUri(context, resolved, url, resumePositionMs = resumePositionMs, gen = gen)
+                    PartyRoomManager.onHostPlaybackChanged(force = false)
                 }
             }
         }
@@ -925,14 +935,14 @@ object MusicPlayerController {
     }
 
     fun applyPartySyncState(context: Context, track: MusicTrack, targetPosMs: Long, shouldPlay: Boolean) {
-        isVideoHandoffPaused = !shouldPlay
-        playQueue(context, listOf(track), 0, resumePositionMs = targetPosMs)
-        if (!shouldPlay) {
-            mainHandler.postDelayed({
-                player?.pause()
-                _state.value = _state.value.copy(isPlaying = false)
-            }, 350L)
-        }
+        playQueue(
+            context = context,
+            tracks = listOf(track),
+            startIndex = 0,
+            resumePositionMs = targetPosMs.coerceAtLeast(0L),
+            autoPlay = shouldPlay,
+            fromPartySync = true
+        )
     }
 
     fun applyPartySyncPlayPause(context: Context, shouldPlay: Boolean, targetPosMs: Long) {

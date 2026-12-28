@@ -29,7 +29,23 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.OttPap" />
+            android:theme="@style/Theme.OttPap">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dotmelo" android:host="party" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="adityasaini404.github.io"
+                    android:pathPrefix="/DotMelo/player.html" />
+            </intent-filter>
+        </activity>
 
         <activity-alias
             android:name=".LauncherAurora"

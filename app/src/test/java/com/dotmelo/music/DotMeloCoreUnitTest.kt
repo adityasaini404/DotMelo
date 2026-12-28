@@ -33,6 +33,10 @@ class DotMeloCoreUnitTest {
             assertTrue("Party code must be numeric 1000..9999: $code", num != null && num in 1000..9999)
         }
         assertTrue("Expected distinct party codes", codes.toSet().size > 10)
+        assertEquals(
+            "https://adityasaini404.github.io/DotMelo/player.html?party=4829",
+            PartyRoomManager.shareInviteUrl("4829")
+        )
     }
 
     @Test

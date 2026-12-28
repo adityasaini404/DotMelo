@@ -21,7 +21,9 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
+import java.util.Collections
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -36,6 +38,7 @@ data class PartyRoomState(
     val active: Boolean = false,
     val roomCode: String = "",
     val isHost: Boolean = false,
+    val djOpen: Boolean = false,
     val memberName: String = "You",
     val hostName: String = "",
     val connected: Boolean = false,
@@ -48,7 +51,8 @@ data class PartyRoomState(
 
 /**
  * Real-time 4-digit code Listening Party engine powered by OkHttp WebSockets + HTTP pub/sub (`ntfy.sh`).
- * Friends anywhere can enter the host's 4-digit code to sync current track, play/pause, and seek position live.
+ * Syncs tracks, playback state, seek timestamp, chat/emoji reactions, and Co-DJ guest song requests
+ * seamlessly across Android phones and Web / Laptop DotMelo Studio clients.
  */
 object PartyRoomManager {
 
@@ -56,6 +60,7 @@ object PartyRoomManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val devicePeerId = UUID.randomUUID().toString().take(8)
+    private val remoteSyncToken = AtomicLong(0L)
 
     private val _roomState = MutableStateFlow(PartyRoomState())
     val roomState: StateFlow<PartyRoomState> = _roomState.asStateFlow()
@@ -64,14 +69,19 @@ object PartyRoomManager {
     private var webSocket: WebSocket? = null
     private var hostHeartbeatJob: Job? = null
     private var guestPollJob: Job? = null
-    private var sequenceCounter: Long = 0L
-    private var lastAppliedSeq: Long = -1L
+    private var lastSentSeq: Long = 0L
+    private var lastAppliedSeq: Long = 0L
+    private var activeRoomEpoch: Long = 0L
     private var lastBroadcastKey: String = ""
     private var lastBroadcastAtMs: Long = 0L
+    private val seenEventIds: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
     private fun topicForCode(code: String): String = "${TOPIC_PREFIX}${code.trim()}"
 
     fun generateFourDigitCode(): String = Random.nextInt(1000, 10000).toString()
+
+    fun shareInviteUrl(code: String): String =
+        "https://adityasaini404.github.io/DotMelo/player.html?party=${code.trim()}"
 
     fun createParty(context: Context, hostNickname: String = "Host"): String {
         val app = context.applicationContext
@@ -80,14 +90,17 @@ object PartyRoomManager {
 
         val cleanName = hostNickname.trim().ifBlank { "Host" }.take(18)
         val code = generateFourDigitCode()
-        sequenceCounter = 1L
-        lastAppliedSeq = -1L
+        activeRoomEpoch = System.currentTimeMillis()
+        lastSentSeq = 0L
+        lastAppliedSeq = 0L
         lastBroadcastKey = ""
+        seenEventIds.clear()
 
         _roomState.value = PartyRoomState(
             active = true,
             roomCode = code,
             isHost = true,
+            djOpen = false,
             memberName = cleanName,
             hostName = cleanName,
             connected = false,
@@ -95,7 +108,7 @@ object PartyRoomManager {
             membersSeen = setOf(cleanName)
         )
 
-        connectWebSocket(code)
+        connectWebSocket(code, since = "5s")
         broadcastHostState(force = true)
         startHostHeartbeat()
         return code
@@ -117,7 +130,9 @@ object PartyRoomManager {
         leaveParty(silent = true)
 
         val cleanName = nickname.trim().ifBlank { "Friend" }.take(18)
-        lastAppliedSeq = -1L
+        lastAppliedSeq = 0L
+        activeRoomEpoch = 0L
+        seenEventIds.clear()
         _roomState.value = PartyRoomState(
             active = true,
             roomCode = code,
@@ -130,12 +145,12 @@ object PartyRoomManager {
 
         scope.launch {
             val found = pollLatestSnapshot(code)
-            connectWebSocket(code)
+            connectWebSocket(code, since = "15s")
             publishReactionPayload(code, cleanName, "joined the party 🎧")
             startGuestBackupPoll(code)
             mainHandler.post {
                 if (found) {
-                    onResult?.invoke(true, "Joined Party #$code!")
+                    onResult?.invoke(true, "Joined Party #$code! Syncing track...")
                 } else {
                     _roomState.value = _roomState.value.copy(
                         statusText = "Connected to #$code • Waiting for host song..."
@@ -154,24 +169,52 @@ object PartyRoomManager {
                 publishReactionPayload(cur.roomCode, cur.memberName, msg)
             }
         }
+        remoteSyncToken.incrementAndGet()
         hostHeartbeatJob?.cancel()
         hostHeartbeatJob = null
         guestPollJob?.cancel()
         guestPollJob = null
         runCatching { webSocket?.close(1000, "leave") }
         webSocket = null
-        lastAppliedSeq = -1L
+        lastAppliedSeq = 0L
+        activeRoomEpoch = 0L
         _roomState.value = PartyRoomState()
+    }
+
+    fun toggleDjOpen(open: Boolean) {
+        val st = _roomState.value
+        if (!st.active || !st.isHost) return
+        _roomState.value = st.copy(djOpen = open)
+        broadcastHostState(force = true)
     }
 
     fun sendReaction(emojiOrText: String) {
         val st = _roomState.value
         if (!st.active || st.roomCode.length != 4) return
-        val clean = emojiOrText.trim().take(40)
+        val clean = emojiOrText.trim().take(80)
         if (clean.isBlank()) return
         scope.launch {
             publishReactionPayload(st.roomCode, st.memberName, clean)
         }
+    }
+
+    fun suggestOrPlayTrack(track: MusicTrack) {
+        val st = _roomState.value
+        val ctx = appContext ?: return
+        if (!st.active || st.roomCode.length != 4) return
+        if (st.isHost) {
+            mainHandler.post { MusicPlayerController.playSingleTrack(ctx, track) }
+            return
+        }
+        val payload = JSONObject().apply {
+            put("type", "request")
+            put("room", st.roomCode)
+            put("senderId", devicePeerId)
+            put("sender", st.memberName)
+            put("sentAtMs", System.currentTimeMillis())
+            put("track", encodeTrackJson(track))
+        }
+        scope.launch { postTopicMessage(st.roomCode, payload.toString()) }
     }
 
     fun onHostPlaybackChanged(force: Boolean = false) {
@@ -184,8 +227,8 @@ object PartyRoomManager {
         hostHeartbeatJob?.cancel()
         hostHeartbeatJob = scope.launch {
             while (_roomState.value.active && _roomState.value.isHost) {
-                delay(10_000L)
-                if (MusicPlayerController.state.value.isPlaying) {
+                delay(8_000L)
+                if (MusicPlayerController.state.value.currentTrack != null) {
                     broadcastHostState(force = false)
                 }
             }
@@ -196,11 +239,28 @@ object PartyRoomManager {
         guestPollJob?.cancel()
         guestPollJob = scope.launch {
             while (_roomState.value.active && !_roomState.value.isHost && _roomState.value.roomCode == code) {
-                delay(12_000L)
+                delay(10_000L)
                 if (!_roomState.value.connected) {
                     pollLatestSnapshot(code)
                 }
             }
+        }
+    }
+
+    private fun encodeTrackJson(tr: MusicTrack): JSONObject {
+        val directStream = tr.bestPlayableUrl().takeIf {
+            it.startsWith("http", true) && !tr.id.startsWith("yt_") && !it.contains("googlevideo.com", true)
+        }.orEmpty()
+        return JSONObject().apply {
+            put("id", tr.id)
+            put("title", tr.title)
+            put("artist", tr.artist)
+            put("album", tr.album)
+            put("dur", tr.durationSec)
+            put("img", tr.imageUrl)
+            put("yt", tr.youtubeUrl)
+            put("url", directStream)
+            put("stag", tr.sourceTag)
         }
     }
 
@@ -209,33 +269,27 @@ object PartyRoomManager {
         if (!st.active || !st.isHost || st.roomCode.length != 4) return
         val pb = MusicPlayerController.state.value
         val tr = pb.currentTrack
-        val key = "${tr?.id.orEmpty()}|${pb.isPlaying}|${pb.positionMs / 3000L}"
+        val key = "${tr?.id.orEmpty()}|${pb.isPlaying}|${pb.positionMs / 2500L}|${st.djOpen}|${tr?.bestPlayableUrl().orEmpty().take(32)}"
         val now = System.currentTimeMillis()
-        if (!force && key == lastBroadcastKey && now - lastBroadcastAtMs < 9_000L) return
+        if (!force && key == lastBroadcastKey && now - lastBroadcastAtMs < 7_500L) return
         lastBroadcastKey = key
         lastBroadcastAtMs = now
-        val nextSeq = ++sequenceCounter
+        val nextSeq = maxOf(now, lastSentSeq + 1L)
+        lastSentSeq = nextSeq
 
         val payload = JSONObject().apply {
             put("type", "state")
             put("room", st.roomCode)
+            put("epoch", activeRoomEpoch)
             put("senderId", devicePeerId)
             put("hostName", st.hostName.ifBlank { st.memberName })
+            put("djOpen", st.djOpen)
             put("seq", nextSeq)
             put("isPlaying", pb.isPlaying)
             put("posMs", pb.positionMs)
             put("sentAtMs", now)
             if (tr != null) {
-                put("track", JSONObject().apply {
-                    put("id", tr.id)
-                    put("title", tr.title)
-                    put("artist", tr.artist)
-                    put("album", tr.album)
-                    put("dur", tr.durationSec)
-                    put("img", tr.imageUrl)
-                    put("yt", tr.youtubeUrl)
-                    put("stag", tr.sourceTag)
-                })
+                put("track", encodeTrackJson(tr))
             }
         }
         scope.launch {
@@ -251,15 +305,17 @@ object PartyRoomManager {
         }
     }
 
-    private fun connectWebSocket(code: String) {
-        val url = "wss://ntfy.sh/${topicForCode(code)}/ws?since=all"
+    private fun connectWebSocket(code: String, since: String = "15s") {
+        val url = "wss://ntfy.sh/${topicForCode(code)}/ws?since=$since"
         val req = Request.Builder().url(url).build()
         webSocket = NetClient.httpClient.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
                 _roomState.value = _roomState.value.copy(
                     connected = true,
                     statusText = if (_roomState.value.isHost) {
-                        "Live #$code • Share code with friends"
+                        "Live #$code • Share invite link with friends"
+                    } else if (_roomState.value.syncedTrackTitle.isNotBlank()) {
+                        "Listening with ${_roomState.value.hostName} • ${_roomState.value.syncedTrackTitle}"
                     } else {
                         "Synced to Party #$code"
                     }
@@ -267,7 +323,10 @@ object PartyRoomManager {
             }
 
             override fun onMessage(ws: WebSocket, text: String) {
-                handleRawTopicLine(text)
+                val (parsedState, handled) = parseAndApplyNonStateLine(text)
+                if (!handled && parsedState != null) {
+                    applyParsedStatePacket(parsedState)
+                }
             }
 
             override fun onClosed(ws: WebSocket, codeClose: Int, reason: String) {
@@ -283,7 +342,7 @@ object PartyRoomManager {
                     scope.launch {
                         delay(3500L)
                         if (_roomState.value.active && _roomState.value.roomCode == code) {
-                            connectWebSocket(code)
+                            connectWebSocket(code, since = "15s")
                         }
                     }
                 }
@@ -293,29 +352,44 @@ object PartyRoomManager {
 
     private fun pollLatestSnapshot(code: String): Boolean {
         return runCatching {
-            val url = "https://ntfy.sh/${topicForCode(code)}/json?poll=1&since=3h"
+            val url = "https://ntfy.sh/${topicForCode(code)}/json?poll=1&since=20m"
             val req = Request.Builder().url(url).build()
             val body = NetClient.httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@runCatching false
                 resp.body?.string().orEmpty()
             }
-            var foundState = false
+            var newestState: JSONObject? = null
+            var newestSeq = 0L
             for (line in body.lines()) {
                 if (line.isBlank()) continue
-                if (handleRawTopicLine(line)) foundState = true
+                val (stateObj, _) = parseAndApplyNonStateLine(line, silentToast = true)
+                if (stateObj != null) {
+                    val seq = stateObj.optLong("seq", stateObj.optLong("sentAtMs", 0L))
+                    if (seq >= newestSeq) {
+                        newestSeq = seq
+                        newestState = stateObj
+                    }
+                }
             }
-            foundState
+            if (newestState != null) {
+                applyParsedStatePacket(newestState)
+                true
+            } else {
+                false
+            }
         }.getOrDefault(false)
     }
 
-    private fun handleRawTopicLine(line: String): Boolean {
-        val outer = runCatching { JSONObject(line) }.getOrNull() ?: return false
-        if (outer.optString("event") != "message") return false
+    private fun parseAndApplyNonStateLine(line: String, silentToast: Boolean = false): Pair<JSONObject?, Boolean> {
+        val outer = runCatching { JSONObject(line) }.getOrNull() ?: return null to true
+        if (outer.optString("event") != "message") return null to true
+        val evId = outer.optString("id")
+        if (evId.isNotBlank() && !seenEventIds.add(evId)) return null to true
         val msgStr = outer.optString("message").trim()
-        if (!msgStr.startsWith("{")) return false
-        val payload = runCatching { JSONObject(msgStr) }.getOrNull() ?: return false
+        if (!msgStr.startsWith("{")) return null to true
+        val payload = runCatching { JSONObject(msgStr) }.getOrNull() ?: return null to true
         val cur = _roomState.value
-        if (!cur.active || payload.optString("room") != cur.roomCode) return false
+        if (!cur.active || payload.optString("room") != cur.roomCode) return null to true
 
         val senderId = payload.optString("senderId")
         val type = payload.optString("type")
@@ -323,65 +397,135 @@ object PartyRoomManager {
             val senderName = payload.optString("sender", "Friend").ifBlank { "Friend" }
             val text = payload.optString("text")
             val ts = payload.optLong("sentAtMs", System.currentTimeMillis())
-            val ev = PartyReactionEvent(outer.optString("id", "$ts"), senderName, text, ts)
-            val newReactions = (listOf(ev) + cur.reactions).distinctBy { it.id }.take(14)
+            val ev = PartyReactionEvent(evId.ifBlank { "$ts" }, senderName, text, ts)
+            val newReactions = (listOf(ev) + cur.reactions).distinctBy { it.id }.take(18)
             val newMembers = cur.membersSeen + senderName
             _roomState.value = cur.copy(reactions = newReactions, membersSeen = newMembers)
-            if (senderId != devicePeerId && text.isNotBlank()) {
+            if (!silentToast && senderId != devicePeerId && text.isNotBlank()) {
                 mainHandler.post {
                     appContext?.let { ctx ->
                         Toast.makeText(ctx, "$senderName: $text", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
-            return false
+            return null to true
+        }
+
+        if (type == "request") {
+            val senderName = payload.optString("sender", "Friend").ifBlank { "Friend" }
+            val trJson = payload.optJSONObject("track") ?: return null to true
+            val reqTrack = decodeTrackJson(trJson)
+            if (cur.isHost && senderId != devicePeerId) {
+                if (cur.djOpen) {
+                    scope.launch {
+                        val resolved = resolveTrackGuaranteed(reqTrack)
+                        mainHandler.post {
+                            appContext?.let { ctx ->
+                                Toast.makeText(ctx, "Co-DJ $senderName played: ${resolved.title}", Toast.LENGTH_SHORT).show()
+                                MusicPlayerController.playSingleTrack(ctx, resolved)
+                            }
+                        }
+                    }
+                } else if (!silentToast) {
+                    mainHandler.post {
+                        appContext?.let { ctx ->
+                            Toast.makeText(ctx, "$senderName suggested: ${reqTrack.title}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+            return null to true
         }
 
         if (type == "state") {
-            if (cur.isHost || senderId == devicePeerId) return true
-            val seq = payload.optLong("seq", 0L)
-            if (seq < lastAppliedSeq) return false
-            lastAppliedSeq = seq
+            if (cur.isHost || senderId == devicePeerId) return null to true
+            return payload to false
+        }
+        return null to true
+    }
 
-            val hostName = payload.optString("hostName", "Host")
-            val isPlaying = payload.optBoolean("isPlaying", false)
-            val rawPosMs = payload.optLong("posMs", 0L)
-            val sentAt = payload.optLong("sentAtMs", System.currentTimeMillis())
-            val latencyShift = if (isPlaying) (System.currentTimeMillis() - sentAt).coerceIn(0L, 120_000L) else 0L
-            val targetPosMs = (rawPosMs + latencyShift).coerceAtLeast(0L)
+    private fun decodeTrackJson(trackJson: JSONObject): MusicTrack {
+        val streamUrl = trackJson.optString("url")
+        return MusicTrack(
+            id = trackJson.optString("id"),
+            title = trackJson.optString("title"),
+            artist = trackJson.optString("artist"),
+            album = trackJson.optString("album"),
+            durationSec = trackJson.optInt("dur", 0),
+            imageUrl = trackJson.optString("img"),
+            youtubeUrl = trackJson.optString("yt"),
+            streamUrl320 = streamUrl,
+            streamUrl160 = streamUrl,
+            streamUrl96 = streamUrl,
+            sourceTag = trackJson.optString("stag", "Party")
+        )
+    }
 
-            val trackJson = payload.optJSONObject("track")
-            if (trackJson == null) {
-                _roomState.value = cur.copy(
-                    hostName = hostName,
-                    connected = true,
-                    membersSeen = cur.membersSeen + hostName,
-                    statusText = "Joined #$cur.roomCode • Host idle"
-                )
-                return true
-            }
-            val remoteTrack = MusicTrack(
-                id = trackJson.optString("id"),
-                title = trackJson.optString("title"),
-                artist = trackJson.optString("artist"),
-                album = trackJson.optString("album"),
-                durationSec = trackJson.optInt("dur", 0),
-                imageUrl = trackJson.optString("img"),
-                youtubeUrl = trackJson.optString("yt"),
-                sourceTag = trackJson.optString("stag", "Party")
-            )
+    private fun applyParsedStatePacket(payload: JSONObject) {
+        val cur = _roomState.value
+        if (!cur.active || cur.isHost) return
+        val seq = payload.optLong("seq", payload.optLong("sentAtMs", 0L))
+        if (seq > 0L && seq < lastAppliedSeq) return
+        if (seq > 0L) lastAppliedSeq = seq
+
+        val hostName = payload.optString("hostName", "Host")
+        val djOpen = payload.optBoolean("djOpen", false)
+        val isPlaying = payload.optBoolean("isPlaying", false)
+        val rawPosMs = payload.optLong("posMs", 0L)
+        val sentAt = payload.optLong("sentAtMs", System.currentTimeMillis())
+        val latencyShift = if (isPlaying) (System.currentTimeMillis() - sentAt).coerceIn(0L, 120_000L) else 0L
+        val targetPosMs = (rawPosMs + latencyShift).coerceAtLeast(0L)
+
+        val trackJson = payload.optJSONObject("track")
+        if (trackJson == null) {
             _roomState.value = cur.copy(
                 hostName = hostName,
+                djOpen = djOpen,
                 connected = true,
-                syncedTrackTitle = remoteTrack.title,
-                syncedArtist = remoteTrack.artist,
                 membersSeen = cur.membersSeen + hostName,
-                statusText = "Listening with $hostName • ${remoteTrack.title}"
+                statusText = "Joined #${cur.roomCode} • Host idle"
             )
-            applyRemotePlaybackState(remoteTrack, targetPosMs, isPlaying)
-            return true
+            return
         }
-        return false
+        val remoteTrack = decodeTrackJson(trackJson)
+        _roomState.value = cur.copy(
+            hostName = hostName,
+            djOpen = djOpen,
+            connected = true,
+            syncedTrackTitle = remoteTrack.title,
+            syncedArtist = remoteTrack.artist,
+            membersSeen = cur.membersSeen + hostName,
+            statusText = "Listening with $hostName • ${remoteTrack.title}"
+        )
+        applyRemotePlaybackState(remoteTrack, targetPosMs, isPlaying)
+    }
+
+    private suspend fun resolveTrackGuaranteed(track: MusicTrack): MusicTrack {
+        if (track.bestPlayableUrl().isNotBlank() && !track.id.startsWith("yt_")) {
+            return track
+        }
+        val direct = runCatching { MusicRepository.resolveStreamUrlsIfNeeded(track) }.getOrNull()
+        if (direct != null && direct.bestPlayableUrl().isNotBlank()) return direct
+
+        val saavnMatch = runCatching {
+            MusicRepository.searchJioSaavnMatch(track.title, track.artist)
+        }.getOrNull()
+        if (saavnMatch != null && saavnMatch.bestPlayableUrl().isNotBlank()) {
+            return saavnMatch.copy(
+                imageUrl = saavnMatch.imageUrl.ifBlank { track.imageUrl },
+                youtubeUrl = track.youtubeUrl.ifBlank { saavnMatch.youtubeUrl }
+            )
+        }
+
+        val ytCand = runCatching {
+            YouTubeNewPipeSource.searchSongs("${track.title} ${track.artist.substringBefore(",")}".trim(), 3)
+                .firstOrNull()
+        }.getOrNull()
+        if (ytCand != null) {
+            val ytResolved = runCatching { MusicRepository.resolveStreamUrlsIfNeeded(ytCand) }.getOrNull()
+            if (ytResolved != null && ytResolved.bestPlayableUrl().isNotBlank()) return ytResolved
+        }
+        return direct ?: track
     }
 
     private fun applyRemotePlaybackState(track: MusicTrack, targetPosMs: Long, isPlaying: Boolean) {
@@ -395,25 +539,21 @@ object PartyRoomManager {
             )
 
         if (!sameTrack) {
+            val token = remoteSyncToken.incrementAndGet()
             scope.launch {
-                val resolved = runCatching {
-                    val direct = MusicRepository.resolveStreamUrlsIfNeeded(track)
-                    if (direct.bestPlayableUrl().isNotBlank()) direct
-                    else MusicRepository.searchTracks("${track.title} ${track.artist.substringBefore(",")}", 3, MusicSourceFilter.ALL).firstOrNull() ?: track
-                }.getOrDefault(track)
+                val resolved = resolveTrackGuaranteed(track)
+                if (remoteSyncToken.get() != token) return@launch
                 mainHandler.post {
-                    MusicPlayerController.applyPartySyncState(ctx, resolved, targetPosMs, isPlaying)
+                    if (remoteSyncToken.get() == token && _roomState.value.active) {
+                        MusicPlayerController.applyPartySyncState(ctx, resolved, targetPosMs, isPlaying)
+                    }
                 }
             }
         } else {
             mainHandler.post {
                 if (localSt.isPlaying != isPlaying) {
-                    if (isPlaying) {
-                        MusicPlayerController.applyPartySyncPlayPause(ctx, true, targetPosMs)
-                    } else {
-                        MusicPlayerController.applyPartySyncPlayPause(ctx, false, targetPosMs)
-                    }
-                } else if (abs(localSt.positionMs - targetPosMs) > 2600L) {
+                    MusicPlayerController.applyPartySyncPlayPause(ctx, isPlaying, targetPosMs)
+                } else if (abs(localSt.positionMs - targetPosMs) > 2500L) {
                     MusicPlayerController.seekTo(targetPosMs)
                 }
             }

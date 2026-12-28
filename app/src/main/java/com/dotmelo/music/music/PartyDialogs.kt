@@ -307,7 +307,8 @@ object PartyDialogs {
                     setOnClickListener {
                         MusicHaptics.confirm(it)
                         val songBit = st.syncedTrackTitle.takeIf { s -> s.isNotBlank() }?.let { " — Listening to $it" }.orEmpty()
-                        val msg = "Join my DotMelo Listening Party$songBit!\nRoom Code: ${st.roomCode}\nOpen DotMelo → Party Mode → Enter ${st.roomCode}\nGet DotMelo: https://adityasaini404.github.io/DotMelo/"
+                        val inviteUrl = PartyRoomManager.shareInviteUrl(st.roomCode)
+                        val msg = "Join my DotMelo Listening Party$songBit!\nTap to open directly in DotMelo App or Browser:\n$inviteUrl\n\nRoom Code: ${st.roomCode}"
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, msg)
@@ -317,6 +318,64 @@ object PartyDialogs {
                 })
                 contentHolder.addView(shareRow)
 
+                // Co-DJ Control Row + Member Count
+                val djRow = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
+                    background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (10 * dp).toInt() }
+                }
+                val memberText = TextView(ctx).apply {
+                    id = android.R.id.summary
+                    text = "${st.membersSeen.size} online • ${if (st.djOpen) "Co-DJ Unlocked" else "Host Controls"}"
+                    textSize = 11.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(theme.primaryTextColor)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                djRow.addView(memberText)
+                if (st.isHost) {
+                    val djToggle = TextView(ctx).apply {
+                        text = if (st.djOpen) "Co-DJ: ON" else "Co-DJ: OFF"
+                        textSize = 11f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(if (st.djOpen) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
+                        background = if (st.djOpen) MusicThemeManager.ctaDrawable(theme, 12f, dp) else MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 12f, dp)
+                        setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+                        setOnClickListener {
+                            MusicHaptics.confirm(it)
+                            PartyRoomManager.toggleDjOpen(!PartyRoomManager.roomState.value.djOpen)
+                            renderBody(PartyRoomManager.roomState.value)
+                        }
+                    }
+                    djRow.addView(djToggle)
+                } else {
+                    val suggestBtn = TextView(ctx).apply {
+                        text = if (st.djOpen) "♪ Queue Current Song" else "♪ Suggest Song"
+                        textSize = 11f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(theme.accentColor)
+                        background = MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(theme.accentColor, 28), ColorUtils.setAlphaComponent(theme.accentColor, 140), 12f, dp)
+                        setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+                        setOnClickListener {
+                            MusicHaptics.confirm(it)
+                            val curTr = MusicPlayerController.state.value.currentTrack
+                            if (curTr != null) {
+                                PartyRoomManager.suggestOrPlayTrack(curTr)
+                                Toast.makeText(ctx, "Sent '${curTr.title}' to party!", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(ctx, "Play a song first to suggest it", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    djRow.addView(suggestBtn)
+                }
+                contentHolder.addView(djRow)
+
                 // Quick Live Reactions Bar
                 val reactRow = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -324,7 +383,7 @@ object PartyDialogs {
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = (10 * dp).toInt() }
+                    ).apply { bottomMargin = (8 * dp).toInt() }
                 }
                 listOf("🔥", "❤️", "🎧", "💃", "✨").forEachIndexed { idx, emoji ->
                     reactRow.addView(TextView(ctx).apply {
@@ -343,6 +402,47 @@ object PartyDialogs {
                     })
                 }
                 contentHolder.addView(reactRow)
+
+                // Live Party Chat Input
+                val chatRow = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (10 * dp).toInt() }
+                }
+                val chatEt = EditText(ctx).apply {
+                    hint = "Send message to party..."
+                    maxLines = 1
+                    textSize = 13f
+                    setTextColor(theme.primaryTextColor)
+                    setHintTextColor(theme.mutedTextColor)
+                    setPadding((12 * dp).toInt(), (9 * dp).toInt(), (12 * dp).toInt(), (9 * dp).toInt())
+                    background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = (8 * dp).toInt()
+                    }
+                }
+                val sendChatBtn = TextView(ctx).apply {
+                    text = "Send"
+                    textSize = 12.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(MusicThemeManager.ctaTextColor(theme))
+                    background = MusicThemeManager.ctaDrawable(theme, 14f, dp)
+                    setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+                    setOnClickListener {
+                        MusicHaptics.confirm(it)
+                        val msg = chatEt.text?.toString().orEmpty().trim()
+                        if (msg.isNotBlank()) {
+                            PartyRoomManager.sendReaction(msg)
+                            chatEt.setText("")
+                        }
+                    }
+                }
+                chatRow.addView(chatEt)
+                chatRow.addView(sendChatBtn)
+                contentHolder.addView(chatRow)
 
                 // Live activity / reactions feed
                 val feedTv = TextView(ctx).apply {
@@ -398,6 +498,8 @@ object PartyDialogs {
                 } else if (st.active) {
                     contentHolder.findViewById<TextView>(android.R.id.text1)?.text =
                         st.statusText.ifBlank { "Room #${st.roomCode}" }
+                    contentHolder.findViewById<TextView>(android.R.id.summary)?.text =
+                        "${st.membersSeen.size} online • ${if (st.djOpen) "Co-DJ Unlocked" else "Host Controls"}"
                     contentHolder.findViewById<TextView>(android.R.id.text2)?.text = if (st.reactions.isEmpty()) {
                         "Tap an emoji above to react live with friends in #${st.roomCode}"
                     } else {

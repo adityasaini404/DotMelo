@@ -2,6 +2,7 @@ package com.dotmelo.music.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -78,6 +79,7 @@ class MainActivity : AppCompatActivity() {
         setupMiniPlayer()
         switchToMusicMode("discover")
         applyThemeChrome()
+        handleDeepLinkIntent(intent)
 
         lifecycleScope.launch {
             val update = AppUpdateManager.checkForUpdate(this@MainActivity, force = false)
@@ -103,6 +105,37 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLinkIntent(intent)
+    }
+
+    private fun handleDeepLinkIntent(inIntent: Intent?) {
+        val data = inIntent?.data ?: return
+        val rawParty = when {
+            data.scheme.equals("dotmelo", true) && data.host.equals("party", true) ->
+                data.getQueryParameter("code") ?: data.lastPathSegment
+            else ->
+                data.getQueryParameter("party") ?: data.getQueryParameter("code")
+        }.orEmpty().filter { it.isDigit() }
+        if (rawParty.length != 4) return
+
+        val prefs = getSharedPreferences("nexplay_music_prefs", MODE_PRIVATE)
+        val nick = prefs.getString("party_nickname", "Friend").orEmpty().ifBlank { "Friend" }
+        switchToMusicMode("discover")
+        com.dotmelo.music.music.PartyRoomManager.joinParty(this, rawParty, nick) { _, msg ->
+            if (!isFinishing && !isDestroyed) {
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+        binding.root.post {
+            if (!isFinishing && !isDestroyed) {
+                com.dotmelo.music.music.PartyDialogs.showPartySheet(this, this)
+            }
+        }
     }
 
     private fun setupBottomNav() {
