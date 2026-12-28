@@ -46,6 +46,7 @@ import com.dotmelo.music.R
 import com.dotmelo.music.databinding.ActivityMusicVideoBinding
 import com.dotmelo.music.player.PlayerMediaCache
 import com.dotmelo.music.utils.NetClient
+import com.dotmelo.music.utils.RegionNetworkHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -210,19 +211,22 @@ class MusicVideoActivity : AppCompatActivity() {
 
     private fun pickInitialOption(list: List<YouTubeNewPipeSource.VideoQualityOption>): YouTubeNewPipeSource.VideoQualityOption {
         val prefHeight = MusicThemeManager.getPreferredVideoQuality(this).toIntOrNull()
+        val capHeight = RegionNetworkHelper.getSpeedTier(this).maxVideoHeight
         return if (prefHeight != null) {
             list.minByOrNull { kotlin.math.abs(it.height - prefHeight) }
         } else {
-            list.maxByOrNull { it.height } ?: list.first()
+            list.filter { it.height <= capHeight }.maxByOrNull { it.height }
+                ?: list.maxByOrNull { it.height }
         } ?: list.first()
     }
 
     private fun resolveAndStartForCurrentTrack(posMs: Long) {
         binding.mvLoadingWrap.isVisible = true
         binding.mvLoadingText.text = "Loading Music Video..."
+        val expectedDur = MusicPlayerController.state.value.currentTrack?.durationSec ?: 0
         lifecycleScope.launch {
             val resolved = withContext(Dispatchers.IO) {
-                YouTubeNewPipeSource.resolvePlayableVideoForTrack(trackTitle, trackArtist, youtubeUrl)
+                YouTubeNewPipeSource.resolvePlayableVideoForTrack(trackTitle, trackArtist, youtubeUrl, expectedDurationSec = expectedDur)
             }
             if (isFinishing || isDestroyed) return@launch
             if (resolved.isEmpty()) {
@@ -402,9 +406,9 @@ class MusicVideoActivity : AppCompatActivity() {
         }
 
         if (option.isMuxed || option.audioUrl.isBlank()) {
-            p.setMediaSource(msFactory.createMediaSource(MediaItem.fromUri(option.videoUrl)))
+            p.setMediaSource(msFactory.createMediaSource(YouTubeNewPipeSource.buildVideoMediaItem(option.videoUrl)))
         } else {
-            val vSource = msFactory.createMediaSource(MediaItem.fromUri(option.videoUrl))
+            val vSource = msFactory.createMediaSource(YouTubeNewPipeSource.buildVideoMediaItem(option.videoUrl))
             val aSource = msFactory.createMediaSource(MediaItem.fromUri(option.audioUrl))
             p.setMediaSource(MergingMediaSource(true, vSource, aSource))
         }

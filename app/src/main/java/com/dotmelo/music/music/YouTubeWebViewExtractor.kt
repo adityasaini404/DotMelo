@@ -99,8 +99,9 @@ object YouTubeWebViewExtractor {
                             val cleanUrl = sanitizePlaybackUrl(u)
                             val mime = parsed?.getQueryParameter("mime").orEmpty().lowercase()
                             val itag = parsed?.getQueryParameter("itag").orEmpty()
-
-                            if (mime.contains("video") || itag in setOf("18", "22", "134", "135", "136", "137", "243", "244", "247", "248", "396", "397", "398", "399")) {
+                            val clen = parsed?.getQueryParameter("clen")?.toLongOrNull() ?: 0L
+                            // Ignore tiny <450KB video ad/preview fragments when full stream clen is present
+                            if ((mime.contains("video") || itag in setOf("18", "22", "134", "135", "136", "137", "243", "244", "247", "248", "396", "397", "398", "399")) && (clen == 0L || clen >= 450_000L)) {
                                 val h = when (itag) {
                                     "137", "248", "399" -> 1080
                                     "136", "247", "398", "22" -> 720
@@ -164,6 +165,8 @@ object YouTubeWebViewExtractor {
                             """
                             (function(){
                               try {
+                                var skip = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern');
+                                if (skip) skip.click();
                                 var v = document.querySelector('video');
                                 if (v) { v.muted = true; v.play().catch(function(){}); }
                                 var b = document.querySelector('.ytp-large-play-button, button[aria-label*="Play"]');

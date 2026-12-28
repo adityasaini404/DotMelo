@@ -2,6 +2,7 @@ package com.dotmelo.music.music
 
 import android.util.Base64
 import com.dotmelo.music.utils.NetClient
+import com.dotmelo.music.utils.RegionNetworkHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -36,12 +37,18 @@ object MusicRepository {
     @Volatile
     private var cachedMusicVideos: List<MusicTrack> = emptyList()
 
-    suspend fun fetchMusicVideos(query: String = "Top Official Music Videos India 2026", forceRefresh: Boolean = false): List<MusicTrack> = withContext(Dispatchers.IO) {
-        if (!forceRefresh && query == "Top Official Music Videos India 2026" && cachedMusicVideos.isNotEmpty()) {
+    suspend fun fetchMusicVideos(query: String = "", forceRefresh: Boolean = false): List<MusicTrack> = withContext(Dispatchers.IO) {
+        val defaultQ = if (RegionNetworkHelper.isSouthAsianRegion(YouTubeNewPipeSource.appContext)) {
+            "Top Official Music Videos India 2026"
+        } else {
+            "Top Official Music Videos 2026"
+        }
+        val effectiveQ = query.ifBlank { defaultQ }
+        if (!forceRefresh && query.isBlank() && cachedMusicVideos.isNotEmpty()) {
             return@withContext cachedMusicVideos
         }
-        val list = runCatching { YouTubeNewPipeSource.searchMusicVideos(query, 14) }.getOrDefault(emptyList())
-        if (query == "Top Official Music Videos India 2026" && list.isNotEmpty()) {
+        val list = runCatching { YouTubeNewPipeSource.searchMusicVideos(effectiveQ, 14) }.getOrDefault(emptyList())
+        if (query.isBlank() && list.isNotEmpty()) {
             cachedMusicVideos = list
         }
         list
@@ -254,8 +261,10 @@ object MusicRepository {
                 val raw = getJsonString(url)
                 raw?.let { runCatching { JSONObject(it) }.getOrNull() }
             }
-            val appleSongsDef = async { runCatching { fetchAppleMusicChartsInternal("in", 25) }.getOrDefault(emptyList()) }
-            val appleAlbumsDef = async { runCatching { fetchAppleMusicAlbumsInternal("in", 15) }.getOrDefault(emptyList()) }
+            val regionCode = RegionNetworkHelper.getAppleStorefrontCode(YouTubeNewPipeSource.appContext)
+            val isSouthAsia = RegionNetworkHelper.isSouthAsianRegion(YouTubeNewPipeSource.appContext)
+            val appleSongsDef = async { runCatching { fetchAppleMusicChartsInternal(regionCode, 25) }.getOrDefault(emptyList()) }
+            val appleAlbumsDef = async { runCatching { fetchAppleMusicAlbumsInternal(regionCode, 15) }.getOrDefault(emptyList()) }
             val audiusDef = async { runCatching { fetchAudiusTrendingInternal(16) }.getOrDefault(emptyList()) }
             val spotifyDef = async { runCatching { SpotifySource.fetchEditorialHome() }.getOrDefault(emptyList<MusicCollection>() to emptyList()) }
 
@@ -267,18 +276,24 @@ object MusicRepository {
             val inlineSongs = parseInlineSongs(albumsArr)
 
             val trendingTracks = mutableListOf<MusicTrack>()
+            val appleTracks = appleSongsDef.await()
             val firstChart = charts.firstOrNull()
-            if (firstChart != null) {
+            if (isSouthAsia && firstChart != null) {
+                trendingTracks.addAll(fetchCollectionTracksInternal(firstChart.id, "playlist"))
+            }
+            if (trendingTracks.isEmpty() && !isSouthAsia && appleTracks.isNotEmpty()) {
+                trendingTracks.addAll(appleTracks)
+            }
+            if (trendingTracks.isEmpty() && firstChart != null) {
                 trendingTracks.addAll(fetchCollectionTracksInternal(firstChart.id, "playlist"))
             }
             if (trendingTracks.isEmpty()) {
                 trendingTracks.addAll(inlineSongs)
             }
             if (trendingTracks.isEmpty()) {
-                trendingTracks.addAll(searchTracksInternal("Bollywood Trending Hits"))
+                trendingTracks.addAll(searchTracksInternal(RegionNetworkHelper.getDefaultTrendingMoodQuery(YouTubeNewPipeSource.appContext)))
             }
 
-            val appleTracks = appleSongsDef.await()
             val appleAlbums = appleAlbumsDef.await()
             val audiusTracks = audiusDef.await()
             val (spotifyPlaylists, rawSpotifyTracks) = spotifyDef.await()
@@ -998,8 +1013,9 @@ object MusicRepository {
     }
 
     private fun fetchAppleMusicChartsInternal(region: String = "in", limit: Int = 25): List<MusicTrack> {
-        val url = if (region == "us") APPLE_RSS_US_SONGS else APPLE_RSS_IN_SONGS
-        val raw = getJsonString(url) ?: return emptyList()
+        val code = region.lowercase().ifBlank { "in" }
+        val url = "https://rss.applemarketingtools.com/api/v2/$code/music/most-played/25/songs.json"
+        val raw = getJsonString(url) ?: getJsonString(APPLE_RSS_US_SONGS) ?: return emptyList()
         val arr = runCatching {
             JSONObject(raw).optJSONObject("feed")?.optJSONArray("results")
         }.getOrNull() ?: return emptyList()
@@ -1019,7 +1035,7 @@ object MusicRepository {
                         id = "am_$id",
                         title = title,
                         artist = artist.ifBlank { "Apple Chart Artist" },
-                        album = "Apple Top ${if (region == "us") "Global" else "India"}",
+                        album = "Apple Top ${code.uppercase()}",
                         year = release,
                         imageUrl = img,
                         permaUrl = perma,
@@ -1033,8 +1049,9 @@ object MusicRepository {
     }
 
     private fun fetchAppleMusicAlbumsInternal(region: String = "in", limit: Int = 15): List<MusicCollection> {
-        val url = APPLE_RSS_IN_ALBUMS
-        val raw = getJsonString(url) ?: return emptyList()
+        val code = region.lowercase().ifBlank { "in" }
+        val url = "https://rss.applemarketingtools.com/api/v2/$code/music/most-played/15/albums.json"
+        val raw = getJsonString(url) ?: getJsonString(APPLE_RSS_IN_ALBUMS) ?: return emptyList()
         val arr = runCatching {
             JSONObject(raw).optJSONObject("feed")?.optJSONArray("results")
         }.getOrNull() ?: return emptyList()
@@ -1062,7 +1079,8 @@ object MusicRepository {
     }
 
     private fun searchAppleCatalogInternal(query: String, limit: Int = 20): List<MusicTrack> {
-        val url = "$ITUNES_SEARCH_BASE?term=${enc(query)}&entity=song&country=in&limit=$limit"
+        val country = RegionNetworkHelper.getAppleStorefrontCode(YouTubeNewPipeSource.appContext)
+        val url = "$ITUNES_SEARCH_BASE?term=${enc(query)}&entity=song&country=$country&limit=$limit"
         val raw = getJsonString(url) ?: return emptyList()
         val arr = runCatching { JSONObject(raw).optJSONArray("results") }.getOrNull() ?: return emptyList()
         return parseItunesSongs(arr)

@@ -1,7 +1,10 @@
 package com.dotmelo.music.music
 
 import android.content.Context
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import com.dotmelo.music.utils.NetClient
+import com.dotmelo.music.utils.RegionNetworkHelper
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Request
@@ -95,13 +98,32 @@ object YouTubeNewPipeSource {
         if (initialized) return
         synchronized(this) {
             if (initialized) return
+            val country = RegionNetworkHelper.getCountryCode(appContext).uppercase(Locale.ROOT)
             NewPipe.init(
                 OkHttpNpDownloader,
-                Localization("en", "IN"),
-                ContentCountry("IN")
+                Localization("en", country),
+                ContentCountry(country)
             )
             initialized = true
         }
+    }
+
+    fun currentCountryUpper(): String = RegionNetworkHelper.getCountryCode(appContext).uppercase(Locale.ROOT)
+
+    fun isHlsUrl(url: String): Boolean {
+        val lower = url.lowercase(Locale.ROOT)
+        return lower.contains(".m3u8") ||
+            lower.contains("manifest.googlevideo.com") ||
+            lower.contains("hls_variant") ||
+            lower.contains("hls_playlist")
+    }
+
+    fun buildVideoMediaItem(url: String): MediaItem {
+        val b = MediaItem.Builder().setUri(url)
+        if (isHlsUrl(url)) {
+            b.setMimeType(MimeTypes.APPLICATION_M3U8)
+        }
+        return b.build()
     }
 
     fun warmUp() {
@@ -165,7 +187,7 @@ object YouTubeNewPipeSource {
                         put("clientName", "WEB")
                         put("clientVersion", "2.20250205.00.00")
                         put("hl", "en")
-                        put("gl", "IN")
+                        put("gl", currentCountryUpper())
                     })
                 })
             }
@@ -184,18 +206,27 @@ object YouTubeNewPipeSource {
             }
             val seen = LinkedHashSet<String>()
             val out = ArrayList<MusicTrack>(limit)
-            val m = Regex(""""videoRenderer"\s*:\s*\{\s*"videoId"\s*:\s*"([A-Za-z0-9_-]{11})"[\s\S]{0,900}?"text"\s*:\s*"([^"]+)"""").findAll(text)
+            val m = Regex(""""videoRenderer"\s*:\s*\{\s*"videoId"\s*:\s*"([A-Za-z0-9_-]{11})"([\s\S]{0,1800}?)(?:"videoRenderer"|"\}\}\]\})|$)""").findAll(text)
+            val shortNoiseRegex = Regex("""(?i)\b(#?shorts?|whatsapp\s*status|status\s*video|teaser|trailer|promo|ringtone|30\s*sec|preview)\b""")
             for (hit in m) {
                 val vid = hit.groupValues[1]
                 if (!seen.add(vid)) continue
-                val title = hit.groupValues[2].trim().ifBlank { query }
+                val chunk = hit.groupValues[2]
+                val title = Regex(""""title"\s*:\s*\{"runs"\s*:\s*\[\s*\{\s*"text"\s*:\s*"([^"]+)"""").find(chunk)?.groupValues?.getOrNull(1)
+                    ?: Regex(""""text"\s*:\s*"([^"]+)"""").find(chunk)?.groupValues?.getOrNull(1)
+                    ?: continue
+                val cleanTitle = title.trim()
+                if (shortNoiseRegex.containsMatchIn(cleanTitle)) continue
+                val lenText = Regex(""""lengthText"\s*:\s*\{[^}]*"simpleText"\s*:\s*"([0-9:]+)"""").find(chunk)?.groupValues?.getOrNull(1).orEmpty()
+                val durSec = parseClockDurationSec(lenText)
+                if (durSec in 1..54 || durSec > 1800) continue
                 out.add(
                     MusicTrack(
                         id = "yt_$vid",
-                        title = title,
+                        title = cleanTitle.ifBlank { query },
                         artist = "YouTube",
                         album = "Music Video",
-                        durationSec = 0,
+                        durationSec = durSec,
                         imageUrl = "https://i.ytimg.com/vi/$vid/hqdefault.jpg",
                         youtubeUrl = "https://www.youtube.com/watch?v=$vid",
                         sourceTag = "YT VIDEO"
@@ -208,6 +239,16 @@ object YouTubeNewPipeSource {
         } catch (err: Exception) {
             logE("webSearch($query) failed: ${err.message}", err)
             emptyList()
+        }
+    }
+
+    private fun parseClockDurationSec(raw: String): Int {
+        if (raw.isBlank()) return 0
+        val parts = raw.trim().split(":").mapNotNull { it.toIntOrNull() }
+        return when (parts.size) {
+            2 -> parts[0] * 60 + parts[1]
+            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+            else -> 0
         }
     }
 
@@ -339,7 +380,7 @@ object YouTubeNewPipeSource {
                         put("clientName", "WEB_REMIX")
                         put("clientVersion", "1.20250205.01.00")
                         put("hl", "en")
-                        put("gl", "IN")
+                        put("gl", currentCountryUpper())
                     })
                 })
             }
@@ -482,10 +523,15 @@ object YouTubeNewPipeSource {
         var unverifiedFallback: List<VideoQualityOption> = emptyList()
 
         if (vid.isNotBlank()) {
-            // Prefer ANDROID_VR -> IOS -> ANDROID -> VISIONOS
+            // Prefer ANDROID_VR -> IOS (with HLS full-video fallback) -> ANDROID -> VISIONOS
+            var backupHls = ""
             for (clientName in listOf("ANDROID_VR", "IOS", "ANDROID", "VISIONOS")) {
                 val parsed = fetchInnerTubePlayerJson(vid, clientName = clientName) ?: continue
                 val sd = parsed.optJSONObject("streamingData") ?: continue
+                if (clientName == "IOS" && backupHls.isBlank()) {
+                    val hlsRaw = sd.optString("hlsManifestUrl").orEmpty().trim()
+                    if (hlsRaw.startsWith("http", true)) backupHls = hlsRaw
+                }
                 val adaptive = sd.optJSONArray("adaptiveFormats")
                 val muxed = sd.optJSONArray("formats")
 
@@ -575,8 +621,9 @@ object YouTubeNewPipeSource {
                     if (verifiedList.isNotEmpty()) {
                         out.clear()
                         verifiedList.forEach { v -> out[v.height] = v }
-                        if (!hlsManifest.isNullOrBlank()) {
-                            out.putIfAbsent(719, VideoQualityOption(720, "720p HLS", hlsManifest, "", isMuxed = true))
+                        val hlsAlt = hlsManifest ?: backupHls.takeIf { it.isNotBlank() }
+                        if (!hlsAlt.isNullOrBlank()) {
+                            out.putIfAbsent(719, VideoQualityOption(720, "720p HLS", hlsAlt, "", isMuxed = true))
                         }
                         break
                     }
@@ -586,7 +633,12 @@ object YouTubeNewPipeSource {
                         break
                     }
                     out.clear()
+                } else if (backupHls.isNotBlank() && clientName == "IOS") {
+                    out[720] = VideoQualityOption(720, "720p HLS", backupHls, "", isMuxed = true)
                 }
+            }
+            if (out.isEmpty() && backupHls.isNotBlank()) {
+                out[720] = VideoQualityOption(720, "720p HLS", backupHls, "", isMuxed = true)
             }
             if (out.isEmpty()) {
                 val iosJson = fetchInnerTubePlayerJson(vid, clientName = "IOS")
@@ -640,8 +692,13 @@ object YouTubeNewPipeSource {
         return sorted
     }
 
-    fun resolvePlayableVideoForTrack(title: String, artist: String, existingYoutubeUrl: String): List<VideoQualityOption> {
-        logD("resolvePlayableVideoForTrack title='$title' artist='$artist' yt='$existingYoutubeUrl'")
+    fun resolvePlayableVideoForTrack(
+        title: String,
+        artist: String,
+        existingYoutubeUrl: String,
+        expectedDurationSec: Int = 0
+    ): List<VideoQualityOption> {
+        logD("resolvePlayableVideoForTrack title='$title' artist='$artist' yt='$existingYoutubeUrl' dur=$expectedDurationSec")
         if (existingYoutubeUrl.isNotBlank()) {
             val direct = resolveVideoStreams(existingYoutubeUrl, allowWebViewFallback = false)
             if (direct.isNotEmpty()) return direct
@@ -657,22 +714,41 @@ object YouTubeNewPipeSource {
         if (q.isBlank()) {
             return if (existingYoutubeUrl.isNotBlank()) resolveVideoStreams(existingYoutubeUrl, allowWebViewFallback = true) else emptyList()
         }
-        val webDirect = searchVideosViaWebInnerTube("$q official music video", limit = 4)
-        for (v in webDirect.take(2)) {
+
+        fun rankCandidates(list: List<MusicTrack>): List<MusicTrack> {
+            val minAcceptable = if (expectedDurationSec >= 90) maxOf(60, (expectedDurationSec * 0.55).toInt()) else 55
+            val filtered = list.filter { it.durationSec == 0 || it.durationSec >= minAcceptable }
+            val pool = filtered.ifEmpty { list }
+            return pool.sortedByDescending { cand ->
+                var score = 0
+                val t = cand.title.lowercase(Locale.ROOT)
+                if (t.contains("official music video") || t.contains("official video")) score += 40
+                if (t.contains("full video") || t.contains("full song")) score += 20
+                if (t.contains("lyrical") || t.contains("audio only")) score -= 20
+                if (expectedDurationSec > 0 && cand.durationSec > 0) {
+                    val diff = kotlin.math.abs(cand.durationSec - expectedDurationSec)
+                    score += (45 - diff / 4).coerceIn(-40, 45)
+                }
+                score
+            }
+        }
+
+        val webDirect = rankCandidates(searchVideosViaWebInnerTube("$q official music video", limit = 6))
+        for (v in webDirect.take(3)) {
             val streams = resolveVideoStreams(v.youtubeUrl, allowWebViewFallback = false)
             if (streams.isNotEmpty()) return streams
         }
-        val videos = if (webDirect.isEmpty()) searchMusicVideos(q, limit = 3) else emptyList()
-        for (v in videos.take(2)) {
+        val videos = if (webDirect.isEmpty()) rankCandidates(searchMusicVideos(q, limit = 5)) else emptyList()
+        for (v in videos.take(3)) {
             val streams = resolveVideoStreams(v.youtubeUrl, allowWebViewFallback = false)
             if (streams.isNotEmpty()) return streams
         }
         val bestCandidateUrl = existingYoutubeUrl.ifBlank {
             webDirect.firstOrNull()?.youtubeUrl
                 ?: videos.firstOrNull()?.youtubeUrl
-                ?: searchSongs(q, limit = 2).firstOrNull()?.youtubeUrl
+                ?: searchSongs(q, limit = 3).firstOrNull()?.youtubeUrl
                 ?: if (cleanTitle.isNotBlank() && cleanTitle != q) {
-                    searchVideosViaWebInnerTube("$cleanTitle official video", limit = 1).firstOrNull()?.youtubeUrl
+                    searchVideosViaWebInnerTube("$cleanTitle full official video", limit = 2).firstOrNull()?.youtubeUrl
                         ?: searchSongs(cleanTitle, limit = 1).firstOrNull()?.youtubeUrl
                 } else null
         }.orEmpty()
@@ -694,7 +770,7 @@ object YouTubeNewPipeSource {
                         put("clientName", "ANDROID")
                         put("clientVersion", "20.10.38")
                         put("hl", "en")
-                        put("gl", "IN")
+                        put("gl", currentCountryUpper())
                     })
                 })
             }
@@ -776,7 +852,7 @@ object YouTubeNewPipeSource {
                     }
                 }
                 put("hl", "en")
-                put("gl", "IN")
+                put("gl", currentCountryUpper())
                 if (visitor.isNotBlank()) put("visitorData", visitor)
             }
             val bodyJson = JSONObject().apply {
@@ -906,12 +982,18 @@ object YouTubeNewPipeSource {
     }
 
     private fun probeStreamPlayable(url: String): Boolean {
+        if (isHlsUrl(url)) return probeRangeOk(url, mediaHeadersForUrl(url), "bytes=0-1023")
         val hdrs = mediaHeadersForUrl(url)
         if (!probeRangeOk(url, hdrs, "bytes=0-1023")) return false
         val clen = url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull() ?: 0L
-        // Check past the 1MB BotGuard/POT cutoff so copyrighted YT tracks fail fast before 45s playback freeze
+        // Check past the 1MB BotGuard cutoff AND mid-file (~42%) so partial-cutoff streams fail fast
         if (clen > 1_200_000L && url.contains("googlevideo.com", true)) {
             if (!probeRangeOk(url, hdrs, "bytes=1048576-1049599")) return false
+            if (clen > 4_000_000L) {
+                val midStart = (clen * 42L) / 100L
+                val midEnd = minOf(clen - 1L, midStart + 1023L)
+                if (midStart > 1_200_000L && !probeRangeOk(url, hdrs, "bytes=$midStart-$midEnd")) return false
+            }
         }
         return true
     }

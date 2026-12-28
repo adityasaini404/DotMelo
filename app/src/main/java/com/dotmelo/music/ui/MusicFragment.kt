@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.StatFs
 import android.text.Editable
 import android.text.TextWatcher
@@ -35,11 +37,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import com.dotmelo.music.BuildConfig
 import com.dotmelo.music.R
 import com.dotmelo.music.databinding.FragmentMusicBinding
 import com.dotmelo.music.download.DownloadStatus
 import com.dotmelo.music.download.OfflineDownloadManager
 import com.dotmelo.music.music.*
+import com.dotmelo.music.utils.AppUpdateManager
+import com.dotmelo.music.utils.RegionNetworkHelper
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -85,7 +90,21 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     private var themeAdaptersDirty: Boolean = false
     private var settingsCategory: String = "all"      // all | appearance | audio | video | storage
     private var settingsQuery: String = ""
+    private var heroRotationOffset: Int = 0
     private val scrollYBySection = HashMap<String, Int>()
+    private val heroAutoHandler = Handler(Looper.getMainLooper())
+    private val heroAutoRunnable = object : Runnable {
+        override fun run() {
+            if (_binding != null && activeSection == "discover" && !inlineDetailActive && homeCategory != "videos") {
+                val count = heroAdapter.itemCount
+                if (count > 1) {
+                    val next = (binding.musicHeroPager.currentItem + 1) % count
+                    binding.musicHeroPager.setCurrentItem(next, true)
+                }
+            }
+            heroAutoHandler.postDelayed(this, 5500L)
+        }
+    }
 
     private val cinemaVideoResultLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -353,11 +372,14 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     }
 
     private fun updateHeaderForSection() {
-        val arch = MusicThemeManager.current(requireContext()).uiArchitecture
+        val theme = MusicThemeManager.current(requireContext())
+        val arch = theme.uiArchitecture
+        binding.musicHeaderTitle.typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+        binding.musicHeaderSub.typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT
         when (activeSection) {
             "search" -> {
                 binding.musicHeaderTitle.text = "Search"
-                binding.musicHeaderSub.text = "JioSaavn HD, YouTube Music & Spotify Extractor"
+                binding.musicHeaderSub.text = "JioSaavn HD, YouTube Music & Spotify"
                 binding.musicSearchInput.hint = if (sourceFilter == MusicSourceFilter.SPOTIFY) {
                     "Search Spotify or paste open.spotify.com link"
                 } else {
@@ -365,7 +387,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 }
             }
             "library" -> {
-                binding.musicHeaderTitle.text = if (arch == "apple_music") "Library" else "Your Library"
+                binding.musicHeaderTitle.text = "Your Library"
                 binding.musicHeaderSub.text = "Liked Songs, Playlists, Artists & History"
             }
             "downloads" -> {
@@ -374,12 +396,18 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
             "settings" -> {
                 binding.musicHeaderTitle.text = "Music Settings"
-                binding.musicHeaderSub.text = "UI Styles, Playback, Video & Storage"
+                binding.musicHeaderSub.text = "${theme.name} • Playback, Video & Storage"
             }
             else -> {
+                val tier = RegionNetworkHelper.getSpeedTier(requireContext())
+                val reg = RegionNetworkHelper.getCountryCode(requireContext()).uppercase()
                 binding.musicHeaderTitle.text = "DOTMELO"
-                binding.musicHeaderSub.text = "320KBPS HD • DOT-MATRIX AUDIO"
-                binding.musicCollectionsTitle.text = "Featured Charts & Playlists"
+                binding.musicHeaderSub.text = when {
+                    theme.isNothingMono -> "DOT-MATRIX • $reg • ${tier.preferredAudioQuality}KBPS"
+                    theme.uiArchitecture == "material_you" -> "MATERIAL 3 • $reg • ${tier.preferredAudioQuality}KBPS"
+                    else -> "LIQUID GLASS • $reg • ${tier.preferredAudioQuality}KBPS"
+                }
+                binding.musicCollectionsTitle.text = if (theme.uiArchitecture == "material_you") "Curated Charts & Mixes" else "Featured Charts & Playlists"
                 binding.musicLogoWrap.background = null
                 binding.musicLogoIcon.imageTintList = null
             }
@@ -497,29 +525,36 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicConsolePrev.imageTintList = ColorStateList.valueOf(theme.primaryTextColor)
         binding.musicConsoleNext.background = DotBorderDrawable(Color.TRANSPARENT, theme.strokeColor, 16f, dp, 1.3f, 3.0f)
         binding.musicConsoleNext.imageTintList = ColorStateList.valueOf(theme.primaryTextColor)
-        binding.musicConsolePlayPause.background = DotBorderDrawable(
-            fillColor = if (theme.isLight) Color.parseColor("#0A0A0C") else Color.WHITE,
-            dotStrokeColor = Color.parseColor("#D71921"),
-            radiusDp = 18f,
-            density = dp,
-            dotSizeDp = 1.6f,
-            dotGapDp = 3.0f
-        )
-        binding.musicConsolePlayPause.imageTintList = ColorStateList.valueOf(if (theme.isLight) Color.WHITE else Color.BLACK)
+        binding.musicConsolePlayPause.background = MusicThemeManager.playButtonDrawable(theme, 18f, dp)
+        binding.musicConsolePlayPause.imageTintList = ColorStateList.valueOf(MusicThemeManager.playButtonIconColor(theme))
         binding.musicConsolePlayPause.setImageResource(
             if (MusicPlayerController.state.value.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow_solid
         )
 
         binding.btnThemeToggle.text = if (theme.isLight) "○ LIGHT" else "● DARK"
         binding.btnThemeToggle.setTextColor(theme.primaryTextColor)
-        binding.btnThemeToggle.background = DotBorderDrawable(
-            fillColor = theme.surfaceColor,
-            dotStrokeColor = if (theme.isNothingMono) Color.parseColor("#D71921") else theme.strokeColor,
-            radiusDp = 16f,
-            density = dp,
-            dotSizeDp = 1.4f,
-            dotGapDp = 3.2f
-        )
+        binding.btnThemeToggle.typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+        binding.btnThemeToggle.background = if (theme.isNothingMono) {
+            DotBorderDrawable(
+                fillColor = theme.surfaceColor,
+                dotStrokeColor = Color.parseColor("#D71921"),
+                radiusDp = 16f,
+                density = dp,
+                dotSizeDp = 1.4f,
+                dotGapDp = 3.2f
+            )
+        } else {
+            MusicThemeManager.cardDrawable(theme, 16f, dp)
+        }
+
+        val partySt = PartyRoomManager.roomState.value
+        binding.btnPartyMode.text = if (partySt.active) "● #${partySt.roomCode}" else "✦ Party"
+        binding.btnPartyMode.setTextColor(if (partySt.active) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
+        binding.btnPartyMode.background = if (partySt.active) {
+            MusicThemeManager.ctaDrawable(theme, 16f, dp)
+        } else {
+            MusicThemeManager.cardDrawable(theme, 16f, dp)
+        }
 
         updateHeaderForSection()
         binding.btnMusicSettings.isVisible = false
@@ -538,7 +573,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicStripTitle.setTextColor(theme.primaryTextColor)
         binding.musicStripSub.setTextColor(theme.accentColor)
         binding.musicQuickDialTitle.setTextColor(theme.primaryTextColor)
-        binding.musicEndlessProgress.indeterminateTintList = ColorStateList.valueOf(theme.accentColor)
+        MusicThemeManager.styleLoader(binding.musicProgress, theme, dp)
+        MusicThemeManager.styleLoader(binding.musicEndlessProgress, theme, dp)
 
         binding.musicSettingsThemeTitle.setTextColor(theme.primaryTextColor)
         binding.musicSettingsThemeSub.setTextColor(theme.mutedTextColor)
@@ -631,10 +667,15 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
         binding.musicDlWifiChip.setTextColor(if (wifiOn) ctaText else theme.primaryTextColor)
 
-        val skCol = ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 200 else 190)
-        binding.skelHero.background = MusicThemeManager.pillDrawable(skCol, theme.strokeColor, 20f, dp)
-        binding.skelRow1.background = MusicThemeManager.pillDrawable(skCol, theme.strokeColor, 14f, dp)
-        binding.skelRow2.background = MusicThemeManager.pillDrawable(skCol, theme.strokeColor, 14f, dp)
+        val skRadius = if (theme.uiArchitecture == "material_you") 26f else if (theme.isNothingMono) 14f else 22f
+        binding.skelHero.cornerDp = skRadius
+        binding.skelHero.refreshThemeColors()
+        binding.skelRow1.cornerDp = if (theme.uiArchitecture == "material_you") 20f else 14f
+        binding.skelRow1.refreshThemeColors()
+        binding.skelRow2.cornerDp = if (theme.uiArchitecture == "material_you") 20f else 14f
+        binding.skelRow2.refreshThemeColors()
+        binding.skelRow3.cornerDp = if (theme.uiArchitecture == "material_you") 20f else 14f
+        binding.skelRow3.refreshThemeColors()
 
         binding.musicTracksSeeAllBtn.background = MusicThemeManager.pillDrawable(
             theme.elevatedColor,
@@ -656,7 +697,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicSearchInput.setTextColor(theme.primaryTextColor)
         binding.musicSearchInput.setHintTextColor(theme.mutedTextColor)
         binding.musicSearchClear.imageTintList = ColorStateList.valueOf(theme.mutedTextColor)
-        binding.musicProgress.indeterminateTintList = ColorStateList.valueOf(theme.accentColor)
+        MusicThemeManager.styleLoader(binding.musicProgress, theme, dp)
         binding.musicEmptyText.setTextColor(theme.mutedTextColor)
 
         binding.musicDownloadsSeg.background = MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 22f, dp)
@@ -833,6 +874,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     }
 
     private fun refreshMusicHome() {
+        heroRotationOffset++
         MusicRepository.clearTransientCaches()
         binding.btnMusicRefresh.animate().rotationBy(360f).setDuration(420L).start()
         loadInitialFeed(forceRefresh = true)
@@ -2070,17 +2112,18 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
 
         val curLayoutId = MusicThemeManager.getHomeLayout(ctx)
-        val curLayoutLabel = MusicThemeManager.appLayouts.firstOrNull { it.first == curLayoutId }?.second ?: "Nothing OS"
-        addDialogRow("Home App Layout", curLayoutLabel) {
+        val curLayoutLabel = MusicThemeManager.appLayouts.firstOrNull { it.first == curLayoutId }?.second ?: "DotMatrix OS"
+        addDialogRow("App Theme Family", curLayoutLabel) {
             DotWaveDialogs.showSingleChoiceDialog(
                 ctx = ctx,
-                title = "Choose App Layout",
-                subtitle = "Changes Home & Player aesthetic while keeping all controls",
+                title = "Choose Theme Family",
+                subtitle = "Every theme supports both Dark & Light modes across the entire app",
                 options = MusicThemeManager.appLayouts.map { (id, name, desc) ->
                     DotWaveDialogs.ChoiceOption(id, name, desc)
                 },
                 selectedId = curLayoutId
             ) { opt ->
+                MusicThemeManager.clearCustomTheme(ctx)
                 MusicThemeManager.setHomeLayout(ctx, opt.id)
                 applyMusicThemeEverywhere()
             }
@@ -2096,6 +2139,34 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
         addDialogRow("Music Languages", curLangLabel) {
             showLanguagePickerDialog(isFirstLaunch = false)
+        }
+
+        addDialogRow("Region & Network Speed", RegionNetworkHelper.getRegionDisplayLabel(ctx)) {
+            val curReg = RegionNetworkHelper.getManualRegion(ctx)
+            DotWaveDialogs.showSingleChoiceDialog(
+                ctx = ctx,
+                title = "Music Discovery Region",
+                subtitle = "Auto detects your location & adapts quality for Wi-Fi / 5G / 4G / 3G",
+                options = RegionNetworkHelper.supportedRegions.map { (id, label) ->
+                    DotWaveDialogs.ChoiceOption(id, label)
+                },
+                selectedId = curReg
+            ) { opt ->
+                RegionNetworkHelper.setManualRegion(ctx, opt.id)
+                MusicRepository.clearTransientCaches()
+                YouTubeNewPipeSource.warmUp()
+                Toast.makeText(ctx, "Region set to ${opt.title}", Toast.LENGTH_SHORT).show()
+                setupMusicSettingsUi()
+                loadInitialFeed(forceRefresh = true)
+            }
+        }
+
+        val partyNow = PartyRoomManager.roomState.value
+        addDialogRow(
+            "Listening Party (4-Digit Code)",
+            if (partyNow.active) "Live in Room #${partyNow.roomCode} • ${partyNow.hostName}" else "Create or join a synced party with friends"
+        ) {
+            PartyDialogs.showPartySheet(ctx, viewLifecycleOwner)
         }
 
         val curBottomStyle = MusicThemeManager.getMusicBottomStyle(ctx)
@@ -2200,8 +2271,17 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
         }
 
-        addDialogRow("DotMelo v1.0.0", "Package: com.dotmelo.music") {
-            Toast.makeText(ctx, "DotMelo v1.0.0 • Nothing OS & Material Edition", Toast.LENGTH_SHORT).show()
+        addDialogRow("Check for Updates", "Installed: DotMelo v${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})") {
+            Toast.makeText(ctx, "Checking GitHub Releases...", Toast.LENGTH_SHORT).show()
+            viewLifecycleOwner.lifecycleScope.launch {
+                val rel = AppUpdateManager.checkForUpdate(ctx, force = true)
+                if (!isAdded) return@launch
+                if (rel != null) {
+                    AppUpdateManager.showUpdateDialog(ctx, rel)
+                } else {
+                    Toast.makeText(ctx, "You're on the latest version (v${BuildConfig.VERSION_NAME})", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
         return
         @Suppress("UNREACHABLE_CODE")
@@ -3244,6 +3324,11 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     }
 
     private fun setupConsoleAndThemeToggle() {
+        binding.btnPartyMode.setOnClickListener { v ->
+            MusicHaptics.confirm(v)
+            val ctx = context ?: return@setOnClickListener
+            PartyDialogs.showPartySheet(ctx, viewLifecycleOwner)
+        }
         binding.btnThemeToggle.setOnClickListener { v ->
             MusicHaptics.confirm(v)
             val ctx = context ?: return@setOnClickListener
@@ -3326,6 +3411,20 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                         playing = st.isPlaying,
                         liked = st.likedIds
                     )
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            PartyRoomManager.roomState.collectLatest { partySt ->
+                val ctx = context ?: return@collectLatest
+                if (_binding == null) return@collectLatest
+                val theme = MusicThemeManager.current(ctx)
+                binding.btnPartyMode.text = if (partySt.active) "● #${partySt.roomCode}" else "✦ Party"
+                binding.btnPartyMode.setTextColor(if (partySt.active) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
+                binding.btnPartyMode.background = if (partySt.active) {
+                    MusicThemeManager.ctaDrawable(theme, 16f, resources.displayMetrics.density)
+                } else {
+                    MusicThemeManager.cardDrawable(theme, 16f, resources.displayMetrics.density)
                 }
             }
         }
@@ -4235,13 +4334,25 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val displayed = if (compactHomePreview && tracks.size > 4) tracks.take(4) else tracks
         trackAdapter.update(displayed)
         if (!inlineDetailActive) {
-            val feedPool = (homeFeed?.spotifyTracks.orEmpty() + homeFeed?.appleChartsTracks.orEmpty() + homeFeed?.trendingTracks.orEmpty())
+            val activeArtTracks = tracks.filter { it.imageUrl.isNotBlank() }
+            val regionalExtra = (homeFeed?.appleChartsTracks.orEmpty() + homeFeed?.trendingTracks.orEmpty())
                 .filter { it.imageUrl.isNotBlank() }
-                .distinctBy { it.id }
-            val heroSlice = (if (feedPool.isNotEmpty()) feedPool else tracks.filter { it.imageUrl.isNotBlank() }.ifEmpty { tracks }).take(6)
+            val combinedPool = (activeArtTracks + regionalExtra)
+                .distinctBy { it.title.lowercase().take(24) }
+            val rotated = if (combinedPool.size > 2 && heroRotationOffset > 0) {
+                val shift = (heroRotationOffset * 2) % combinedPool.size
+                combinedPool.drop(shift) + combinedPool.take(shift)
+            } else {
+                combinedPool
+            }
+            val heroSlice = rotated.ifEmpty { tracks }.take(6)
             heroTracks = heroSlice
             heroAdapter.update(heroSlice)
             updateHeroDots(binding.musicHeroPager.currentItem.coerceIn(0, (heroSlice.size - 1).coerceAtLeast(0)), heroSlice.size)
+            heroAutoHandler.removeCallbacks(heroAutoRunnable)
+            if (heroSlice.size > 1 && activeSection == "discover") {
+                heroAutoHandler.postDelayed(heroAutoRunnable, 5500L)
+            }
         }
         if (compactHomePreview && homeCategory != "videos") {
             renderEndlessHomeShelves(tracks)
@@ -4320,7 +4431,11 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 val tile = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    background = MusicThemeManager.cardDrawable(theme, 15f, dp)
+                    background = if (theme.isNothingMono) {
+                        MusicThemeManager.dotCardDrawable(theme, 15f, dp)
+                    } else {
+                        MusicThemeManager.cardDrawable(theme, if (theme.uiArchitecture == "material_you") 20f else 15f, dp)
+                    }
                     setPadding((6 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                         if (idx == 0) marginEnd = (8 * dp).toInt()
@@ -4501,10 +4616,20 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         super.onResume()
         if (_binding != null) {
             applyMusicThemeEverywhere()
+            heroAutoHandler.removeCallbacks(heroAutoRunnable)
+            if (activeSection == "discover" && !inlineDetailActive && heroAdapter.itemCount > 1) {
+                heroAutoHandler.postDelayed(heroAutoRunnable, 5500L)
+            }
         }
     }
 
+    override fun onPause() {
+        heroAutoHandler.removeCallbacks(heroAutoRunnable)
+        super.onPause()
+    }
+
     override fun onDestroyView() {
+        heroAutoHandler.removeCallbacks(heroAutoRunnable)
         searchJob?.cancel()
         _binding = null
         super.onDestroyView()

@@ -152,15 +152,15 @@ object MusicThemeManager {
         ),
         MusicTheme(
             id = "material_you_dark",
-            name = "Material You Dark",
-            tagline = "Material 3 • Dynamic Tonal Slate & Periwinkle",
+            name = "Material UI Dark",
+            tagline = "Play Store Material 3 • Dynamic Tonal Cobalt & Slate",
             bgTopColor = Color.parseColor("#111318"),
-            bgBottomColor = Color.parseColor("#181C24"),
-            surfaceColor = Color.parseColor("#1D222B"),
-            elevatedColor = Color.parseColor("#282E3B"),
-            accentColor = Color.parseColor("#8AB4F8"),
-            accentEndColor = Color.parseColor("#6366F1"),
-            strokeColor = Color.parseColor("#343C4D"),
+            bgBottomColor = Color.parseColor("#171A22"),
+            surfaceColor = Color.parseColor("#1E232D"),
+            elevatedColor = Color.parseColor("#28303F"),
+            accentColor = Color.parseColor("#A8C7FA"),
+            accentEndColor = Color.parseColor("#6B9EFF"),
+            strokeColor = Color.parseColor("#2F384A"),
             primaryTextColor = Color.parseColor("#E3E2E6"),
             mutedTextColor = Color.parseColor("#9AA0AD"),
             modeBadge = "M3 DARK",
@@ -168,20 +168,55 @@ object MusicThemeManager {
         ),
         MusicTheme(
             id = "material_you_light",
-            name = "Material You Light",
-            tagline = "Material 3 • Crisp Tonal Ivory & Cobalt",
-            bgTopColor = Color.parseColor("#F7F9FF"),
-            bgBottomColor = Color.parseColor("#EEF2FC"),
+            name = "Material UI Light",
+            tagline = "Play Store Material 3 • Crisp Tonal Sky & Deep Blue",
+            bgTopColor = Color.parseColor("#F5F8FD"),
+            bgBottomColor = Color.parseColor("#EAF0FA"),
             surfaceColor = Color.parseColor("#FFFFFF"),
-            elevatedColor = Color.parseColor("#E4EAF8"),
-            accentColor = Color.parseColor("#3B5BDB"),
-            accentEndColor = Color.parseColor("#5C7CFA"),
-            strokeColor = Color.parseColor("#CFD8EC"),
-            primaryTextColor = Color.parseColor("#1A1C22"),
-            mutedTextColor = Color.parseColor("#596070"),
+            elevatedColor = Color.parseColor("#D3E3FD"),
+            accentColor = Color.parseColor("#0B57D0"),
+            accentEndColor = Color.parseColor("#1B6EF3"),
+            strokeColor = Color.parseColor("#D7E0EE"),
+            primaryTextColor = Color.parseColor("#1F1F1F"),
+            mutedTextColor = Color.parseColor("#444746"),
             isLight = true,
             modeBadge = "M3 LIGHT",
             uiArchitecture = "material_you"
+        ),
+        MusicTheme(
+            id = "liquid_glass_dark",
+            name = "Liquid Glass Dark",
+            tagline = "Spatial Frosted Glass • Deep Obsidian & Luminous Cyan",
+            bgTopColor = Color.parseColor("#050914"),
+            bgBottomColor = Color.parseColor("#0E1226"),
+            surfaceColor = Color.parseColor("#131C33"),
+            elevatedColor = Color.parseColor("#1E2C4D"),
+            accentColor = Color.parseColor("#38BDF8"),
+            accentEndColor = Color.parseColor("#A855F7"),
+            strokeColor = Color.parseColor("#42628F"),
+            primaryTextColor = Color.parseColor("#F8FAFC"),
+            mutedTextColor = Color.parseColor("#9DB4D4"),
+            isGlass = true,
+            modeBadge = "GLASS DARK",
+            uiArchitecture = "liquid_glass"
+        ),
+        MusicTheme(
+            id = "liquid_glass_light",
+            name = "Liquid Glass Light",
+            tagline = "Crystal Frosted Glass • Icy Satin & Sapphire Rim",
+            bgTopColor = Color.parseColor("#E9F0FC"),
+            bgBottomColor = Color.parseColor("#F3F6FE"),
+            surfaceColor = Color.parseColor("#FFFFFF"),
+            elevatedColor = Color.parseColor("#DCE8FA"),
+            accentColor = Color.parseColor("#0284C7"),
+            accentEndColor = Color.parseColor("#6366F1"),
+            strokeColor = Color.parseColor("#B8CCF0"),
+            primaryTextColor = Color.parseColor("#0F172A"),
+            mutedTextColor = Color.parseColor("#475569"),
+            isLight = true,
+            isGlass = true,
+            modeBadge = "GLASS LIGHT",
+            uiArchitecture = "liquid_glass"
         ),
         MusicTheme(
             id = "vinyl_studio",
@@ -253,12 +288,9 @@ object MusicThemeManager {
     )
 
     val appLayouts = listOf(
-        Triple("nothing_os", "Nothing OS", "Dot-Matrix Console • Black, White & Red"),
-        Triple("apple_music", "Apple Music", "Editorial Spotlight • Crimson & Frosted"),
-        Triple("spotify", "Spotify", "Quick Dial Mixes • Emerald Pulse"),
-        Triple("jiosaavn", "JioSaavn", "Bollywood & Charts • Teal Studio"),
-        Triple("youtube_music", "YouTube Music", "Quick Picks & Reels • High Contrast"),
-        Triple("material_you", "Material You", "Material 3 Tonal • Adaptive Cobalt")
+        Triple("nothing_os", "DotMatrix OS", "Nothing OS • Black, White & Red Dot-Matrix (Dark & Light)"),
+        Triple("material_you", "Material UI", "Google Play Material 3 • Expressive Tonal & Shapes (Dark & Light)"),
+        Triple("liquid_glass", "Liquid Glass", "Translucent Frosted Glass • Specular Glow & Depth (Dark & Light)")
     )
 
     val musicLanguages = listOf(
@@ -286,11 +318,20 @@ object MusicThemeManager {
             .edit().putString(KEY_APPEARANCE_MODE, clean).apply()
     }
 
-    fun getHomeLayout(ctx: Context): String =
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_HOME_LAYOUT, "nothing_os") ?: "nothing_os"
+    fun getHomeLayout(ctx: Context): String {
+        val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_HOME_LAYOUT, "nothing_os") ?: "nothing_os"
+        return when (raw) {
+            "nothing_os", "material_you", "liquid_glass" -> raw
+            "apple_music", "spotify", "jiosaavn", "youtube_music" -> raw
+            else -> "nothing_os"
+        }
+    }
 
     fun setHomeLayout(ctx: Context, layoutId: String) {
-        val clean = if (appLayouts.any { it.first == layoutId }) layoutId else "nothing_os"
+        val clean = when (layoutId) {
+            "material_you", "liquid_glass", "nothing_os" -> layoutId
+            else -> "nothing_os"
+        }
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString(KEY_HOME_LAYOUT, clean).apply()
     }
@@ -391,76 +432,119 @@ object MusicThemeManager {
 
     private fun buildThemeFor(layout: String, isLight: Boolean): MusicTheme {
         val (accent, accentEnd, label) = when (layout) {
-            "apple_music" -> Triple(Color.parseColor("#FA243C"), Color.parseColor("#D61830"), "APPLE")
+            "liquid_glass" -> if (isLight) {
+                Triple(Color.parseColor("#0284C7"), Color.parseColor("#6366F1"), "GLASS LIGHT")
+            } else {
+                Triple(Color.parseColor("#38BDF8"), Color.parseColor("#A855F7"), "GLASS DARK")
+            }
+            "material_you" -> if (isLight) {
+                Triple(Color.parseColor("#0B57D0"), Color.parseColor("#1B6EF3"), "M3 LIGHT")
+            } else {
+                Triple(Color.parseColor("#A8C7FA"), Color.parseColor("#6B9EFF"), "M3 DARK")
+            }
+            "apple_music" -> Triple(Color.parseColor("#FA243C"), Color.parseColor("#D61830"), if (isLight) "GLASS LIGHT" else "GLASS DARK")
             "spotify" -> Triple(Color.parseColor("#1ED760"), Color.parseColor("#169C46"), "SPOTIFY")
             "jiosaavn" -> Triple(Color.parseColor("#2BC5B4"), Color.parseColor("#199E8F"), "SAAVN")
             "youtube_music" -> Triple(Color.parseColor("#FF0033"), Color.parseColor("#C90028"), "YOUTUBE")
-            "material_you" -> if (isLight) {
-                Triple(Color.parseColor("#3B5BDB"), Color.parseColor("#5C7CFA"), "M3 LIGHT")
-            } else {
-                Triple(Color.parseColor("#8AB4F8"), Color.parseColor("#6366F1"), "M3 DARK")
-            }
             else -> Triple(Color.parseColor("#D71921"), Color.parseColor("#FF2E37"), if (isLight) "LIGHT DOTS" else "DARK DOTS")
         }
         val isNothing = layout == "nothing_os"
-        val isGlass = layout == "apple_music" && !isLight
+        val isGlass = layout == "liquid_glass" || layout == "apple_music"
+        val isMaterial = layout == "material_you"
+        val arch = when {
+            isNothing -> "nothing_dots"
+            isGlass -> "liquid_glass"
+            else -> layout
+        }
         return if (isLight) {
             MusicTheme(
                 id = "${layout}_light",
-                name = appLayouts.firstOrNull { it.first == layout }?.second ?: "DotWave",
-                tagline = if (isNothing) "Paper White • Ink Black & Red Dot-Matrix" else "Crisp Light • High Contrast",
-                bgTopColor = if (layout == "material_you") Color.parseColor("#F7F9FF") else Color.parseColor("#F5F5F7"),
-                bgBottomColor = if (layout == "material_you") Color.parseColor("#EEF2FC") else Color.parseColor("#ECECF0"),
+                name = appLayouts.firstOrNull { it.first == layout }?.second ?: "DotMelo",
+                tagline = when {
+                    isNothing -> "Paper White • Ink Black & Red Dot-Matrix"
+                    isGlass -> "Crystal Frost • Translucent Glass & Sapphire"
+                    else -> "Play Store Material 3 • Crisp Tonal Surface"
+                },
+                bgTopColor = when {
+                    isMaterial -> Color.parseColor("#F5F8FD")
+                    isGlass -> Color.parseColor("#E9F0FC")
+                    else -> Color.parseColor("#F5F5F7")
+                },
+                bgBottomColor = when {
+                    isMaterial -> Color.parseColor("#EAF0FA")
+                    isGlass -> Color.parseColor("#F3F6FE")
+                    else -> Color.parseColor("#ECECF0")
+                },
                 surfaceColor = Color.parseColor("#FFFFFF"),
-                elevatedColor = if (layout == "material_you") Color.parseColor("#E4EAF8") else Color.parseColor("#EAEAEF"),
+                elevatedColor = when {
+                    isMaterial -> Color.parseColor("#D3E3FD")
+                    isGlass -> Color.parseColor("#DCE8FA")
+                    else -> Color.parseColor("#EAEAEF")
+                },
                 accentColor = accent,
                 accentEndColor = accentEnd,
-                strokeColor = if (layout == "material_you") Color.parseColor("#CFD8EC") else Color.parseColor("#D4D4DE"),
-                primaryTextColor = Color.parseColor("#0A0A0C"),
-                mutedTextColor = Color.parseColor("#5C5C66"),
+                strokeColor = when {
+                    isMaterial -> Color.parseColor("#D7E0EE")
+                    isGlass -> Color.parseColor("#B8CCF0")
+                    else -> Color.parseColor("#D4D4DE")
+                },
+                primaryTextColor = Color.parseColor("#0F172A"),
+                mutedTextColor = if (isMaterial) Color.parseColor("#444746") else Color.parseColor("#5C5C66"),
                 isLight = true,
                 isNothingMono = isNothing,
                 isGlass = isGlass,
                 modeBadge = label,
-                uiArchitecture = if (isNothing) "nothing_dots" else layout
+                uiArchitecture = arch
             )
         } else {
             MusicTheme(
                 id = "${layout}_dark",
-                name = appLayouts.firstOrNull { it.first == layout }?.second ?: "DotWave",
-                tagline = if (isNothing) "AMOLED Black • White & Red Dot-Matrix" else "Deep Dark • High Contrast",
-                bgTopColor = when (layout) {
-                    "material_you" -> Color.parseColor("#111318")
-                    "spotify" -> Color.parseColor("#0B0D0C")
-                    "jiosaavn" -> Color.parseColor("#071012")
+                name = appLayouts.firstOrNull { it.first == layout }?.second ?: "DotMelo",
+                tagline = when {
+                    isNothing -> "AMOLED Black • White & Red Dot-Matrix"
+                    isGlass -> "Obsidian Frost • Translucent Cyan-Violet"
+                    else -> "Material 3 Dark • Dynamic Tonal Cobalt"
+                },
+                bgTopColor = when {
+                    isMaterial -> Color.parseColor("#111318")
+                    isGlass -> Color.parseColor("#050914")
+                    layout == "spotify" -> Color.parseColor("#0B0D0C")
+                    layout == "jiosaavn" -> Color.parseColor("#071012")
                     else -> Color.parseColor("#000000")
                 },
-                bgBottomColor = when (layout) {
-                    "material_you" -> Color.parseColor("#181C24")
-                    "spotify" -> Color.parseColor("#121614")
-                    "jiosaavn" -> Color.parseColor("#0C191B")
+                bgBottomColor = when {
+                    isMaterial -> Color.parseColor("#171A22")
+                    isGlass -> Color.parseColor("#0E1226")
+                    layout == "spotify" -> Color.parseColor("#121614")
+                    layout == "jiosaavn" -> Color.parseColor("#0C191B")
                     else -> Color.parseColor("#050506")
                 },
-                surfaceColor = when (layout) {
-                    "material_you" -> Color.parseColor("#1D222B")
-                    "spotify" -> Color.parseColor("#141816")
+                surfaceColor = when {
+                    isMaterial -> Color.parseColor("#1E232D")
+                    isGlass -> Color.parseColor("#131C33")
+                    layout == "spotify" -> Color.parseColor("#141816")
                     else -> Color.parseColor("#0E0E11")
                 },
-                elevatedColor = when (layout) {
-                    "material_you" -> Color.parseColor("#282E3B")
-                    "spotify" -> Color.parseColor("#1F2522")
+                elevatedColor = when {
+                    isMaterial -> Color.parseColor("#28303F")
+                    isGlass -> Color.parseColor("#1E2C4D")
+                    layout == "spotify" -> Color.parseColor("#1F2522")
                     else -> Color.parseColor("#18181D")
                 },
                 accentColor = accent,
                 accentEndColor = accentEnd,
-                strokeColor = if (layout == "material_you") Color.parseColor("#343C4D") else Color.parseColor("#27272E"),
+                strokeColor = when {
+                    isMaterial -> Color.parseColor("#2F384A")
+                    isGlass -> Color.parseColor("#42628F")
+                    else -> Color.parseColor("#27272E")
+                },
                 primaryTextColor = Color.parseColor("#FFFFFF"),
-                mutedTextColor = Color.parseColor("#8E8E98"),
+                mutedTextColor = if (isGlass) Color.parseColor("#9DB4D4") else Color.parseColor("#9AA0AD"),
                 isLight = false,
                 isNothingMono = isNothing,
                 isGlass = isGlass,
                 modeBadge = label,
-                uiArchitecture = if (isNothing) "nothing_dots" else layout
+                uiArchitecture = arch
             )
         }
     }
@@ -798,25 +882,39 @@ object MusicThemeManager {
     fun cardDrawable(theme: MusicTheme, radiusDp: Float, density: Float, highlighted: Boolean = false): GradientDrawable {
         if (theme.isGlass) {
             val top = if (theme.isLight) {
-                Color.parseColor("#E6FFFFFF")
+                Color.parseColor("#EAFFFFFF")
             } else {
-                ColorUtils.setAlphaComponent(ColorUtils.blendARGB(theme.elevatedColor, Color.WHITE, 0.14f), 178)
+                ColorUtils.setAlphaComponent(ColorUtils.blendARGB(theme.elevatedColor, Color.WHITE, 0.16f), 182)
             }
             val bottom = if (theme.isLight) {
-                Color.parseColor("#BDF3F6FC")
+                Color.parseColor("#C2EFF5FC")
             } else {
-                ColorUtils.setAlphaComponent(theme.surfaceColor, 154)
+                ColorUtils.setAlphaComponent(theme.surfaceColor, 152)
             }
             val rim = if (highlighted) {
                 theme.accentColor
             } else if (theme.isLight) {
-                Color.parseColor("#EEFFFFFF")
+                Color.parseColor("#F5FFFFFF")
             } else {
-                Color.parseColor("#62FFFFFF")
+                Color.parseColor("#6AFFFFFF")
             }
             return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
                 cornerRadius = radiusDp * density
                 setStroke(((if (highlighted) 1.6f else 1.2f) * density).toInt().coerceAtLeast(1), rim)
+            }
+        }
+
+        if (theme.uiArchitecture == "material_you") {
+            val fill = if (highlighted) {
+                ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, if (theme.isLight) 0.14f else 0.22f)
+            } else {
+                theme.surfaceColor
+            }
+            val stroke = if (highlighted) theme.accentColor else ColorUtils.setAlphaComponent(theme.strokeColor, if (theme.isLight) 115 else 90)
+            return GradientDrawable().apply {
+                setColor(fill)
+                cornerRadius = (radiusDp + 4f) * density
+                setStroke(((if (highlighted) 1.6f else 0.9f) * density).toInt().coerceAtLeast(1), stroke)
             }
         }
 
@@ -833,6 +931,60 @@ object MusicThemeManager {
             setColor(fill)
             cornerRadius = radiusDp * density
             setStroke(strokeW.toInt().coerceAtLeast(1), stroke)
+        }
+    }
+
+    fun playButtonDrawable(theme: MusicTheme, radiusDp: Float, density: Float): Drawable {
+        return when {
+            theme.isNothingMono -> DotBorderDrawable(
+                fillColor = if (theme.isLight) Color.parseColor("#0A0A0C") else Color.WHITE,
+                dotStrokeColor = Color.parseColor("#D71921"),
+                radiusDp = radiusDp,
+                density = density,
+                dotSizeDp = 1.9f,
+                dotGapDp = 3.5f
+            )
+            theme.isGlass -> GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    ColorUtils.blendARGB(theme.accentColor, Color.WHITE, 0.25f),
+                    theme.accentEndColor
+                )
+            ).apply {
+                cornerRadius = radiusDp * density
+                setStroke((1.5f * density).toInt().coerceAtLeast(1), Color.parseColor("#AAFFFFFF"))
+            }
+            theme.uiArchitecture == "material_you" -> PolygonCookieDrawable(
+                fillColor = theme.accentColor,
+                strokeColor = ColorUtils.setAlphaComponent(Color.WHITE, if (theme.isLight) 80 else 36),
+                strokeWidthPx = 1.2f * density,
+                sides = 10,
+                indent = 0.08f
+            )
+            else -> ctaDrawable(theme, radiusDp, density)
+        }
+    }
+
+    fun playButtonIconColor(theme: MusicTheme): Int {
+        return when {
+            theme.isNothingMono -> if (theme.isLight) Color.WHITE else Color.BLACK
+            else -> ctaTextColor(theme)
+        }
+    }
+
+    fun styleLoader(pb: android.widget.ProgressBar, theme: MusicTheme, dp: Float) {
+        pb.indeterminateTintList = android.content.res.ColorStateList.valueOf(theme.accentColor)
+        pb.background = when {
+            theme.uiArchitecture == "material_you" -> pillDrawable(
+                theme.elevatedColor, Color.TRANSPARENT, 24f, dp
+            )
+            theme.isGlass -> pillDrawable(
+                ColorUtils.setAlphaComponent(theme.surfaceColor, 175),
+                Color.parseColor("#66FFFFFF"),
+                24f,
+                dp
+            )
+            else -> null
         }
     }
 

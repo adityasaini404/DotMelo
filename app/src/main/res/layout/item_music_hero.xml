@@ -26,7 +26,7 @@
         <View
             android:id="@+id/heroScrim"
             android:layout_width="match_parent"
-            android:layout_height="155dp"
+            android:layout_height="130dp"
             android:layout_gravity="bottom" />
 
         <!-- Top Source Tag Pill -->

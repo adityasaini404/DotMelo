@@ -12,7 +12,7 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.LinearLayout
 import androidx.core.graphics.ColorUtils
-import com.dotmelo.music.theme.*
+import com.dotmelo.music.music.MusicThemeManager
 
 class ShimmerSkeletonView @JvmOverloads constructor(
     context: Context,
@@ -26,7 +26,6 @@ class ShimmerSkeletonView @JvmOverloads constructor(
         this.cornerDp = cornerDp
     }
 
-    private val theme = ThemeManager.current(context)
     private val dp = resources.displayMetrics.density
     private val rect = RectF()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -35,16 +34,19 @@ class ShimmerSkeletonView @JvmOverloads constructor(
     private var phase = -1f
     private var animator: ValueAnimator? = null
 
-    private val baseColor = theme.surfaceColor
-    private val highlightColor = if (theme.isLight) {
-        ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, 0.14f)
-    } else {
-        ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.20f)
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        if (w <= 0) return
+    fun refreshThemeColors() {
+        val w = width.coerceAtLeast(120)
+        val theme = MusicThemeManager.current(context)
+        val baseColor = when {
+            theme.isGlass -> ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 210 else 165)
+            theme.isLight -> ColorUtils.blendARGB(theme.surfaceColor, theme.elevatedColor, 0.55f)
+            else -> theme.surfaceColor
+        }
+        val highlightColor = if (theme.isLight) {
+            ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, 0.20f)
+        } else {
+            ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.24f)
+        }
         gradient = LinearGradient(
             0f, 0f, w.toFloat(), 0f,
             intArrayOf(baseColor, highlightColor, baseColor),
@@ -52,6 +54,13 @@ class ShimmerSkeletonView @JvmOverloads constructor(
             Shader.TileMode.CLAMP
         )
         paint.shader = gradient
+        invalidate()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w <= 0) return
+        refreshThemeColors()
     }
 
     override fun onAttachedToWindow() {

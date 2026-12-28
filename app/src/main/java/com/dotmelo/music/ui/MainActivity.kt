@@ -34,6 +34,7 @@ import com.dotmelo.music.music.MusicTheme
 import com.dotmelo.music.music.MusicThemeManager
 import com.dotmelo.music.music.NowPlayingSheet
 import com.dotmelo.music.music.PolygonCookieDrawable
+import com.dotmelo.music.utils.AppUpdateManager
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -77,6 +78,13 @@ class MainActivity : AppCompatActivity() {
         setupMiniPlayer()
         switchToMusicMode("discover")
         applyThemeChrome()
+
+        lifecycleScope.launch {
+            val update = AppUpdateManager.checkForUpdate(this@MainActivity, force = false)
+            if (update != null && !isFinishing && !isDestroyed) {
+                AppUpdateManager.showUpdateDialog(this@MainActivity, update)
+            }
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -255,9 +263,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.bottomNav.isItemHorizontalTranslationEnabled = false
-        val liquidGlassOn = MusicThemeManager.isLiquidGlassEnabled(this)
-        val hairlineRim = if (mt.isLight) Color.parseColor("#D4D4DE") else ColorUtils.setAlphaComponent(Color.WHITE, 32)
+        val isMaterialTheme = mt.uiArchitecture == "material_you"
+        val liquidGlassOn = mt.isGlass || MusicThemeManager.isLiquidGlassEnabled(this)
+        val hairlineRim = if (mt.isLight) Color.parseColor("#D4D4DE") else ColorUtils.setAlphaComponent(Color.WHITE, 36)
         binding.bottomNav.background = when {
+            isMaterialTheme -> GradientDrawable().apply {
+                setColor(mt.surfaceColor)
+                cornerRadius = 26f * density
+                setStroke((1f * density).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(mt.strokeColor, 140))
+            }
             effectiveBottom == "neo_split" -> GradientDrawable().apply {
                 setColor(mt.surfaceColor)
                 cornerRadius = 16f * density
@@ -275,15 +289,15 @@ class MainActivity : AppCompatActivity() {
                 dotSizeDp = 1.5f,
                 dotGapDp = 3.6f
             )
-            effectiveBottom == "liquid_glass" || (liquidGlassOn && effectiveBottom == "signature") -> GradientDrawable(
+            effectiveBottom == "liquid_glass" || mt.isGlass || (liquidGlassOn && effectiveBottom == "signature") -> GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    if (mt.isLight) Color.parseColor("#F4FFFFFF") else ColorUtils.setAlphaComponent(ColorUtils.blendARGB(mt.elevatedColor, Color.WHITE, 0.08f), 220),
-                    if (mt.isLight) Color.parseColor("#E6F4F6FA") else ColorUtils.setAlphaComponent(mt.surfaceColor, 212)
+                    if (mt.isLight) Color.parseColor("#EEFFFFFF") else ColorUtils.setAlphaComponent(ColorUtils.blendARGB(mt.elevatedColor, Color.WHITE, 0.14f), 215),
+                    if (mt.isLight) Color.parseColor("#CCF0F5FC") else ColorUtils.setAlphaComponent(mt.surfaceColor, 198)
                 )
             ).apply {
                 cornerRadius = 30f * density
-                setStroke((1f * density).toInt().coerceAtLeast(1), hairlineRim)
+                setStroke((1.2f * density).toInt().coerceAtLeast(1), if (mt.isLight) Color.parseColor("#F5FFFFFF") else Color.parseColor("#60FFFFFF"))
             }
             effectiveBottom == "aurora_pill" -> GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,

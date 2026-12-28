@@ -33,7 +33,8 @@ object NetClient {
         "jiosaavn.com", "saavncdn.com",
         "itunes.apple.com", "api.audius.co",
         "lrclib.net", "lyrics-api.boidu.dev", "sponsor.ajay.app",
-        "open.spotify.com", "en.wikipedia.org"
+        "open.spotify.com", "en.wikipedia.org",
+        "ntfy.sh", "api.github.com"
     )
 
     // Bootstrap HTTP client (no custom DNS so DoH endpoints 1.1.1.1 / 8.8.8.8 never recurse)
@@ -119,7 +120,7 @@ object NetClient {
                     if (ips.isNotEmpty()) return ips
                 }
             } catch (e: Exception) {
-                Log.d(TAG, "DoH $url failed for $hostname: ${e.message}")
+                runCatching { Log.d(TAG, "DoH $url failed for $hostname: ${e.message}") }
             }
         }
         return emptyList()
@@ -229,7 +230,8 @@ object NetClient {
         val coreHosts = listOf(
             "music.youtube.com", "c.saavncdn.com", "aac.saavncdn.com",
             "itunes.apple.com", "api.audius.co", "lrclib.net",
-            "lyrics-api.boidu.dev", "sponsor.ajay.app"
+            "lyrics-api.boidu.dev", "sponsor.ajay.app",
+            "ntfy.sh", "api.github.com"
         )
         for (h in coreHosts) {
             prewarmPool.submit {

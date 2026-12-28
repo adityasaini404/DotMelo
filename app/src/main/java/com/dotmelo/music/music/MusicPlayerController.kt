@@ -35,6 +35,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import com.dotmelo.music.player.PlayerMediaCache
 import com.dotmelo.music.utils.NetClient
+import com.dotmelo.music.utils.RegionNetworkHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -247,6 +248,7 @@ object MusicPlayerController {
                 mainHandler.removeCallbacks(tickRunnable)
                 if (isPlaying) mainHandler.post(tickRunnable)
                 notifyServiceUpdate(app)
+                PartyRoomManager.onHostPlaybackChanged(force = false)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -407,6 +409,7 @@ object MusicPlayerController {
         )
         startAndPlayTrack(app, track, gen, resumePositionMs = resumePositionMs)
         probePlayableVideoAsync(app, track, gen)
+        PartyRoomManager.onHostPlaybackChanged(force = true)
         if ((effectiveQueue.size - finalIdx <= 2) && MusicThemeManager.isAutoplaySimilar(app)) {
             autoPopulateSimilarQueue(app, track, gen)
         } else {
@@ -458,11 +461,12 @@ object MusicPlayerController {
     private fun prewarmNextInQueue(app: Context, tracks: List<MusicTrack>, curIdx: Int, gen: Long) {
         prewarmJob?.cancel()
         if (tracks.size <= 1) return
+        val maxWarm = RegionNetworkHelper.getSpeedTier(app).prewarmCount
         val upcomingIndices = listOf(
             (curIdx + 1) % tracks.size,
             (curIdx + 2) % tracks.size,
             (curIdx + 3) % tracks.size
-        ).distinct()
+        ).distinct().take(maxWarm)
         prewarmJob = scope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(700L)
             for ((offsetIdx, nextIdx) in upcomingIndices.withIndex()) {
@@ -470,7 +474,8 @@ object MusicPlayerController {
                 val nextTrack = tracks.getOrNull(nextIdx) ?: continue
                 val resolved = runCatching { MusicRepository.resolveStreamUrlsIfNeeded(nextTrack) }.getOrNull() ?: continue
                 if (offsetIdx == 0) {
-                    val url = resolved.bestPlayableUrl(MusicThemeManager.getAudioQuality(app))
+                    val effQual = RegionNetworkHelper.resolveEffectiveAudioQuality(app, MusicThemeManager.getAudioQuality(app))
+                    val url = resolved.bestPlayableUrl(effQual)
                     if (url.startsWith("http", true)) {
                         runCatching {
                             val rb = okhttp3.Request.Builder()
@@ -495,12 +500,15 @@ object MusicPlayerController {
         }
     }
 
-    fun ensureVideoOptions(context: Context) {
+    fun ensureVideoOptions(context: Context, forceRefresh: Boolean = false) {
         val cur = _state.value
         val tr = cur.currentTrack ?: return
-        if (tr.localUri.startsWith("content://", true) || cur.videoOptions.isNotEmpty() || cur.isVideoSearching) return
+        if (tr.localUri.startsWith("content://", true) || (!forceRefresh && cur.videoOptions.isNotEmpty()) || cur.isVideoSearching) return
         val app = context.applicationContext
         val gen = playbackGeneration.get()
+        if (forceRefresh && tr.youtubeUrl.isNotBlank()) {
+            YouTubeNewPipeSource.invalidateCache(tr.youtubeUrl)
+        }
         probePlayableVideoAsync(app, tr, gen, forceProbe = true)
     }
 
@@ -514,8 +522,25 @@ object MusicPlayerController {
         videoProbeJob = scope.launch(Dispatchers.IO) {
             if (playbackGeneration.get() != gen || _state.value.currentTrack?.id != track.id) return@launch
             val streams = runCatching {
-                YouTubeNewPipeSource.resolvePlayableVideoForTrack(track.title, track.artist, track.youtubeUrl)
+                YouTubeNewPipeSource.resolvePlayableVideoForTrack(
+                    track.title,
+                    track.artist,
+                    track.youtubeUrl,
+                    expectedDurationSec = track.durationSec
+                )
             }.getOrDefault(emptyList())
+            if (streams.isNotEmpty()) {
+                val warmTarget = streams.firstOrNull { it.isMuxed || it.height <= 720 } ?: streams.first()
+                runCatching {
+                    val rb = okhttp3.Request.Builder()
+                        .url(warmTarget.videoUrl)
+                        .header("Range", "bytes=0-65535")
+                    YouTubeNewPipeSource.mediaHeadersForUrl(warmTarget.videoUrl).forEach { (k, v) -> rb.header(k, v) }
+                    NetClient.videoClient.newCall(rb.build()).execute().use { resp ->
+                        resp.body?.byteStream()?.use { s -> s.read(ByteArray(4096)) }
+                    }
+                }
+            }
             if (playbackGeneration.get() == gen && _state.value.currentTrack?.id == track.id) {
                 _state.value = _state.value.copy(
                     videoOptions = streams,
@@ -600,7 +625,7 @@ object MusicPlayerController {
         gen: Long = playbackGeneration.get(),
         resumePositionMs: Long = 0L
     ) {
-        val qual = MusicThemeManager.getAudioQuality(context)
+        val qual = RegionNetworkHelper.resolveEffectiveAudioQuality(context, MusicThemeManager.getAudioQuality(context))
         val readyUrl = track.bestPlayableUrl(qual)
         if (readyUrl.isNotBlank()) {
             playResolvedUri(context, track, readyUrl, resumePositionMs = resumePositionMs, gen = gen)
@@ -619,7 +644,8 @@ object MusicPlayerController {
             scope.launch {
                 val resolved = MusicRepository.resolveStreamUrlsIfNeeded(track)
                 if (playbackGeneration.get() != gen || _state.value.currentTrack == null) return@launch
-                val url = resolved.bestPlayableUrl(MusicThemeManager.getAudioQuality(context))
+                val effQual = RegionNetworkHelper.resolveEffectiveAudioQuality(context, MusicThemeManager.getAudioQuality(context))
+                val url = resolved.bestPlayableUrl(effQual)
                 if (url.isBlank()) {
                     _state.value = _state.value.copy(
                         isBuffering = false,
@@ -839,6 +865,7 @@ object MusicPlayerController {
                 p.play()
                 startService(ctx)
             }
+            PartyRoomManager.onHostPlaybackChanged(force = true)
         }
     }
 
@@ -849,6 +876,38 @@ object MusicPlayerController {
             p.seekTo(safe)
             _state.value = _state.value.copy(positionMs = safe)
             appContext?.let { notifyServiceUpdate(it) }
+            PartyRoomManager.onHostPlaybackChanged(force = true)
+        }
+    }
+
+    fun applyPartySyncState(context: Context, track: MusicTrack, targetPosMs: Long, shouldPlay: Boolean) {
+        isVideoHandoffPaused = !shouldPlay
+        playQueue(context, listOf(track), 0, resumePositionMs = targetPosMs)
+        if (!shouldPlay) {
+            mainHandler.postDelayed({
+                player?.pause()
+                _state.value = _state.value.copy(isPlaying = false)
+            }, 350L)
+        }
+    }
+
+    fun applyPartySyncPlayPause(context: Context, shouldPlay: Boolean, targetPosMs: Long) {
+        isVideoHandoffPaused = !shouldPlay
+        mainHandler.post {
+            val p = ensurePlayer(context)
+            p.seekTo(targetPosMs.coerceAtLeast(0L))
+            if (shouldPlay) {
+                requestMusicAudioFocus(context)
+                p.volume = 1f
+                p.playWhenReady = true
+                p.play()
+                startService(context)
+            } else {
+                p.playWhenReady = false
+                p.pause()
+            }
+            _state.value = _state.value.copy(isPlaying = shouldPlay, positionMs = targetPosMs.coerceAtLeast(0L))
+            notifyServiceUpdate(context)
         }
     }
 

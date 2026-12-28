@@ -60,6 +60,8 @@ import coil.load
 import com.dotmelo.music.R
 import com.dotmelo.music.download.OfflineDownloadManager
 import com.dotmelo.music.utils.NetClient
+import com.dotmelo.music.utils.RegionNetworkHelper
+import com.dotmelo.music.utils.ShimmerSkeletonView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +94,8 @@ class MusicFlowActivity : AppCompatActivity() {
     private var lastVideoWidth: Int = 0
     private var lastVideoHeight: Int = 0
     private var pendingSeekSyncedTrackId: String = ""
+    private var pendingResumeVideoPosMs: Long = -1L
+    private var reResolveVideoTrackId: String = ""
     private var showLyricsOverlay: Boolean = true
     private var activeVideoTrackId: String = ""
     private var activeReelVideoUrl: String = ""
@@ -493,19 +497,23 @@ class MusicFlowActivity : AppCompatActivity() {
         if (activeVideoTrackId != trackId) {
             triedVideoUrls.clear()
             pendingSeekSyncedTrackId = ""
+            pendingResumeVideoPosMs = -1L
+            reResolveVideoTrackId = ""
             lastVideoWidth = 0
             lastVideoHeight = 0
         }
         val available = options.filterNot { it.videoUrl in triedVideoUrls }.ifEmpty { options }
         val prefHeight = MusicThemeManager.getPreferredVideoQuality(this).toIntOrNull()
+        val capHeight = RegionNetworkHelper.getSpeedTier(this).maxVideoHeight
         val pick = if (prefHeight != null) {
             available.minByOrNull { kotlin.math.abs(it.height - prefHeight) }
         } else {
-            available
+            val capped = available.filter { it.height <= capHeight }.ifEmpty { available }
+            capped
                 .sortedWith(
-                    compareByDescending<YouTubeNewPipeSource.VideoQualityOption> { it.height.coerceAtMost(1080) }
+                    compareByDescending<YouTubeNewPipeSource.VideoQualityOption> { it.isMuxed }
+                        .thenByDescending { it.height.coerceAtMost(1080) }
                         .thenByDescending { it.height }
-                        .thenByDescending { it.isMuxed }
                 )
                 .firstOrNull()
         } ?: return
@@ -569,7 +577,11 @@ class MusicFlowActivity : AppCompatActivity() {
                         override fun onPlaybackStateChanged(playbackState: Int) {
                             if (playbackState == Player.STATE_READY && pendingSeekSyncedTrackId != activeVideoTrackId) {
                                 pendingSeekSyncedTrackId = activeVideoTrackId
-                                val audioPos = MusicPlayerController.state.value.positionMs
+                                val audioPos = if (pendingResumeVideoPosMs >= 0L) {
+                                    pendingResumeVideoPosMs.also { pendingResumeVideoPosMs = -1L }
+                                } else {
+                                    MusicPlayerController.state.value.positionMs
+                                }
                                 val vDur = created.duration
                                 if (audioPos > 1500L && (vDur <= 0L || audioPos + 1500L < vDur)) {
                                     created.seekTo(audioPos)
@@ -579,6 +591,11 @@ class MusicFlowActivity : AppCompatActivity() {
                         override fun onRenderedFirstFrame() {
                             videoFrameRendered = true
                             activePageHolder?.let { h ->
+                                h.shimmerOverlay.animate().alpha(0f).setDuration(200L).withEndAction {
+                                    h.shimmerOverlay.isVisible = false
+                                    h.shimmerOverlay.alpha = 1f
+                                }.start()
+                                h.loadingPill.isVisible = false
                                 attachVideoViewToHolder(h)
                                 h.videoSlot.animate().cancel()
                                 h.videoSlot.visibility = View.VISIBLE
@@ -608,12 +625,25 @@ class MusicFlowActivity : AppCompatActivity() {
                             }
                         }
                         override fun onPlayerError(error: PlaybackException) {
+                            val resumePos = maxOf(
+                                reelVideoPlayer?.currentPosition ?: 0L,
+                                MusicPlayerController.state.value.positionMs
+                            ).coerceAtLeast(0L)
                             if (activeReelVideoUrl.isNotBlank()) triedVideoUrls.add(activeReelVideoUrl)
                             val curSt = MusicPlayerController.state.value
                             val nextOpt = curSt.videoOptions.filterNot { it.videoUrl in triedVideoUrls }.maxByOrNull { it.height }
                             if (nextOpt != null && curSt.currentTrack?.id == activeVideoTrackId && !isFinishing) {
+                                pendingResumeVideoPosMs = resumePos
+                                pendingSeekSyncedTrackId = ""
                                 activeVideoTrackId = ""
                                 syncVideoForCurrentTrack(curSt.currentTrack?.id.orEmpty(), curSt.videoOptions, curSt.isPlaying)
+                            } else if (curSt.currentTrack?.id == activeVideoTrackId && reResolveVideoTrackId != activeVideoTrackId && !isFinishing) {
+                                reResolveVideoTrackId = activeVideoTrackId
+                                pendingResumeVideoPosMs = resumePos
+                                triedVideoUrls.clear()
+                                activeVideoTrackId = ""
+                                MusicPlayerController.ensureVideoOptions(this@MusicFlowActivity, forceRefresh = true)
+                                updateTopModeUi(curSt)
                             } else {
                                 stopReelVideo()
                                 updateTopModeUi(curSt)
@@ -623,8 +653,14 @@ class MusicFlowActivity : AppCompatActivity() {
                     reelVideoPlayer = created
                 }
         }
-        activePageHolder?.let { attachVideoViewToHolder(it) }
-        rp.setMediaItem(MediaItem.fromUri(pick.videoUrl))
+        activePageHolder?.let {
+            attachVideoViewToHolder(it)
+            it.shimmerOverlay.isVisible = true
+            it.shimmerOverlay.alpha = 1f
+            it.loadingPill.isVisible = true
+            it.loadingPill.text = "✦ Loading ${pick.height}p Video..."
+        }
+        rp.setMediaItem(YouTubeNewPipeSource.buildVideoMediaItem(pick.videoUrl))
         rp.prepare()
         rp.playWhenReady = isPlaying
         updateTopModeUi(MusicPlayerController.state.value)
@@ -963,8 +999,38 @@ class MusicFlowActivity : AppCompatActivity() {
                     FrameLayout.LayoutParams.MATCH_PARENT
                 )
             }
+            val shimmerOverlay = ShimmerSkeletonView(parent.context, 24f).apply {
+                alpha = 0.45f
+                visibility = View.GONE
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
             artCard.addView(artImg)
+            artCard.addView(shimmerOverlay)
             root.addView(artCard)
+
+            val loadingPill = TextView(parent.context).apply {
+                text = "✦ Loading HD Video..."
+                textSize = 11.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = MusicThemeManager.pillDrawable(
+                    Color.parseColor("#B30A0D16"),
+                    ColorUtils.setAlphaComponent(theme.accentColor, 185),
+                    16f,
+                    dp
+                )
+                setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt())
+                visibility = View.GONE
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                ).apply { topMargin = (145 * dp).toInt() }
+            }
+            root.addView(loadingPill)
 
             val centerPlayGlyph = ImageView(parent.context).apply {
                 setImageResource(R.drawable.ic_play_arrow_solid)
@@ -1119,7 +1185,7 @@ class MusicFlowActivity : AppCompatActivity() {
             root.addView(bottomWrap)
 
             return FlowVH(
-                root, blurBg, videoSlot, artGlow, artCard, artImg, centerPlayGlyph, heartBurst,
+                root, blurBg, videoSlot, artGlow, artCard, artImg, shimmerOverlay, loadingPill, centerPlayGlyph, heartBurst,
                 lyricPrimary, lyricNext, titleTv, artistTv, badgeTv,
                 likeWrap, likeIcon, videoWrap, lyrWrap, lyrIcon, dlWrap, playerWrap, progress
             )
@@ -1152,6 +1218,8 @@ class MusicFlowActivity : AppCompatActivity() {
         val artGlow: View,
         val artCard: MaterialCardView,
         val artImg: ImageView,
+        val shimmerOverlay: ShimmerSkeletonView,
+        val loadingPill: TextView,
         val centerPlayGlyph: ImageView,
         val heartBurst: ImageView,
         val lyricPrimary: TextView,
@@ -1248,6 +1316,8 @@ class MusicFlowActivity : AppCompatActivity() {
                 loadingVideo -> 0.01f
                 else -> 0f
             }
+            shimmerOverlay.isVisible = loadingVideo
+            loadingPill.isVisible = loadingVideo
             artCard.isVisible = !showingVideo
             artGlow.isVisible = !showingVideo
 
@@ -1362,6 +1432,22 @@ class MusicFlowActivity : AppCompatActivity() {
 
             if (!videoEnabled || !videoFrameRendered) {
                 updateGlowAndArtScale(st.isPlaying)
+                val searching = videoEnabled && st.isVideoSearching
+                shimmerOverlay.isVisible = searching || (videoEnabled && activeVideoTrackId == tr.id)
+                loadingPill.isVisible = shimmerOverlay.isVisible
+            } else {
+                shimmerOverlay.isVisible = false
+                loadingPill.isVisible = false
+                // Continuous timestamp sync so full video stays aligned with song even after seek
+                reelVideoPlayer?.let { vp ->
+                    val vDur = vp.duration
+                    if (vDur > 3000L && st.positionMs + 2000L < vDur) {
+                        val drift = kotlin.math.abs(vp.currentPosition - st.positionMs)
+                        if (drift > 2800L) {
+                            vp.seekTo(st.positionMs)
+                        }
+                    }
+                }
             }
 
             val dur = st.durationMs.coerceAtLeast(1L)

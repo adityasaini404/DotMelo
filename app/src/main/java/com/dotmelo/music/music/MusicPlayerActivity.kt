@@ -10,6 +10,8 @@ import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
@@ -68,6 +70,7 @@ import com.dotmelo.music.databinding.ActivityMusicPlayerBinding
 import com.dotmelo.music.download.OfflineDownloadManager
 import com.dotmelo.music.ui.MainActivity
 import com.dotmelo.music.utils.NetClient
+import com.dotmelo.music.utils.RegionNetworkHelper
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -134,6 +137,8 @@ class MusicPlayerActivity : AppCompatActivity() {
     private val letterboxScanRunnable = Runnable { detectAndCropBakedLetterbox() }
     private var activeBgTrackId: String = ""
     private var activeBgVideoUrl: String = ""
+    private var pendingBgResumeMs: Long = -1L
+    private var bgReResolveTrackId: String = ""
     private var pendingStartInVideo = false
     private val videoHandler = Handler(Looper.getMainLooper())
     private val hideHudRunnable = Runnable {
@@ -409,41 +414,48 @@ class MusicPlayerActivity : AppCompatActivity() {
     private fun applyDynamicThemeBackground() {
         val isVideoActive = videoBgEnabled && bgVideoFrameRendered
         val baseTheme = MusicThemeManager.current(this)
-        theme = if (isVideoActive && baseTheme.isLight) MusicThemeManager.themes.first() else baseTheme
-        if (isVideoActive) {
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
-            }
+        val isLyricsDarkScrim = stageMode == StageMode.LYRICS && !baseTheme.isNothingMono
+        theme = if ((isVideoActive || isLyricsDarkScrim) && baseTheme.isLight) MusicThemeManager.themes.first() else baseTheme
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            val lightBars = !isVideoActive && !isLyricsDarkScrim && theme.isLight
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
         }
         val dp = resources.displayMetrics.density
-        val isFullBleed = playerStyle == "ember_glass" && !theme.isNothingMono
+        val isFullBleed = (playerStyle == "ember_glass" || theme.isGlass || stageMode == StageMode.LYRICS) && !theme.isNothingMono
         val isVinylStudio = playerStyle == "vinyl_studio" && !isVideoActive
         val isNothingDots = theme.isNothingMono || playerStyle == "nothing_dots"
+        val isMaterial = theme.uiArchitecture == "material_you" && !isVideoActive
         val isLimeVolt = playerStyle == "lime_volt"
-        val primaryInk = if (isVideoActive) Color.WHITE else theme.primaryTextColor
-        val mutedInk = if (isVideoActive) Color.parseColor("#CBD5E1") else theme.mutedTextColor
+        val primaryInk = if (isVideoActive || isLyricsDarkScrim) Color.WHITE else theme.primaryTextColor
+        val mutedInk = if (isVideoActive || isLyricsDarkScrim) Color.parseColor("#CBD5E1") else theme.mutedTextColor
 
         val cTop = dynamicAccentTop ?: ColorUtils.blendARGB(theme.bgTopColor, theme.accentColor, if (theme.isLight) 0.14f else 0.44f)
         val cMid = dynamicAccentMid ?: ColorUtils.blendARGB(theme.bgBottomColor, theme.accentEndColor, if (theme.isLight) 0.08f else 0.24f)
 
         binding.mpFullBleedWrap.isVisible = isFullBleed
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (isFullBleed) {
+                val rBlur = if (stageMode == StageMode.LYRICS) 64f else 28f
+                binding.mpFullBleedArt.setRenderEffect(RenderEffect.createBlurEffect(rBlur, rBlur, Shader.TileMode.CLAMP))
+            } else {
+                binding.mpFullBleedArt.setRenderEffect(null)
+            }
+        }
         if (isVideoActive) {
             binding.mpOuterRoot.setBackgroundColor(Color.BLACK)
             binding.mpRoot.setBackgroundColor(Color.TRANSPARENT)
             binding.mpNothingDotMatrix.applyTheme(theme)
         } else if (isFullBleed) {
             binding.mpRoot.setBackgroundColor(Color.TRANSPARENT)
+            val topScrim = if (theme.isLight && stageMode != StageMode.LYRICS) ColorUtils.setAlphaComponent(theme.bgTopColor, 170) else Color.parseColor("#7A04060C")
+            val midScrim = if (theme.isLight && stageMode != StageMode.LYRICS) ColorUtils.setAlphaComponent(theme.bgBottomColor, 195) else ColorUtils.setAlphaComponent(cTop, if (stageMode == StageMode.ARTWORK) 145 else 210)
+            val botScrim = if (theme.isLight && stageMode != StageMode.LYRICS) theme.bgBottomColor else Color.parseColor("#EE040509")
             binding.mpFullBleedScrim.background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    Color.parseColor("#66000000"),
-                    ColorUtils.setAlphaComponent(cTop, if (stageMode == StageMode.ARTWORK) 155 else 210),
-                    Color.parseColor("#B8000000"),
-                    Color.parseColor("#E6000000")
-                )
+                intArrayOf(topScrim, midScrim, botScrim)
             )
-            binding.mpOuterRoot.setBackgroundColor(Color.BLACK)
+            binding.mpOuterRoot.setBackgroundColor(if (theme.isLight && stageMode != StageMode.LYRICS) theme.bgBottomColor else Color.BLACK)
         } else if (isVinylStudio) {
             binding.mpOuterRoot.setBackgroundColor(theme.bgBottomColor)
             binding.mpRoot.background = GradientDrawable(
@@ -454,11 +466,17 @@ class MusicPlayerActivity : AppCompatActivity() {
             binding.mpOuterRoot.setBackgroundColor(theme.bgTopColor)
             binding.mpRoot.background = GradientDrawable().apply { setColor(theme.bgTopColor) }
             binding.mpNothingDotMatrix.applyTheme(theme)
+        } else if (isMaterial) {
+            binding.mpOuterRoot.setBackgroundColor(theme.bgBottomColor)
+            binding.mpRoot.background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(cTop, cMid, theme.bgBottomColor)
+            )
         } else {
             binding.mpOuterRoot.setBackgroundColor(theme.bgBottomColor)
             binding.mpRoot.background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(cTop, cMid, Color.parseColor("#F0040508"))
+                intArrayOf(cTop, cMid, theme.bgBottomColor)
             )
         }
 
@@ -500,8 +518,53 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpQueueClearBtn.setTextColor(theme.accentColor)
         binding.mpPlayingFrom.setTextColor(mutedInk)
         binding.mpPlayingFrom.typeface = if (isNothingDots) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
-        binding.mpLyricsJumpBtn.background = MusicThemeManager.ctaDrawable(theme, 16f, dp)
+        binding.mpPlayingFrom.background = if (isVideoActive) {
+            MusicThemeManager.pillDrawable(Color.parseColor("#7A000000"), Color.parseColor("#38FFFFFF"), 14f, dp)
+        } else {
+            MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 220 else 175), ColorUtils.setAlphaComponent(theme.strokeColor, 140), 14f, dp)
+        }
+        val partySt = PartyRoomManager.roomState.value
+        binding.mpPartyBtn.text = if (partySt.active) "● #${partySt.roomCode}" else "✦ Party"
+        binding.mpPartyBtn.background = if (partySt.active) {
+            MusicThemeManager.ctaDrawable(theme, 15f, dp)
+        } else if (isVideoActive || isLyricsDarkScrim) {
+            MusicThemeManager.pillDrawable(Color.parseColor("#88000000"), Color.parseColor("#3DFFFFFF"), 15f, dp)
+        } else {
+            MusicThemeManager.cardDrawable(theme, 15f, dp)
+        }
+        binding.mpPartyBtn.setTextColor(if (partySt.active) MusicThemeManager.ctaTextColor(theme) else primaryInk)
+
+        binding.mpLyricsJumpBtn.background = MusicThemeManager.ctaDrawable(theme, 18f, dp)
         binding.mpLyricsJumpBtn.setTextColor(MusicThemeManager.ctaTextColor(theme))
+        binding.mpLyricsCloseBtn.background = MusicThemeManager.pillDrawable(Color.parseColor("#7A000000"), Color.parseColor("#38FFFFFF"), 14f, dp)
+        binding.mpLyricsDnaBtn.background = MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(theme.accentColor, 195), Color.parseColor("#44FFFFFF"), 14f, dp)
+        binding.mpLyricsDnaBtn.setTextColor(MusicThemeManager.ctaTextColor(theme))
+
+        binding.mpControlDeckCard.background = when {
+            isVideoActive || isLyricsDarkScrim -> GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#AA090C14"), Color.parseColor("#DA050609"))
+            ).apply {
+                cornerRadius = 26f * dp
+                setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#42FFFFFF"))
+            }
+            isNothingDots -> MusicThemeManager.dotCardDrawable(theme, 22f, dp)
+            else -> MusicThemeManager.cardDrawable(theme, 28f, dp)
+        }
+        binding.mpDeckAudioLabLabel.setTextColor(primaryInk)
+        binding.mpDeckAudioLabLabel.typeface = if (isNothingDots) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+        binding.mpBgVideoShimmer.cornerDp = when (playerStyle) {
+            "nothing_dots" -> 14f
+            "material_you" -> 28f
+            else -> 26f
+        }
+        binding.mpBgVideoShimmer.refreshThemeColors()
+        binding.mpBgVideoLoadingPill.background = MusicThemeManager.pillDrawable(
+            Color.parseColor("#CC07090E"),
+            ColorUtils.setAlphaComponent(theme.accentColor, 190),
+            16f,
+            dp
+        )
         val ctaInk = MusicThemeManager.ctaTextColor(theme)
         binding.mpVideoSwitchBtn.background = MusicThemeManager.ctaDrawable(theme, 11f, dp)
         binding.mpVideoSwitchIcon.imageTintList = ColorStateList.valueOf(ctaInk)
@@ -609,8 +672,10 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpLikeBtn.imageTintList = ColorStateList.valueOf(primaryInk)
         binding.mpMoreBtn.background = circleActionBg.constantState?.newDrawable()?.mutate() ?: circleActionBg
         binding.mpMoreBtn.imageTintList = ColorStateList.valueOf(primaryInk)
+        binding.mpBackBtn.background = circleActionBg.constantState?.newDrawable()?.mutate() ?: circleActionBg
+        binding.mpReelFlowBtn.background = circleActionBg.constantState?.newDrawable()?.mutate() ?: circleActionBg
         binding.mpReelFlowBtn.imageTintList = ColorStateList.valueOf(primaryInk)
-        binding.mpVideoSwitchIcon.imageTintList = ColorStateList.valueOf(primaryInk)
+        binding.mpVideoSwitchIcon.imageTintList = ColorStateList.valueOf(ctaInk)
 
         binding.mpArtCard.setCardBackgroundColor(theme.surfaceColor)
         binding.mpArtCard.radius = when (playerStyle) {
@@ -680,15 +745,10 @@ class MusicPlayerActivity : AppCompatActivity() {
             isNothingDots -> "nothing_dots"
             playerStyle == "ember_glass" -> "apple_bar"
             isVinylStudio -> "m3_wavy"
-            playerStyle == "violet_halo" || isLimeVolt -> "m3_pill"
+            playerStyle == "violet_halo" || isLimeVolt || theme.uiArchitecture == "material_you" -> "m3_wavy"
             else -> MusicThemeManager.getSeekBarStyle(this)
         }
-        binding.mpBottomActionsBar.background = when {
-            isVideoActive -> MusicThemeManager.pillDrawable(Color.parseColor("#CC0A0A0C"), Color.parseColor("#26FFFFFF"), 20f, dp)
-            isNothingDots -> MusicThemeManager.dotCardDrawable(theme, 16f, dp)
-            theme.isLight -> MusicThemeManager.pillDrawable(Color.parseColor("#F5FFFFFF"), theme.strokeColor, 20f, dp)
-            else -> MusicThemeManager.pillDrawable(Color.parseColor("#8C000000"), Color.parseColor("#26FFFFFF"), 20f, dp)
-        }
+        binding.mpBottomActionsBar.background = null
 
         binding.mpLyricsFrame.background = null
         binding.mpSeekBar.activeColor = if (isVinylStudio) Color.parseColor("#111318") else theme.accentColor
@@ -717,7 +777,10 @@ class MusicPlayerActivity : AppCompatActivity() {
         )
         binding.mpBottomEqBtn.imageTintList = ColorStateList.valueOf(primaryInk)
         binding.mpBottomTimerBtn.imageTintList = ColorStateList.valueOf(primaryInk)
-        binding.mpCenterToolDivider.setBackgroundColor(ColorUtils.setAlphaComponent(primaryInk, 55))
+        binding.mpCenterToolDivider.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(theme.accentColor)
+        }
         binding.mpQueueRadioPill.background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 16f, dp)
         binding.mpQueueRadioPill.setTextColor(primaryInk)
 
@@ -733,16 +796,15 @@ class MusicPlayerActivity : AppCompatActivity() {
         val st = MusicPlayerController.state.value
         val hasVideoCandidate = st.currentTrack?.localUri.isNullOrBlank()
         val isLyricsFullscreen = stageMode == StageMode.LYRICS
-        // In Fullscreen Lyrics or BG video, hide top options cleanly
         binding.mpTopHandle.isVisible = !isShowingBgVideo && !isLyricsFullscreen
         binding.mpTopHeaderRow.isVisible = !isLyricsFullscreen
-        binding.mpTopSegment.isVisible = !isShowingBgVideo && !isLyricsFullscreen
-        binding.mpSpeedChip.isVisible = !isShowingBgVideo && !isLyricsFullscreen
-        binding.mpPlayingFrom.isVisible = !isShowingBgVideo && !isLyricsFullscreen
+        binding.mpTopSegment.isVisible = !isLyricsFullscreen
+        binding.mpModeStripRow.isVisible = !isLyricsFullscreen
+        binding.mpPlayingFrom.isVisible = !isLyricsFullscreen
         binding.mpBackBtn.isVisible = !isLyricsFullscreen
 
         binding.mpVideoSwitchBtn.isVisible = !isShowingBgVideo && !isLyricsFullscreen && hasVideoCandidate
-        binding.mpReelFlowBtn.isVisible = !isShowingBgVideo && !isLyricsFullscreen
+        binding.mpReelFlowBtn.isVisible = !isLyricsFullscreen
         binding.mpVideoBgToggleBtn.isVisible = !isLyricsFullscreen && hasVideoCandidate
     }
 
@@ -756,6 +818,24 @@ class MusicPlayerActivity : AppCompatActivity() {
         } else {
             null
         }
+        binding.mpControlDeckCard.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#AA090C14"), Color.parseColor("#DA050609"))
+        ).apply {
+            cornerRadius = 26f * dp
+            setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#42FFFFFF"))
+        }
+        binding.mpDeckAudioLabLabel.setTextColor(Color.WHITE)
+        val partyOn = PartyRoomManager.roomState.value.active
+        binding.mpPartyBtn.background = if (partyOn) {
+            MusicThemeManager.ctaDrawable(theme, 15f, dp)
+        } else {
+            MusicThemeManager.pillDrawable(Color.parseColor("#88000000"), Color.parseColor("#3DFFFFFF"), 15f, dp)
+        }
+        binding.mpPartyBtn.setTextColor(if (partyOn) MusicThemeManager.ctaTextColor(theme) else Color.WHITE)
+        binding.mpPlayingFrom.background = MusicThemeManager.pillDrawable(
+            Color.parseColor("#7A000000"), Color.parseColor("#38FFFFFF"), 14f, dp
+        )
         binding.mpTitle.setTextColor(Color.WHITE)
         binding.mpArtist.setTextColor(Color.parseColor("#E2E8F0"))
         binding.mpPlayingFrom.setTextColor(Color.parseColor("#CBD5E1"))
@@ -779,6 +859,7 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpDownloadBtn.background = glassAction
         binding.mpLikeBtn.background = glassAction.constantState?.newDrawable()?.mutate() ?: glassAction
         binding.mpMoreBtn.background = glassAction.constantState?.newDrawable()?.mutate() ?: glassAction
+        binding.mpReelFlowBtn.background = glassAction.constantState?.newDrawable()?.mutate() ?: glassAction
         binding.mpBackBtn.background = MusicThemeManager.pillDrawable(
             Color.parseColor("#78000000"), Color.parseColor("#38FFFFFF"), 17f, dp
         )
@@ -789,10 +870,13 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpNextBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
         binding.mpDownloadBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
         binding.mpMoreBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
+        binding.mpReelFlowBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
         binding.mpBottomQueueBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
         binding.mpBottomLyricsBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
         binding.mpBottomEqBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
         binding.mpBottomTimerBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
+        binding.mpPlayPauseBg.background = MusicThemeManager.ctaDrawable(theme, 32f, dp)
+        binding.mpPlayPauseIcon.imageTintList = ColorStateList.valueOf(MusicThemeManager.ctaTextColor(theme))
         binding.mpLyricsStylePill.background = MusicThemeManager.pillDrawable(
             Color.parseColor("#99000000"), ColorUtils.setAlphaComponent(theme.accentColor, 180), 12f, dp
         )
@@ -1074,6 +1158,29 @@ class MusicPlayerActivity : AppCompatActivity() {
             MusicHaptics.tick(it)
             showSleepTimerDialog()
         }
+        binding.mpCenterToolPill.setOnClickListener {
+            MusicHaptics.tick(it)
+            MusicAudioFx.showSheet(this)
+        }
+        binding.mpPartyBtn.setOnClickListener {
+            MusicHaptics.confirm(it)
+            animateTapBounce(it)
+            PartyDialogs.showPartySheet(this, this)
+        }
+        binding.mpPlayingFrom.setOnClickListener {
+            MusicHaptics.tick(it)
+            PartyDialogs.showPartySheet(this, this)
+        }
+        binding.mpLyricsCloseBtn.setOnClickListener {
+            MusicHaptics.tick(it)
+            setStageMode(StageMode.ARTWORK)
+        }
+        binding.mpLyricsDnaBtn.setOnClickListener {
+            MusicHaptics.tick(it)
+            MusicPlayerController.state.value.currentTrack?.let { tr ->
+                DotWaveDialogs.showSongDnaDialog(this, tr)
+            }
+        }
         binding.mpVoltInsightCard.setOnClickListener {
             MusicHaptics.tick(it)
             setStageMode(StageMode.LYRICS)
@@ -1314,6 +1421,26 @@ class MusicPlayerActivity : AppCompatActivity() {
     }
 
     private fun observePlayback() {
+        lifecycleScope.launch {
+            PartyRoomManager.roomState.collectLatest { partySt ->
+                val dp = resources.displayMetrics.density
+                val isDarkOverlay = (videoBgEnabled && bgVideoFrameRendered) ||
+                    (stageMode == StageMode.LYRICS && !MusicThemeManager.current(this@MusicPlayerActivity).isNothingMono)
+                binding.mpPartyBtn.text = if (partySt.active) "● #${partySt.roomCode}" else "✦ Party"
+                binding.mpPartyBtn.background = when {
+                    partySt.active -> MusicThemeManager.ctaDrawable(theme, 15f, dp)
+                    isDarkOverlay -> MusicThemeManager.pillDrawable(Color.parseColor("#88000000"), Color.parseColor("#3DFFFFFF"), 15f, dp)
+                    else -> MusicThemeManager.cardDrawable(theme, 15f, dp)
+                }
+                binding.mpPartyBtn.setTextColor(
+                    when {
+                        partySt.active -> MusicThemeManager.ctaTextColor(theme)
+                        isDarkOverlay -> Color.WHITE
+                        else -> theme.primaryTextColor
+                    }
+                )
+            }
+        }
         lifecycleScope.launch {
             MusicPlayerController.state.collectLatest { st ->
                 val tr = st.currentTrack
@@ -2047,7 +2174,8 @@ class MusicPlayerActivity : AppCompatActivity() {
         lyricRows.clear()
         binding.mpLyricsContainer.addView(TextView(this).apply {
             text = "Fetching lyrics..."
-            setTextColor(theme.mutedTextColor)
+            val onDarkLyr = (videoBgEnabled && bgVideoFrameRendered) || !theme.isLight || (stageMode == StageMode.LYRICS && !theme.isNothingMono)
+            setTextColor(if (onDarkLyr) Color.parseColor("#B8FFFFFF") else theme.mutedTextColor)
             textSize = 15f
             gravity = Gravity.START
             setPadding((6 * dp).toInt(), (48 * dp).toInt(), 0, 0)
@@ -2109,7 +2237,8 @@ class MusicPlayerActivity : AppCompatActivity() {
                     }
                 }
                 data.plainLyrics.isNotBlank() -> {
-                    val ink = if (binding.mpBgVideoWrap.isVisible) Color.WHITE else theme.primaryTextColor
+                    val onDarkLyr = (videoBgEnabled && bgVideoFrameRendered) || !theme.isLight || (stageMode == StageMode.LYRICS && !theme.isNothingMono)
+                    val ink = if (onDarkLyr) Color.WHITE else theme.primaryTextColor
                     binding.mpLyricsContainer.addView(TextView(this@MusicPlayerActivity).apply {
                         text = data.plainLyrics
                         setTextColor(ink)
@@ -2120,9 +2249,10 @@ class MusicPlayerActivity : AppCompatActivity() {
                     })
                 }
                 else -> {
+                    val onDarkLyr = (videoBgEnabled && bgVideoFrameRendered) || !theme.isLight || (stageMode == StageMode.LYRICS && !theme.isNothingMono)
                     binding.mpLyricsContainer.addView(TextView(this@MusicPlayerActivity).apply {
                         text = "Lyrics available nahi hain is track ke liye"
-                        setTextColor(theme.mutedTextColor)
+                        setTextColor(if (onDarkLyr) Color.parseColor("#B8FFFFFF") else theme.mutedTextColor)
                         textSize = 15.5f
                         gravity = Gravity.CENTER
                         setPadding(0, (56 * dp).toInt(), 0, 0)
@@ -2136,7 +2266,7 @@ class MusicPlayerActivity : AppCompatActivity() {
         val lines = currentLyrics.syncedLines
         if (lines.isEmpty() || lyricRows.size != lines.size) return
         val dp = resources.displayMetrics.density
-        val onVideo = binding.mpBgVideoWrap.isVisible
+        val onVideo = binding.mpBgVideoWrap.isVisible || stageMode == StageMode.LYRICS
         val lStyle = MusicThemeManager.getLyricsStyle(this)
         var activeIdx = lines.indexOfLast { it.timeMs <= posMs + 180L }
         if (activeIdx < 0) activeIdx = 0
@@ -2146,83 +2276,73 @@ class MusicPlayerActivity : AppCompatActivity() {
 
         lyricRows.forEachIndexed { idx, (_, tv) ->
             val active = idx == activeIdx
+            val dist = kotlin.math.abs(idx - activeIdx)
+            val baseThemeNow = MusicThemeManager.current(this)
+            val onDarkSurface = binding.mpBgVideoWrap.isVisible || !baseThemeNow.isLight || !baseThemeNow.isNothingMono
             val activeCol = when {
-                lStyle == "typewriter_mono" || playerStyle == "nothing_dots" -> theme.accentColor
-                onVideo -> Color.WHITE
-                playerStyle == "vinyl_studio" -> Color.parseColor("#111318")
+                lStyle == "typewriter_mono" || playerStyle == "nothing_dots" -> if (baseThemeNow.isNothingMono) Color.parseColor("#D71921") else theme.accentColor
                 playerStyle == "lime_volt" -> Color.parseColor("#C8F526")
-                else -> Color.WHITE
+                onDarkSurface -> Color.WHITE
+                else -> baseThemeNow.primaryTextColor
             }
-            val mutedCol = when {
-                onVideo -> Color.parseColor("#B8FFFFFF")
-                playerStyle == "vinyl_studio" -> Color.parseColor("#6B7280")
-                else -> ColorUtils.setAlphaComponent(theme.primaryTextColor, 118)
-            }
+            val mutedCol = if (onDarkSurface) Color.parseColor("#D6FFFFFF") else ColorUtils.setAlphaComponent(baseThemeNow.primaryTextColor, 175)
             tv.setTextColor(if (active) activeCol else mutedCol)
             tv.textSize = when {
-                active && lStyle == "spotify_bold" -> 23.5f
-                active && lStyle == "karaoke_glow" -> 22.5f
-                active -> 21.5f
-                lStyle == "cinema_sub" -> 16.5f
-                else -> 18f
+                active && lStyle == "spotify_bold" -> 25f
+                active -> 23.5f
+                dist == 1 -> 19f
+                else -> 17f
             }
             tv.setTypeface(
                 if (lStyle == "typewriter_mono") Typeface.MONOSPACE else Typeface.DEFAULT,
-                if (active) Typeface.BOLD else Typeface.NORMAL
+                if (active) Typeface.BOLD else if (dist == 1) Typeface.BOLD else Typeface.NORMAL
             )
             if (lineChanged) {
-                val targetScale = when {
-                    !active -> 0.96f
-                    lStyle == "karaoke_glow" -> 1.05f
-                    else -> 1.02f
+                val targetAlpha = when {
+                    active -> 1f
+                    dist == 1 -> 0.72f
+                    dist == 2 -> 0.45f
+                    else -> 0.28f
                 }
+                val targetScale = if (active) 1.035f else if (dist == 1) 0.99f else 0.96f
                 tv.animate()
-                    .alpha(if (active) 1f else if (lStyle == "cinema_sub") 0.36f else 0.54f)
+                    .alpha(targetAlpha)
                     .scaleX(targetScale)
                     .scaleY(targetScale)
-                    .setDuration(220L)
-                    .setInterpolator(DecelerateInterpolator())
+                    .setDuration(260L)
+                    .setInterpolator(DecelerateInterpolator(1.6f))
                     .start()
             }
             tv.background = when {
                 !active -> null
-                lStyle == "karaoke_glow" -> MusicThemeManager.pillDrawable(
-                    ColorUtils.setAlphaComponent(theme.accentColor, if (onVideo) 86 else 56),
-                    ColorUtils.setAlphaComponent(theme.accentColor, 195),
-                    18f,
-                    dp
-                )
-                lStyle == "cinema_sub" -> MusicThemeManager.pillDrawable(
-                    Color.parseColor("#C205070C"),
-                    ColorUtils.setAlphaComponent(theme.accentColor, 190),
+                lStyle == "typewriter_mono" -> MusicThemeManager.pillDrawable(
+                    ColorUtils.setAlphaComponent(theme.accentColor, 34),
+                    ColorUtils.setAlphaComponent(theme.accentColor, 175),
                     12f,
                     dp
                 )
-                lStyle == "typewriter_mono" -> MusicThemeManager.pillDrawable(
-                    ColorUtils.setAlphaComponent(theme.accentColor, 26),
-                    ColorUtils.setAlphaComponent(theme.accentColor, 120),
-                    6f,
-                    dp
-                )
-                lStyle == "spotify_bold" -> MusicThemeManager.pillDrawable(
-                    ColorUtils.setAlphaComponent(theme.accentColor, if (onVideo) 52 else 30),
-                    Color.TRANSPARENT,
+                lStyle == "cinema_sub" -> MusicThemeManager.pillDrawable(
+                    Color.parseColor("#CC05070C"),
+                    ColorUtils.setAlphaComponent(theme.accentColor, 195),
                     14f,
                     dp
                 )
-                onVideo -> MusicThemeManager.pillDrawable(
-                    Color.parseColor("#32080D18"),
-                    Color.parseColor("#44FFFFFF"),
-                    16f,
+                else -> MusicThemeManager.pillDrawable(
+                    ColorUtils.setAlphaComponent(theme.accentColor, if (onDarkSurface) 58 else 32),
+                    ColorUtils.setAlphaComponent(if (onDarkSurface) Color.WHITE else theme.accentColor, if (onDarkSurface) 46 else 110),
+                    18f,
                     dp
                 )
-                else -> null
             }
             if (active && autoScroll && lineChanged) {
                 binding.mpLyricsScroll.post {
                     if (!isDestroyed && binding.mpLyricsScroll.height > 0) {
-                        val targetY = (tv.top - binding.mpLyricsScroll.height / 3).coerceAtLeast(0)
-                        binding.mpLyricsScroll.smoothScrollTo(0, targetY)
+                        val targetY = (tv.top + (tv.height / 2) - (binding.mpLyricsScroll.height * 0.40f).toInt()).coerceAtLeast(0)
+                        ObjectAnimator.ofInt(binding.mpLyricsScroll, "scrollY", binding.mpLyricsScroll.scrollY, targetY).apply {
+                            duration = 380L
+                            interpolator = DecelerateInterpolator(1.6f)
+                            start()
+                        }
                     }
                 }
             }
@@ -2424,11 +2544,13 @@ class MusicPlayerActivity : AppCompatActivity() {
 
     private fun applyArtworkStageVisibility() {
         val stNow = MusicPlayerController.state.value
-        val waitingForVideo = videoBgEnabled && !isVideoMode && stNow.currentTrack?.localUri.isNullOrBlank() &&
+        val waitingForVideo = videoBgEnabled && !isVideoMode && !bgVideoFrameRendered && stNow.currentTrack?.localUri.isNullOrBlank() &&
             (stNow.isVideoSearching || stNow.videoOptions.isNotEmpty())
-        val isFullBleed = playerStyle == "ember_glass" && !theme.isNothingMono && !waitingForVideo
-        val showArt = stageMode == StageMode.ARTWORK && !waitingForVideo
+        val isFullBleed = (playerStyle == "ember_glass" || theme.isGlass || stageMode == StageMode.LYRICS) && !theme.isNothingMono
+        val showArt = stageMode == StageMode.ARTWORK && !bgVideoFrameRendered
         binding.mpArtCard.isVisible = showArt
+        binding.mpBgVideoShimmer.isVisible = showArt && waitingForVideo
+        binding.mpBgVideoLoadingPill.isVisible = showArt && waitingForVideo
         binding.mpArtGlow.isVisible = showArt && playerStyle != "vinyl_studio"
         binding.mpVinylDiscWrap.isVisible = showArt && playerStyle == "vinyl_studio"
         binding.mpNothingDotMatrix.isVisible = showArt && playerStyle == "nothing_dots"
@@ -2466,6 +2588,8 @@ class MusicPlayerActivity : AppCompatActivity() {
         if (isDestroyed || !videoBgEnabled || isVideoMode) return
         val dp = resources.displayMetrics.density
         bgVideoFrameRendered = true
+        binding.mpBgVideoShimmer.isVisible = false
+        binding.mpBgVideoLoadingPill.isVisible = false
         binding.mpArtCard.isVisible = false
         binding.mpArtGlow.isVisible = false
         binding.mpVinylDiscWrap.isVisible = false
@@ -2477,7 +2601,7 @@ class MusicPlayerActivity : AppCompatActivity() {
             binding.mpBgVideoWrap.visibility = View.VISIBLE
         }
         binding.mpBgVideoWrap.animate().alpha(1f).setDuration(260L).start()
-        applyVideoLayerVisualChrome(dp)
+        applyDynamicThemeBackground()
         val stNow = MusicPlayerController.state.value
         refreshBgVideoButtonAppearance(dp, stNow)
         if (stageMode == StageMode.LYRICS && currentLyrics.syncedLines.isNotEmpty()) {
@@ -2514,9 +2638,11 @@ class MusicPlayerActivity : AppCompatActivity() {
             return
         }
 
-        // Prioritize fast, hardware-decodable 720p/480p/1080p streams
+        // Prioritize fast, hardware-decodable streams matching network speed tier
         val available = options.filterNot { it.videoUrl in triedBgUrls }.ifEmpty { options }
-        val pick = available
+        val capHeight = RegionNetworkHelper.getSpeedTier(this).maxVideoHeight
+        val cappedPool = available.filter { it.height <= capHeight }.ifEmpty { available }
+        val pick = cappedPool
             .sortedWith(
                 compareByDescending<YouTubeNewPipeSource.VideoQualityOption> { it.isMuxed }
                     .thenByDescending { it.height in 480..720 }
@@ -2551,6 +2677,8 @@ class MusicPlayerActivity : AppCompatActivity() {
 
         if (activeBgTrackId != trackId) {
             triedBgUrls.clear()
+            pendingBgResumeMs = -1L
+            bgReResolveTrackId = ""
         }
         // Keep VISIBLE at 0.01f alpha so Android attaches TextureView SurfaceTexture and fires onRenderedFirstFrame()!
         bgVideoFrameRendered = false
@@ -2609,6 +2737,17 @@ class MusicPlayerActivity : AppCompatActivity() {
                         }
                         override fun onPlaybackStateChanged(playbackState: Int) {
                             if (playbackState == Player.STATE_READY) {
+                                val targetPos = if (pendingBgResumeMs >= 0L) {
+                                    pendingBgResumeMs.also { pendingBgResumeMs = -1L }
+                                } else {
+                                    MusicPlayerController.state.value.positionMs
+                                }
+                                val vDur = created.duration
+                                if (targetPos > 1500L && (vDur <= 0L || targetPos + 1500L < vDur) &&
+                                    kotlin.math.abs(created.currentPosition - targetPos) > 1800L
+                                ) {
+                                    created.seekTo(targetPos)
+                                }
                                 if (!bgVideoFrameRendered && (bgVideoPlayer?.videoSize?.width ?: 0) > 0) {
                                     revealRenderedBgVideo()
                                 }
@@ -2618,13 +2757,24 @@ class MusicPlayerActivity : AppCompatActivity() {
                         }
                         override fun onPlayerError(error: PlaybackException) {
                             android.util.Log.e("DotMeloVideo", "bgVideoPlayer onPlayerError: ${error.errorCodeName} ${error.message}", error)
+                            val resumeAt = maxOf(
+                                bgVideoPlayer?.currentPosition ?: 0L,
+                                MusicPlayerController.state.value.positionMs
+                            ).coerceAtLeast(0L)
                             val failedUrl = activeBgVideoUrl
                             if (failedUrl.isNotBlank()) triedBgUrls.add(failedUrl)
                             val curSt = MusicPlayerController.state.value
                             val nextOpt = curSt.videoOptions.firstOrNull { it.videoUrl !in triedBgUrls }
                             if (nextOpt != null && curSt.currentTrack?.id == activeBgTrackId && !isDestroyed) {
+                                pendingBgResumeMs = resumeAt
                                 activeBgVideoUrl = ""
                                 updateBgVideoState(activeBgTrackId, curSt.videoOptions)
+                            } else if (curSt.currentTrack?.id == activeBgTrackId && bgReResolveTrackId != activeBgTrackId && !isDestroyed) {
+                                bgReResolveTrackId = activeBgTrackId
+                                pendingBgResumeMs = resumeAt
+                                triedBgUrls.clear()
+                                activeBgVideoUrl = ""
+                                MusicPlayerController.ensureVideoOptions(this@MusicPlayerActivity, forceRefresh = true)
                             } else {
                                 stopBgVideo()
                                 applyArtworkStageVisibility()
@@ -2637,7 +2787,7 @@ class MusicPlayerActivity : AppCompatActivity() {
                 }
         }
         binding.mpBgVideoView.player = bp
-        bp.setMediaItem(MediaItem.fromUri(pick.videoUrl))
+        bp.setMediaItem(YouTubeNewPipeSource.buildVideoMediaItem(pick.videoUrl))
         bp.prepare()
         bp.playWhenReady = isPlayingNow
     }
@@ -2725,9 +2875,9 @@ class MusicPlayerActivity : AppCompatActivity() {
         }
         val msFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, YouTubeChunkedDataSource.Factory(resolving)))
         if (chosen.isMuxed || chosen.audioUrl.isBlank()) {
-            vp.setMediaSource(msFactory.createMediaSource(MediaItem.fromUri(chosen.videoUrl)))
+            vp.setMediaSource(msFactory.createMediaSource(YouTubeNewPipeSource.buildVideoMediaItem(chosen.videoUrl)))
         } else {
-            val vSource = msFactory.createMediaSource(MediaItem.fromUri(chosen.videoUrl))
+            val vSource = msFactory.createMediaSource(YouTubeNewPipeSource.buildVideoMediaItem(chosen.videoUrl))
             val aSource = msFactory.createMediaSource(MediaItem.fromUri(chosen.audioUrl))
             vp.setMediaSource(MergingMediaSource(true, vSource, aSource))
         }

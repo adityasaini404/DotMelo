@@ -16,7 +16,7 @@
         android:paddingEnd="16dp"
         android:paddingBottom="176dp">
 
-        <!-- DotWave Nothing-OS Header Row -->
+        <!-- DotMelo Header Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -26,58 +26,76 @@
 
             <FrameLayout
                 android:id="@+id/musicLogoWrap"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="10dp">
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp">
 
                 <ImageView
                     android:id="@+id/musicLogoIcon"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
                     android:layout_gravity="center"
-                    android:contentDescription="DotWave"
+                    android:contentDescription="DotMelo"
                     android:src="@drawable/ic_dotwave_badge" />
             </FrameLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/musicHeaderTitle"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:fontFamily="monospace"
-                    android:letterSpacing="0.08"
-                    android:text="DOTWAVE"
+                    android:letterSpacing="0.06"
+                    android:maxLines="1"
+                    android:text="DOTMELO"
                     android:textColor="#FFFFFF"
-                    android:textSize="20sp"
+                    android:textSize="18.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/musicHeaderSub"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:fontFamily="monospace"
-                    android:letterSpacing="0.03"
+                    android:letterSpacing="0.02"
+                    android:maxLines="1"
                     android:text="320KBPS • DOT-MATRIX AUDIO"
                     android:textColor="#8E8E98"
-                    android:textSize="10sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/btnThemeToggle"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="30dp"
+                android:layout_marginEnd="5dp"
                 android:fontFamily="monospace"
                 android:gravity="center"
-                android:letterSpacing="0.05"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
+                android:letterSpacing="0.04"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:text="● DARK"
+                android:textColor="#FFFFFF"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnPartyMode"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="5dp"
+                android:gravity="center"
+                android:paddingStart="9dp"
+                android:paddingEnd="9dp"
+                android:text="✦ Party"
                 android:textColor="#FFFFFF"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -106,22 +124,21 @@
 
             <ImageButton
                 android:id="@+id/btnMusicTopSearch"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="8dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="5dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="Search Music"
-                android:padding="8dp"
+                android:padding="7dp"
                 android:src="@drawable/ic_search_magnifier" />
 
             <ImageButton
                 android:id="@+id/btnRandomMix"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="4dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="Random Song Mix"
-                android:padding="8dp"
+                android:padding="7dp"
                 android:src="@drawable/ic_shuffle" />
 
             <ImageButton
@@ -279,7 +296,7 @@
                 android:orientation="horizontal" />
         </HorizontalScrollView>
 
-        <!-- Skeleton Placeholder State (shown while initial Home feed loads) -->
+        <!-- Animated Shimmer Skeleton State (shown while initial Home feed loads) -->
         <LinearLayout
             android:id="@+id/musicSkeletonWrap"
             android:layout_width="match_parent"
@@ -288,25 +305,28 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <View
+            <com.dotmelo.music.utils.ShimmerSkeletonView
                 android:id="@+id/skelHero"
                 android:layout_width="match_parent"
-                android:layout_height="200dp"
-                android:background="#1AFFFFFF" />
+                android:layout_height="216dp" />
 
-            <View
+            <com.dotmelo.music.utils.ShimmerSkeletonView
                 android:id="@+id/skelRow1"
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
-                android:layout_marginTop="14dp"
-                android:background="#14FFFFFF" />
+                android:layout_height="68dp"
+                android:layout_marginTop="14dp" />
 
-            <View
+            <com.dotmelo.music.utils.ShimmerSkeletonView
                 android:id="@+id/skelRow2"
                 android:layout_width="match_parent"
-                android:layout_height="64dp"
-                android:layout_marginTop="10dp"
-                android:background="#14FFFFFF" />
+                android:layout_height="68dp"
+                android:layout_marginTop="10dp" />
+
+            <com.dotmelo.music.utils.ShimmerSkeletonView
+                android:id="@+id/skelRow3"
+                android:layout_width="match_parent"
+                android:layout_height="68dp"
+                android:layout_marginTop="10dp" />
         </LinearLayout>
 
         <!-- Continue Listening / Recently Played Strip -->
@@ -462,7 +482,7 @@
         <FrameLayout
             android:id="@+id/musicHeroWrap"
             android:layout_width="match_parent"
-            android:layout_height="296dp"
+            android:layout_height="220dp"
             android:layout_marginTop="14dp"
             android:clipChildren="false"
             android:clipToPadding="false">

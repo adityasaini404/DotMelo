@@ -40,10 +40,13 @@ class YouTubeChunkedDataSource(
 
         val uriStr = dataSpec.uri.toString()
         val isGoogleVideo = uriStr.contains("googlevideo.com", ignoreCase = true)
-        val clientParam = if (isGoogleVideo) dataSpec.uri.getQueryParameter("c")?.uppercase().orEmpty() else ""
-        val needsChunking = isGoogleVideo &&
-            (clientParam == "VISIONOS" || clientParam == "ANDROID" || clientParam == "ANDROID_VR" || clientParam == "IOS" || clientParam == "ANDROID_TESTSUITE")
-        val total = if (needsChunking) dataSpec.uri.getQueryParameter("clen")?.toLongOrNull() else null
+        val isHls = uriStr.contains(".m3u8", ignoreCase = true) ||
+            uriStr.contains("manifest.googlevideo.com", ignoreCase = true)
+        val total = if (isGoogleVideo && !isHls) {
+            dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
+        } else {
+            null
+        }
 
         if (total == null || total <= 0L) {
             passthrough = true
