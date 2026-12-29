@@ -468,13 +468,13 @@ object YouTubeNewPipeSource {
                 }
             }
 
-            // 1) Fast direct InnerTube (~200ms JSON): VISIONOS (full-file bypasses 1MB 403 gate) -> ANDROID -> ANDROID_VR -> IOS
+            // 1) Fast direct InnerTube (~200ms JSON): IOS gives instant un-gated HTTP 200/206 M4A first -> ANDROID -> VISIONOS -> ANDROID_VR
             val vid = extractVideoId(cleanUrl)
             if (vid.isNotBlank()) {
-                (resolveViaClient(vid, "VISIONOS")
+                (resolveViaClient(vid, "IOS")
                     ?: resolveViaClient(vid, "ANDROID")
-                    ?: resolveViaClient(vid, "ANDROID_VR")
-                    ?: resolveViaClient(vid, "IOS"))?.let { directRes ->
+                    ?: resolveViaClient(vid, "VISIONOS")
+                    ?: resolveViaClient(vid, "ANDROID_VR"))?.let { directRes ->
                     resolvedCache[cleanUrl] = directRes
                     return directRes
                 }
@@ -563,7 +563,7 @@ object YouTubeNewPipeSource {
                 val muxed = sd.optJSONArray("formats")
 
                 var bestAudio = ""
-                if (adaptive != null) {
+                if (adaptive != null && !mergedVerified.containsKey(720)) {
                     val audioCands = mutableListOf<Pair<Int, String>>()
                     for (i in 0 until adaptive.length()) {
                         val f = adaptive.optJSONObject(i) ?: continue
@@ -575,19 +575,7 @@ object YouTubeNewPipeSource {
                         }
                     }
                     audioCands.sortByDescending { it.first }
-                    bestAudio = audioCands.take(2).firstOrNull { probeStreamPlayable(it.second) }?.second.orEmpty()
-                    if (bestAudio.isBlank()) {
-                        for (i in 0 until adaptive.length()) {
-                            val f = adaptive.optJSONObject(i) ?: continue
-                            val mime = f.optString("mimeType")
-                            val u = f.optString("url")
-                            val br = f.optInt("bitrate", 0)
-                            if (mime.contains("audio", true) && br >= 65_000 && u.startsWith("http", true) && probeStreamPlayable(u)) {
-                                bestAudio = u
-                                break
-                            }
-                        }
-                    }
+                    bestAudio = audioCands.firstOrNull()?.second.orEmpty()
                 }
 
                 // Prefer H.264 (avc1) adaptive MP4; skip AV1 unless hardware supports it
@@ -626,7 +614,7 @@ object YouTubeNewPipeSource {
                     }
                 }
 
-                if (clientOut.isNotEmpty()) {
+                if (clientOut.isNotEmpty() || mergedVerified.isNotEmpty()) {
                     val ordered = clientOut.values.sortedByDescending {
                         when {
                             it.height in 480..720 && it.isMuxed -> 3000 + it.height
@@ -635,15 +623,20 @@ object YouTubeNewPipeSource {
                             else -> it.height
                         }
                     }
-                    if (unverifiedFallback.isEmpty()) {
+                    if (unverifiedFallback.isEmpty() && ordered.isNotEmpty()) {
                         unverifiedFallback = ordered.take(6)
                     }
-                    val verifiedList = ordered.take(6).filter { cand ->
-                        probeStreamPlayable(cand.videoUrl) &&
+                    val verifiedList = mutableListOf<VideoQualityOption>()
+                    for (cand in ordered.take(3)) {
+                        val ok = probeStreamPlayable(cand.videoUrl) &&
                             (cand.isMuxed || cand.audioUrl.isBlank() || probeStreamPlayable(cand.audioUrl))
+                        if (ok) {
+                            verifiedList.add(cand)
+                            if (verifiedList.size >= 2) break
+                        }
                     }
                     verifiedList.forEach { v -> mergedVerified.putIfAbsent(v.height, v) }
-                    if (mergedVerified.keys.any { it >= 720 } && mergedVerified.size >= 2) {
+                    if (mergedVerified.isNotEmpty() && (mergedVerified.keys.any { it >= 480 } || mergedVerified.size >= 2)) {
                         break
                     }
                 }

@@ -299,12 +299,52 @@ class MusicPlayerActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(binding.mpRoot)
     }
 
+    private fun shortStyleBadge(id: String): String = when (id) {
+        "nothing_dots" -> "✦ Dots ▾"
+        "material_you" -> "✦ M3 ▾"
+        "vinyl_studio" -> "✦ Vinyl ▾"
+        "ember_glass" -> "✦ Cinema ▾"
+        "minimal_slate" -> "✦ Zen ▾"
+        "violet_halo" -> "✦ Halo ▾"
+        "lime_volt" -> "✦ Volt ▾"
+        else -> "✦ Glass ▾"
+    }
+
+    private fun openPlayerStyleStudio() {
+        DotWaveDialogs.showPlayerStyleStudioDialog(
+            ctx = this,
+            onStyleSelected = { picked ->
+                playerStyle = picked
+                applyPlayerStyleGeometry()
+                applyDynamicThemeBackground()
+                setStageMode(stageMode)
+            },
+            onSeekStyleSelected = { nextSeek ->
+                binding.mpSeekBar.seekStyle = nextSeek
+            }
+        )
+    }
+
     private fun applyPlayerStyleGeometry() {
         val dp = resources.displayMetrics.density
+        binding.mpStyleSwitcherPill.text = shortStyleBadge(playerStyle)
         binding.mpVinylDiscWrap.isVisible = playerStyle == "vinyl_studio" && stageMode == StageMode.ARTWORK
         binding.mpVoltInsightCard.isVisible = playerStyle == "lime_volt" && stageMode == StageMode.ARTWORK
         binding.mpSpectrumWaveform.isVisible = (playerStyle == "vinyl_studio" || playerStyle == "violet_halo") && stageMode == StageMode.ARTWORK
         binding.mpNothingDotMatrix.isVisible = playerStyle == "nothing_dots" && stageMode == StageMode.ARTWORK
+        binding.mpArtGlow.isVisible = playerStyle != "minimal_slate" && stageMode == StageMode.ARTWORK
+
+        val (playWdp, playHdp) = when (playerStyle) {
+            "material_you" -> 76 to 60
+            "vinyl_studio" -> 68 to 56
+            "minimal_slate" -> 58 to 58
+            "violet_halo" -> 66 to 66
+            else -> 62 to 62
+        }
+        binding.mpPlayPauseBtn.layoutParams = (binding.mpPlayPauseBtn.layoutParams).apply {
+            width = (playWdp * dp).toInt()
+            height = (playHdp * dp).toInt()
+        }
 
         when (playerStyle) {
             "vinyl_studio" -> {
@@ -454,10 +494,18 @@ class MusicPlayerActivity : AppCompatActivity() {
         if (idx >= 0 && idx != st.currentIndex) {
             opts.add("Remove from Queue" to { MusicPlayerController.removeFromQueue(idx) })
         }
-        AlertDialog.Builder(this)
-            .setTitle(tr.title)
-            .setItems(opts.map { it.first }.toTypedArray()) { _, which -> opts[which].second() }
-            .show()
+        val dlgOpts = opts.mapIndexed { idx, (label, _) ->
+            DotWaveDialogs.ChoiceOption(id = idx.toString(), title = label)
+        }
+        DotWaveDialogs.showSingleChoiceDialog(
+            ctx = this,
+            title = tr.title,
+            subtitle = tr.artist,
+            options = dlgOpts,
+            selectedId = ""
+        ) { chosen ->
+            chosen.id.toIntOrNull()?.let { opts.getOrNull(it)?.second?.invoke() }
+        }
     }
 
     private fun applyDynamicThemeBackground() {
@@ -598,6 +646,19 @@ class MusicPlayerActivity : AppCompatActivity() {
             MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 220 else 175), ColorUtils.setAlphaComponent(theme.strokeColor, 140), 14f, dp)
         }
         val partySt = PartyRoomManager.roomState.value
+        binding.mpStyleSwitcherPill.text = shortStyleBadge(playerStyle)
+        binding.mpStyleSwitcherPill.background = if (isVideoActive || isLyricsDarkScrim) {
+            MusicThemeManager.pillDrawable(Color.parseColor("#88000000"), ColorUtils.setAlphaComponent(theme.accentColor, 180), 15f, dp)
+        } else {
+            MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 28 else 42),
+                ColorUtils.setAlphaComponent(theme.accentColor, 175),
+                15f,
+                dp
+            )
+        }
+        binding.mpStyleSwitcherPill.setTextColor(primaryInk)
+
         binding.mpPartyBtn.text = if (partySt.active) "● #${partySt.roomCode}" else "✦ Party"
         binding.mpPartyBtn.background = if (partySt.active) {
             MusicThemeManager.ctaDrawable(theme, 15f, dp)
@@ -622,7 +683,38 @@ class MusicPlayerActivity : AppCompatActivity() {
                 cornerRadius = 26f * dp
                 setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#42FFFFFF"))
             }
-            isNothingDots -> MusicThemeManager.dotCardDrawable(theme, 22f, dp)
+            playerStyle == "ember_glass" -> null
+            isMinimalSlate -> GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = 16f * dp
+                setStroke((1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.strokeColor, 130))
+            }
+            isNothingDots -> MusicThemeManager.dotCardDrawable(theme, 20f, dp)
+            isVinylStudio -> GradientDrawable().apply {
+                setColor(if (theme.isLight) Color.parseColor("#FFFFFF") else Color.parseColor("#161922"))
+                cornerRadius = 16f * dp
+                setStroke((1.3f * dp).toInt().coerceAtLeast(1), theme.strokeColor)
+            }
+            isLimeVolt -> GradientDrawable().apply {
+                setColor(Color.parseColor("#EB0D1310"))
+                cornerRadius = 18f * dp
+                setStroke((1.4f * dp).toInt().coerceAtLeast(1), Color.parseColor("#C8F526"))
+            }
+            playerStyle == "violet_halo" -> GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, 0.20f), 225),
+                    ColorUtils.setAlphaComponent(theme.surfaceColor, 240)
+                )
+            ).apply {
+                cornerRadius = 32f * dp
+                setStroke((1.3f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.accentColor, 175))
+            }
+            isMaterial -> GradientDrawable().apply {
+                setColor(ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, if (theme.isLight) 0.14f else 0.22f))
+                cornerRadius = 34f * dp
+                setStroke((1.1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.accentColor, 105))
+            }
             else -> MusicThemeManager.cardDrawable(theme, 28f, dp)
         }
         binding.mpDeckAudioLabLabel.setTextColor(primaryInk)
@@ -778,12 +870,24 @@ class MusicPlayerActivity : AppCompatActivity() {
 
         val useWavyPlayPause = MusicThemeManager.isWavyPlayPause(this)
         val playBg = when {
-            isLimeVolt -> if (useWavyPlayPause) PolygonCookieDrawable(Color.parseColor("#C8F526"), sides = 12, indent = 0.075f)
-            else MusicThemeManager.pillDrawable(Color.parseColor("#C8F526"), Color.TRANSPARENT, 32f, dp)
-            isVinylStudio -> if (useWavyPlayPause) PolygonCookieDrawable(Color.parseColor("#111318"), sides = 12, indent = 0.075f)
-            else MusicThemeManager.pillDrawable(Color.parseColor("#111318"), Color.TRANSPARENT, 32f, dp)
-            playerStyle == "ember_glass" -> if (useWavyPlayPause) PolygonCookieDrawable(Color.WHITE, sides = 12, indent = 0.07f)
-            else MusicThemeManager.pillDrawable(Color.WHITE, Color.TRANSPARENT, 32f, dp)
+            isLimeVolt -> PolygonCookieDrawable(Color.parseColor("#C8F526"), sides = 10, indent = 0.08f)
+            isVinylStudio -> MusicThemeManager.pillDrawable(
+                Color.parseColor("#111318"),
+                ColorUtils.setAlphaComponent(theme.accentColor, 160),
+                16f,
+                dp
+            )
+            playerStyle == "ember_glass" -> MusicThemeManager.pillDrawable(
+                if (theme.isLight && !isVideoActive && !isLyricsDarkScrim) theme.primaryTextColor else Color.WHITE,
+                ColorUtils.setAlphaComponent(theme.strokeColor, 90),
+                32f,
+                dp
+            )
+            isMinimalSlate -> GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ColorUtils.setAlphaComponent(primaryInk, 18))
+                setStroke((1.6f * dp).toInt().coerceAtLeast(1), primaryInk)
+            }
             isNothingDots -> DotBorderDrawable(
                 fillColor = if (theme.isLight) Color.parseColor("#0A0A0C") else Color.WHITE,
                 dotStrokeColor = Color.parseColor("#D71921"),
@@ -792,29 +896,60 @@ class MusicPlayerActivity : AppCompatActivity() {
                 dotSizeDp = 2.2f,
                 dotGapDp = 3.8f
             )
-            else -> if (useWavyPlayPause) PolygonCookieDrawable(theme.accentColor, sides = 12, indent = 0.075f)
-            else MusicThemeManager.ctaDrawable(theme, 32f, dp)
+            isMaterial -> if (useWavyPlayPause) PolygonCookieDrawable(theme.accentColor, sides = 12, indent = 0.07f)
+            else MusicThemeManager.ctaDrawable(theme, 30f, dp)
+            playerStyle == "violet_halo" -> GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(theme.accentColor, theme.accentEndColor)
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke((2f * dp).toInt().coerceAtLeast(1), Color.parseColor("#88FFFFFF"))
+            }
+            else -> GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    ColorUtils.blendARGB(theme.accentColor, Color.WHITE, 0.20f),
+                    theme.accentColor
+                )
+            ).apply {
+                shape = GradientDrawable.OVAL
+                setStroke((1.5f * dp).toInt().coerceAtLeast(1), Color.parseColor("#99FFFFFF"))
+            }
         }
         binding.mpPlayPauseBtn.background = null
         binding.mpPlayPauseBg.background = playBg
         binding.mpPlayPauseIcon.imageTintList = ColorStateList.valueOf(
             when {
                 isNothingDots -> if (theme.isLight) Color.WHITE else Color.BLACK
-                isLimeVolt || playerStyle == "ember_glass" -> Color.BLACK
+                isLimeVolt -> Color.BLACK
+                playerStyle == "ember_glass" -> if (theme.isLight && !isVideoActive && !isLyricsDarkScrim) Color.WHITE else Color.BLACK
                 isVinylStudio -> Color.WHITE
+                isMinimalSlate -> primaryInk
                 else -> MusicThemeManager.ctaTextColor(theme)
             }
         )
 
-        binding.mpPrevBtn.imageTintList = ColorStateList.valueOf(primaryInk)
-        binding.mpNextBtn.imageTintList = ColorStateList.valueOf(primaryInk)
-        if (isNothingDots) {
-            binding.mpPrevBtn.background = DotBorderDrawable(Color.TRANSPARENT, theme.strokeColor, 22f, dp, 1.5f, 3.2f)
-            binding.mpNextBtn.background = DotBorderDrawable(Color.TRANSPARENT, theme.strokeColor, 22f, dp, 1.5f, 3.2f)
-        } else {
-            binding.mpPrevBtn.background = null
-            binding.mpNextBtn.background = null
+        val transportInk = if (isLimeVolt) Color.parseColor("#C8F526") else primaryInk
+        binding.mpPrevBtn.imageTintList = ColorStateList.valueOf(transportInk)
+        binding.mpNextBtn.imageTintList = ColorStateList.valueOf(transportInk)
+        val (prevBg, nextBg) = when {
+            isNothingDots -> DotBorderDrawable(Color.TRANSPARENT, theme.strokeColor, 22f, dp, 1.5f, 3.2f) to
+                DotBorderDrawable(Color.TRANSPARENT, theme.strokeColor, 22f, dp, 1.5f, 3.2f)
+            isMaterial -> MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(theme.accentColor, 34), Color.TRANSPARENT, 15f, dp) to
+                MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(theme.accentColor, 34), Color.TRANSPARENT, 15f, dp)
+            isVinylStudio -> MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp) to
+                MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
+            isLimeVolt -> MusicThemeManager.pillDrawable(Color.parseColor("#18211C"), Color.parseColor("#55C8F526"), 12f, dp) to
+                MusicThemeManager.pillDrawable(Color.parseColor("#18211C"), Color.parseColor("#55C8F526"), 12f, dp)
+            playerStyle == "violet_halo" -> MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(theme.accentColor, 28), ColorUtils.setAlphaComponent(theme.accentColor, 145), 23f, dp) to
+                MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(theme.accentColor, 28), ColorUtils.setAlphaComponent(theme.accentColor, 145), 23f, dp)
+            isLiquidStyle -> MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(Color.WHITE, if (theme.isLight) 170 else 28), Color.parseColor("#52FFFFFF"), 23f, dp) to
+                MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(Color.WHITE, if (theme.isLight) 170 else 28), Color.parseColor("#52FFFFFF"), 23f, dp)
+            else -> null to null
         }
+        binding.mpPrevBtn.background = prevBg
+        binding.mpNextBtn.background = nextBg
+
         binding.mpSeekBar.seekStyle = when {
             isNothingDots -> "nothing_dots"
             playerStyle == "ember_glass" || isMinimalSlate -> "apple_bar"
@@ -822,7 +957,22 @@ class MusicPlayerActivity : AppCompatActivity() {
             playerStyle == "violet_halo" || isLimeVolt || isMaterial -> "m3_wavy"
             else -> MusicThemeManager.getSeekBarStyle(this)
         }
-        binding.mpBottomActionsBar.background = null
+        binding.mpBottomActionsBar.background = when {
+            isMaterial -> MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 24 else 32),
+                Color.TRANSPARENT,
+                20f,
+                dp
+            )
+            isLiquidStyle -> MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(Color.WHITE, if (theme.isLight) 150 else 22),
+                Color.parseColor("#44FFFFFF"),
+                20f,
+                dp
+            )
+            isVinylStudio -> MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
+            else -> null
+        }
 
         binding.mpLyricsFrame.background = null
         binding.mpSeekBar.activeColor = if (isVinylStudio) Color.parseColor("#111318") else theme.accentColor
@@ -901,6 +1051,11 @@ class MusicPlayerActivity : AppCompatActivity() {
         }
         binding.mpDeckAudioLabLabel.setTextColor(Color.WHITE)
         val partyOn = PartyRoomManager.roomState.value.active
+        binding.mpStyleSwitcherPill.text = shortStyleBadge(playerStyle)
+        binding.mpStyleSwitcherPill.background = MusicThemeManager.pillDrawable(
+            Color.parseColor("#88000000"), ColorUtils.setAlphaComponent(theme.accentColor, 185), 15f, dp
+        )
+        binding.mpStyleSwitcherPill.setTextColor(Color.WHITE)
         binding.mpPartyBtn.background = if (partyOn) {
             MusicThemeManager.ctaDrawable(theme, 15f, dp)
         } else {
@@ -1235,6 +1390,11 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpCenterToolPill.setOnClickListener {
             MusicHaptics.tick(it)
             MusicAudioFx.showSheet(this)
+        }
+        binding.mpStyleSwitcherPill.setOnClickListener {
+            MusicHaptics.confirm(it)
+            animateTapBounce(it)
+            openPlayerStyleStudio()
         }
         binding.mpPartyBtn.setOnClickListener {
             MusicHaptics.confirm(it)
@@ -2119,36 +2279,27 @@ class MusicPlayerActivity : AppCompatActivity() {
         actions.addAll(listOf(
             "Now Playing Layout (${layoutStyleLabel(playerStyle)})" to {
                 dialog.dismiss()
-                val items = MusicThemeManager.nowPlayingStyles
-                AlertDialog.Builder(this)
-                    .setTitle("Choose Now Playing Layout")
-                    .setItems(items.map { it.second }.toTypedArray()) { _, which ->
-                        val picked = items[which].first
-                        MusicThemeManager.setPlayerStyle(this, picked)
-                        playerStyle = picked
-                        applyPlayerStyleGeometry()
-                        applyDynamicThemeBackground()
-                        setStageMode(stageMode)
-                    }
-                    .show()
+                openPlayerStyleStudio()
             },
             "Lyrics Display Style (${lyricsStyleLabel(MusicThemeManager.getLyricsStyle(this))})" to {
                 dialog.dismiss()
                 val items = MusicThemeManager.lyricsStyles
-                AlertDialog.Builder(this)
-                    .setTitle("Choose Lyrics Style")
-                    .setItems(items.map { it.second }.toTypedArray()) { _, which ->
-                        val picked = items[which]
-                        MusicThemeManager.setLyricsStyle(this, picked.first)
-                        binding.mpLyricsStylePill.text = "${picked.second} ▾"
-                        loadedLyricsTrackId = ""
-                        if (stageMode == StageMode.LYRICS) {
-                            MusicPlayerController.state.value.currentTrack?.let { loadLyricsFor(it) }
-                        } else {
-                            setStageMode(StageMode.LYRICS)
-                        }
+                DotWaveDialogs.showSingleChoiceDialog(
+                    ctx = this,
+                    title = "Choose Lyrics Style",
+                    subtitle = "Synchronized lyrics typography",
+                    options = items.map { DotWaveDialogs.ChoiceOption(it.first, it.second) },
+                    selectedId = MusicThemeManager.getLyricsStyle(this)
+                ) { picked ->
+                    MusicThemeManager.setLyricsStyle(this, picked.id)
+                    binding.mpLyricsStylePill.text = "${picked.title} ▾"
+                    loadedLyricsTrackId = ""
+                    if (stageMode == StageMode.LYRICS) {
+                        MusicPlayerController.state.value.currentTrack?.let { loadLyricsFor(it) }
+                    } else {
+                        setStageMode(StageMode.LYRICS)
                     }
-                    .show()
+                }
             },
             "Audio Stream Quality" to { dialog.dismiss(); showQualityDialog() },
             "Audio Lab • Equalizer & Loudness" to { dialog.dismiss(); MusicAudioFx.showSheet(this) },
@@ -3091,14 +3242,21 @@ class MusicPlayerActivity : AppCompatActivity() {
         val opts = MusicPlayerController.state.value.videoOptions
         val tr = MusicPlayerController.state.value.currentTrack ?: return
         if (opts.isEmpty()) return
-        AlertDialog.Builder(this)
-            .setTitle("Music Video Quality")
-            .setItems(opts.map { it.label }.toTypedArray()) { _, idx ->
-                val picked = opts[idx]
+        DotWaveDialogs.showSingleChoiceDialog(
+            ctx = this,
+            title = "Music Video Quality",
+            subtitle = tr.title,
+            options = opts.mapIndexed { idx, opt ->
+                DotWaveDialogs.ChoiceOption(idx.toString(), opt.label)
+            },
+            selectedId = ""
+        ) { chosen ->
+            chosen.id.toIntOrNull()?.let { idx ->
+                val picked = opts.getOrNull(idx) ?: return@let
                 val pos = videoPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
                 startVideoStream(opts, tr.title, pos, picked)
             }
-            .show()
+        }
     }
 
     private fun exitVideoMode(resumeAudio: Boolean) {

@@ -123,36 +123,38 @@ object MusicRepository {
                     .forEach { dynamicNames.add(it) }
             }
         }
-        // 3) Safety fallback only if live network is completely empty
-        val targetNames = dynamicNames.take(18).ifEmpty { featuredArtistNames.take(12) }
+        // 3) Cap & batch concurrent artist lookups (4 at a time) so active song playback never starves for sockets
+        val targetNames = dynamicNames.take(10).ifEmpty { featuredArtistNames.take(8) }
         val artists = coroutineScope {
-            targetNames.map { name ->
-                async {
-                    val primary = runCatching {
-                        val url = "$SAAVN_BASE?__call=search.getArtistResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&q=${enc(name)}&n=1&p=1"
-                        val raw = getJsonString(url) ?: return@runCatching null
-                        val arr = JSONObject(raw).optJSONArray("results") ?: return@runCatching null
-                        val obj = arr.optJSONObject(0) ?: return@runCatching null
-                        val id = obj.optString("id", "").trim()
-                        val aName = decodeEntities(obj.optString("name", name)).trim().ifBlank { name }
-                        val rawImg = obj.optString("image", "")
-                        val img = if (rawImg.contains("default", true)) "" else highResImage(rawImg)
-                        MusicArtist(id = id.ifBlank { name }, name = aName, imageUrl = img)
-                    }.getOrNull() ?: MusicArtist(id = name, name = name, imageUrl = "")
+            targetNames.chunked(4).flatMap { batch ->
+                batch.map { name ->
+                    async {
+                        val primary = runCatching {
+                            val url = "$SAAVN_BASE?__call=search.getArtistResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&q=${enc(name)}&n=1&p=1"
+                            val raw = getJsonString(url) ?: return@runCatching null
+                            val arr = JSONObject(raw).optJSONArray("results") ?: return@runCatching null
+                            val obj = arr.optJSONObject(0) ?: return@runCatching null
+                            val id = obj.optString("id", "").trim()
+                            val aName = decodeEntities(obj.optString("name", name)).trim().ifBlank { name }
+                            val rawImg = obj.optString("image", "")
+                            val img = if (rawImg.contains("default", true)) "" else highResImage(rawImg)
+                            MusicArtist(id = id.ifBlank { name }, name = aName, imageUrl = img)
+                        }.getOrNull() ?: MusicArtist(id = name, name = name, imageUrl = "")
 
-                    if (primary.imageUrl.isNotBlank()) {
-                        primary
-                    } else {
-                        val fallbackImg = seedTracks.firstOrNull {
-                            it.artist.contains(name, true) && it.imageUrl.isNotBlank()
-                        }?.imageUrl ?: runCatching {
-                            searchTracksInternal(name, 2).firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
-                                ?: searchAppleCatalogInternal(name, 2).firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
-                        }.getOrNull().orEmpty()
-                        primary.copy(imageUrl = fallbackImg)
+                        if (primary.imageUrl.isNotBlank()) {
+                            primary
+                        } else {
+                            val fallbackImg = seedTracks.firstOrNull {
+                                it.artist.contains(name, true) && it.imageUrl.isNotBlank()
+                            }?.imageUrl ?: runCatching {
+                                searchTracksInternal(name, 2).firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
+                                    ?: searchAppleCatalogInternal(name, 2).firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
+                            }.getOrNull().orEmpty()
+                            primary.copy(imageUrl = fallbackImg)
+                        }
                     }
-                }
-            }.map { it.await() }
+                }.map { it.await() }
+            }
         }.filter { it.name.isNotBlank() }.distinctBy { it.name.lowercase() }
         if (artists.count { it.imageUrl.isNotBlank() } >= 6) cachedArtists = artists
         artists

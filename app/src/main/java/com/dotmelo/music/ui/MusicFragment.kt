@@ -465,7 +465,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val showDiscoverFull = isDiscover && !inlineDetailActive
         val showVideosSection = showDiscoverFull && homeVideos.isNotEmpty() && homeCategory != "music"
 
-        binding.btnMusicTopSearch.isVisible = !isSearch
+        binding.btnMusicTopSearch.isVisible = false
+        binding.btnPartyMode.isVisible = false
+        binding.btnUserProfile.isVisible = false
         binding.btnRandomMix.isVisible = false
         binding.musicPlatformScroll.isVisible = false
         binding.musicSearchBox.isVisible = isSearch
@@ -519,14 +521,20 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
 
     private fun applyInsets() {
         val dp = resources.displayMetrics.density
-        ViewCompat.setOnApplyWindowInsetsListener(binding.musicRoot) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.musicContainerRoot) { _, insets ->
             val top = insets.getInsets(
                 WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
             ).top
             val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            v.setPadding(
+            binding.musicPinnedHeaderWrap.setPadding(
                 (16 * dp).toInt(),
-                top + (8 * dp).toInt(),
+                top + (6 * dp).toInt(),
+                (16 * dp).toInt(),
+                (6 * dp).toInt()
+            )
+            binding.musicRoot.setPadding(
+                (16 * dp).toInt(),
+                (8 * dp).toInt(),
                 (16 * dp).toInt(),
                 bottom + (176 * dp).toInt()
             )
@@ -540,7 +548,12 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val theme = MusicThemeManager.current(ctx)
         val dp = resources.displayMetrics.density
 
-        binding.musicScroll.background = MusicThemeManager.screenBackgroundDrawable(theme)
+        binding.musicContainerRoot.background = MusicThemeManager.screenBackgroundDrawable(theme)
+        binding.musicScroll.background = null
+        binding.musicPinnedHeaderWrap.setBackgroundColor(
+            ColorUtils.setAlphaComponent(theme.bgTopColor, if (theme.isGlass) 216 else 244)
+        )
+        binding.musicHeaderDivider.setBackgroundColor(theme.strokeColor)
         binding.musicHomeConsoleCard.isVisible = activeSection == "discover" && !inlineDetailActive && theme.isNothingMono
         binding.musicHomeConsoleCard.background = if (theme.isNothingMono) {
             MusicThemeManager.dotCardDrawable(theme, 20f, dp, highlighted = MusicPlayerController.state.value.isPlaying)
@@ -573,24 +586,27 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             if (MusicPlayerController.state.value.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow_solid
         )
 
-        binding.btnThemeToggle.text = if (theme.isLight) "○ LIGHT" else "● DARK"
+        binding.btnThemeToggle.text = if (theme.isLight) "✦ Theme • Light" else "✦ Theme • Dark"
         binding.btnThemeToggle.setTextColor(theme.primaryTextColor)
         binding.btnThemeToggle.typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
         binding.btnThemeToggle.background = if (theme.isNothingMono) {
             DotBorderDrawable(
                 fillColor = theme.surfaceColor,
                 dotStrokeColor = Color.parseColor("#D71921"),
-                radiusDp = 16f,
+                radiusDp = 18f,
                 density = dp,
                 dotSizeDp = 1.4f,
                 dotGapDp = 3.2f
             )
         } else {
-            MusicThemeManager.cardDrawable(theme, 16f, dp)
+            MusicThemeManager.cardDrawable(theme, 18f, dp)
         }
 
         val partySt = PartyRoomManager.roomState.value
-        binding.btnPartyMode.text = if (partySt.active) {
+        binding.btnPartyMode.isVisible = false
+        binding.btnMusicTopSearch.isVisible = false
+        binding.btnUserProfile.isVisible = false
+        binding.musicHomePartyBtn.text = if (partySt.active) {
             if (partySt.isHost && partySt.pendingRequests.isNotEmpty()) {
                 "● #${partySt.roomCode} (${partySt.pendingRequests.size})"
             } else {
@@ -599,11 +615,16 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         } else {
             "✦ Party"
         }
-        binding.btnPartyMode.setTextColor(if (partySt.active) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
-        binding.btnPartyMode.background = if (partySt.active) {
-            MusicThemeManager.ctaDrawable(theme, 16f, dp)
+        binding.musicHomePartyBtn.setTextColor(if (partySt.active) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
+        binding.musicHomePartyBtn.background = if (partySt.active) {
+            MusicThemeManager.ctaDrawable(theme, 17f, dp)
         } else {
-            MusicThemeManager.cardDrawable(theme, 16f, dp)
+            MusicThemeManager.pillDrawable(
+                theme.elevatedColor,
+                ColorUtils.setAlphaComponent(theme.strokeColor, 200),
+                17f,
+                dp
+            )
         }
 
         updateHeaderForSection()
@@ -3697,15 +3718,16 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 Toast.makeText(ctx, "No offline songs to clear", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            AlertDialog.Builder(ctx)
-                .setTitle("Clear Offline Audio?")
-                .setMessage("Remove all ${audioItems.size} downloaded songs from device storage?")
-                .setPositiveButton("Clear All") { _, _ ->
-                    audioItems.forEach { OfflineDownloadManager.cancelOrDelete(ctx, it.id) }
-                    showDownloadsTracks()
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
+            DotWaveDialogs.showConfirmDialog(
+                ctx = ctx,
+                title = "Clear Offline Audio?",
+                message = "Remove all ${audioItems.size} downloaded songs from device storage?",
+                confirmLabel = "Clear All",
+                isDestructive = true
+            ) {
+                audioItems.forEach { OfflineDownloadManager.cancelOrDelete(ctx, it.id) }
+                showDownloadsTracks()
+            }
         }
         binding.musicDlSegVault.setOnClickListener {
             MusicHaptics.tick(it)
@@ -3750,6 +3772,11 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 MusicPlayerController.playQueue(requireContext(), visibleTracks, 0)
                 NowPlayingSheet.show(requireContext(), viewLifecycleOwner)
             }
+        }
+        binding.musicHomePartyBtn.setOnClickListener { v ->
+            MusicHaptics.confirm(v)
+            val ctx = context ?: return@setOnClickListener
+            PartyDialogs.showPartySheet(ctx, viewLifecycleOwner)
         }
         binding.musicRandomMixBtn.setOnClickListener {
             MusicHaptics.confirm(it)
@@ -3889,6 +3916,29 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.btnThemeToggle.setOnClickListener { v ->
             MusicHaptics.confirm(v)
             val ctx = context ?: return@setOnClickListener
+            DotWaveDialogs.showThemeQuickStudioDialog(
+                ctx = ctx,
+                onThemeChanged = {
+                    themeAdaptersDirty = true
+                    applyMusicThemeEverywhere()
+                    if (activeSection == "settings") setupMusicSettingsUi()
+                },
+                onOpenPlayerPreview = {
+                    val st = MusicPlayerController.state.value
+                    if (st.currentTrack != null) {
+                        NowPlayingSheet.show(ctx, viewLifecycleOwner)
+                    } else if (visibleTracks.isNotEmpty()) {
+                        MusicPlayerController.playQueue(ctx, visibleTracks, 0)
+                        NowPlayingSheet.show(ctx, viewLifecycleOwner)
+                    } else {
+                        Toast.makeText(ctx, "Player UI saved — play any song to preview", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+        }
+        binding.btnThemeToggle.setOnLongClickListener { v ->
+            MusicHaptics.confirm(v)
+            val ctx = context ?: return@setOnLongClickListener true
             MusicThemeManager.toggleNothingDarkLight(ctx)
             themeAdaptersDirty = true
             applyThemeStyles()
@@ -3904,6 +3954,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             videoAdapter.notifyDataSetChanged()
             trackAdapter.notifyDataSetChanged()
             (activity as? MainActivity)?.applyThemeChrome()
+            true
         }
         binding.musicConsolePrev.setOnClickListener {
             MusicHaptics.click(it)
@@ -3977,7 +4028,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 val ctx = context ?: return@collectLatest
                 if (_binding == null) return@collectLatest
                 val theme = MusicThemeManager.current(ctx)
-                binding.btnPartyMode.text = if (partySt.active) {
+                val dp = resources.displayMetrics.density
+                binding.musicHomePartyBtn.text = if (partySt.active) {
                     if (partySt.isHost && partySt.pendingRequests.isNotEmpty()) {
                         "● #${partySt.roomCode} (${partySt.pendingRequests.size})"
                     } else {
@@ -3986,11 +4038,16 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 } else {
                     "✦ Party"
                 }
-                binding.btnPartyMode.setTextColor(if (partySt.active) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
-                binding.btnPartyMode.background = if (partySt.active) {
-                    MusicThemeManager.ctaDrawable(theme, 16f, resources.displayMetrics.density)
+                binding.musicHomePartyBtn.setTextColor(if (partySt.active) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
+                binding.musicHomePartyBtn.background = if (partySt.active) {
+                    MusicThemeManager.ctaDrawable(theme, 17f, dp)
                 } else {
-                    MusicThemeManager.cardDrawable(theme, 16f, resources.displayMetrics.density)
+                    MusicThemeManager.pillDrawable(
+                        theme.elevatedColor,
+                        ColorUtils.setAlphaComponent(theme.strokeColor, 200),
+                        17f,
+                        dp
+                    )
                 }
             }
         }

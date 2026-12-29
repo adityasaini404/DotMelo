@@ -215,17 +215,17 @@ object MusicPlayerController {
                 .setHttpRequestHeaders(dataSpec.httpRequestHeaders + headers)
                 .build()
         }
-        val chunkedHttp = YouTubeChunkedDataSource.Factory(resolvingHttp, 2L * 1024L * 1024L)
+        val chunkedHttp = YouTubeChunkedDataSource.Factory(resolvingHttp, 393_216L)
         val cachedFactory = PlayerMediaCache.wrapDataSourceFactory(app, DefaultDataSource.Factory(app, chunkedHttp))
         val mediaSourceFactory = DefaultMediaSourceFactory(cachedFactory)
             .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                30_000,   // min buffer 30s — avoids idle NAT drops at ~60s on mobile networks
-                120_000,  // max buffer 2m for uninterrupted YouTube & JioSaavn playback
-                800,      // snappy playback start
-                1_500     // quick recovery after brief network dip
+                20_000,   // min buffer 20s — light on mobile radio & keeps TCP alive
+                90_000,   // max buffer 90s for uninterrupted YouTube & JioSaavn playback
+                450,      // instant snappy playback start
+                1_100     // quick recovery after brief network dip
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
@@ -608,6 +608,7 @@ object MusicPlayerController {
         }
         _state.value = _state.value.copy(isVideoSearching = true)
         videoProbeJob = scope.launch(Dispatchers.IO) {
+            if (!forceProbe) kotlinx.coroutines.delay(700L)
             if (playbackGeneration.get() != gen || _state.value.currentTrack?.id != track.id) return@launch
             val streams = runCatching {
                 YouTubeNewPipeSource.resolvePlayableVideoForTrack(

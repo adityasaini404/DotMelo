@@ -56,9 +56,9 @@ class YouTubeChunkedDataSource(
 
         val mimeParam = dataSpec.uri.getQueryParameter("mime").orEmpty().lowercase()
         activeChunkLimit = when {
-            mimeParam.contains("audio") -> maxOf(maxChunkBytes, 2L * 1024L * 1024L)
-            mimeParam.contains("video") -> maxOf(maxChunkBytes, 4L * 1024L * 1024L)
-            else -> maxOf(maxChunkBytes, 2L * 1024L * 1024L)
+            mimeParam.contains("audio") -> minOf(maxChunkBytes, 393_216L).coerceAtLeast(262_144L)
+            mimeParam.contains("video") -> maxOf(maxChunkBytes, 2L * 1024L * 1024L)
+            else -> minOf(maxChunkBytes, 524_288L).coerceAtLeast(393_216L)
         }
 
         passthrough = false
@@ -95,7 +95,7 @@ class YouTubeChunkedDataSource(
         if (length == 0) return 0
 
         var lastError: IOException? = null
-        val delaysMs = longArrayOf(0L, 60L, 180L, 420L, 900L, 1_500L)
+        val delaysMs = longArrayOf(0L, 45L, 130L, 320L, 700L)
         for (attempt in delaysMs.indices) {
             if (bytesRemaining <= 0L) return C.RESULT_END_OF_INPUT
             if (delaysMs[attempt] > 0L) {
