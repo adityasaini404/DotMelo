@@ -49,6 +49,7 @@
         <span class="mobile-brand"><img src="icon.png" alt="DotMelo" /><span class="mono">DOTMELO</span></span>
         <span id="topRoutePill" class="top-route-pill">HOME</span>
         <div class="pill-row">
+          <button id="accountBtn" class="btn account-pill-btn" type="button"><span id="accountAvatarDot" class="avatar-dot-sm">D</span><span id="accountNameLabel">Guest</span></button>
           <select id="familySelect" class="btn" aria-label="Theme Family">
             <option value="dotmatrix">DotMatrix</option>
             <option value="material">Material UI</option>
@@ -84,13 +85,13 @@
         <section id="viewHome" class="spa-view">
           <div class="hero-banner">
             <div>
-              <span class="badge">DOTMELO v1.2.0 • UNIFIED MUSIC SPA &amp; ANDROID</span>
+              <span id="heroGreetingBadge" class="badge">DOTMELO v1.2.0 • UNIFIED MUSIC SPA &amp; ANDROID</span>
               <h1>Pure <span>Dot-Matrix</span> Music &amp; Party Studio.</h1>
-              <p>Stream full official tracks, switch into synced HD Video, invite friends to 4-digit Live Audio Parties, or install the Ad-Free Android APK.</p>
+              <p>Stream full official tracks, switch into synced HD Video, invite friends to millisecond-locked Parties, or install the Ad-Free Android APK.</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
                 <button class="btn primary" data-route="party" type="button">🎉 Open Party Studio</button>
                 <button class="btn" data-route="downloads" type="button">⬇ Android APK v1.2.0</button>
-                <button class="btn" data-route="showcase" type="button">✨ Screens &amp; Features</button>
+                <button id="heroAccountCta" class="btn" type="button">🔐 Profile &amp; Vault</button>
               </div>
               <div class="hero-party-bar">
                 <span class="mono" style="font-size:0.71rem;color:var(--accent);font-weight:700;">PARTY</span>
@@ -98,9 +99,19 @@
                 <button id="heroJoinBtn" class="btn primary" style="padding:6px 13px;" type="button">Join Live ↗</button>
               </div>
             </div>
-            <div class="hero-right-preview">
-              <img src="screenshots/home.jpg" alt="DotMelo Android" data-route="showcase" />
-              <span class="mono" style="font-size:0.71rem;color:var(--muted);">Tap to tour App Screens</span>
+            <div id="heroDynamicCard" class="hero-dynamic-card" title="Tap to play spotlight track">
+              <div class="hero-dyn-art-wrap">
+                <img id="heroDynamicArt" src="icon-192.png" alt="Dynamic HD Spotlight" />
+                <span id="heroDynamicLed" class="hero-dyn-badge mono">● HD SPOTLIGHT</span>
+              </div>
+              <div class="hero-dyn-meta">
+                <strong id="heroDynamicTitle">DotMelo HD Studio</strong>
+                <span id="heroDynamicArtist">Tap to spin live track</span>
+              </div>
+              <div class="hero-dyn-footer">
+                <span class="badge">320K / HD</span>
+                <button id="heroSpinBtn" class="btn primary" style="padding:5px 12px;font-size:0.74rem;" type="button">▶ Spin</button>
+              </div>
             </div>
           </div>
 
@@ -182,111 +193,144 @@
           </div>
         </section>
 
-        <!-- VIEW 3: PARTY STUDIO (EMBEDDED PLAYER + FULL PLAYLIST SYNC + WEBRTC LIVE AUDIO + COMPACT CHAT) -->
+        <!-- VIEW 3: PARTY STUDIO (SPACIOUS 2-COLUMN DESKTOP / CLEAN STACKED MOBILE + WHATSAPP/TELEGRAM CHAT) -->
         <section id="viewParty" class="spa-view">
           <div class="card party-studio-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div>
-                <h2 style="font-size:1.2rem;">✦ Listening Party Studio</h2>
-                <p style="font-size:0.78rem;color:var(--muted);">Sync entire playlists, talk via Live Audio &amp; chat together across Android &amp; Browser.</p>
+                <h2 style="font-size:1.25rem;">✦ Listening Party Studio</h2>
+                <p style="font-size:0.8rem;color:var(--muted);">Millisecond clock lock, Host approval / Auto-DJ, Live Audio &amp; WhatsApp/Telegram-style live chat.</p>
               </div>
-              <span id="partyStatusBadge" class="badge">OFFLINE</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span id="pSyncRttPill" class="badge hidden">LOCKED</span>
+                <span id="partyStatusBadge" class="badge">OFFLINE</span>
+              </div>
             </div>
 
-            <div id="partySetup" style="margin-top:12px;">
-              <div class="party-row">
-                <input id="nickInput" type="text" placeholder="Your nickname (e.g. Aditya)" maxlength="18" />
-                <button id="hostPartyBtn" class="btn primary" type="button">Host 4-Digit Party</button>
+            <div id="partySetup" class="party-setup-grid">
+              <div class="party-setup-box">
+                <span class="mono" style="font-size:0.7rem;color:var(--accent);font-weight:700;">HOST A NEW PARTY</span>
+                <h3 style="font-size:1rem;margin:4px 0 6px;">Create 4-Digit Room</h3>
+                <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">Broadcast your exact song &amp; playlist to Android phones and laptops in lockstep.</p>
+                <div class="party-row" style="margin-top:0;">
+                  <input id="nickInput" type="text" placeholder="Your display name" maxlength="18" />
+                  <button id="hostPartyBtn" class="btn primary" type="button">Create Room</button>
+                </div>
               </div>
-              <div class="party-row">
-                <input id="codeInput" class="mono" type="text" placeholder="Enter 4-digit room code (e.g. 4829)" maxlength="4" inputmode="numeric" />
-                <button id="joinPartyBtn" class="btn" type="button">Join Room</button>
+              <div class="party-setup-box">
+                <span class="mono" style="font-size:0.7rem;color:var(--accent);font-weight:700;">JOIN WITH CODE</span>
+                <h3 style="font-size:1rem;margin:4px 0 6px;">Enter Friend's 4-Digit Code</h3>
+                <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">Suggest tracks, chat live, and sync within milliseconds.</p>
+                <div class="party-row" style="margin-top:0;">
+                  <input id="codeInput" class="mono" type="text" placeholder="e.g. 4829" maxlength="4" inputmode="numeric" />
+                  <button id="joinPartyBtn" class="btn primary" type="button">Join Live</button>
+                </div>
               </div>
             </div>
 
             <div id="partyActive" class="hidden">
               <div class="party-strip-top">
-                <strong id="partyCodeDisplay" class="mono" style="color:var(--accent);font-size:1rem;">#4829</strong>
-                <span id="partyMembersText" style="font-size:0.76rem;color:var(--muted);">1 online</span>
-                <button id="copyInviteBtn" class="btn" style="padding:5px 10px;font-size:0.72rem;margin-left:auto;" type="button">↗ Copy Invite</button>
-                <button id="leavePartyBtn" class="btn danger" style="padding:5px 10px;font-size:0.72rem;" type="button">Leave</button>
+                <strong id="partyCodeDisplay" class="mono" style="color:var(--accent);font-size:1.05rem;">#4829</strong>
+                <span id="partyMembersText" style="font-size:0.78rem;color:var(--muted);">1 online</span>
+                <div style="margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <button id="pAutoApproveBtn" class="btn hidden" style="padding:5px 10px;font-size:0.72rem;" type="button">🛡 Approve</button>
+                  <button id="copyInviteBtn" class="btn" style="padding:5px 11px;font-size:0.72rem;" type="button">↗ Copy Invite</button>
+                  <button id="leavePartyBtn" class="btn danger" style="padding:5px 11px;font-size:0.72rem;" type="button">Leave</button>
+                </div>
               </div>
 
-              <!-- Embedded Live Player inside Party -->
-              <div class="party-mini-player">
-                <div class="party-mini-top">
-                  <img id="pPlayerArt" src="icon.png" alt="Party Song" />
-                  <div class="track-meta" style="flex:1;min-width:0;">
-                    <span id="pPlayerStatus" class="mono" style="font-size:0.66rem;color:var(--accent);font-weight:700;">● LIVE SYNCED PLAYER</span>
-                    <strong id="pPlayerTitle" style="font-size:0.96rem;">Pick any track to play</strong>
-                    <span id="pPlayerArtist" style="font-size:0.76rem;color:var(--muted);">Full playlist syncs automatically</span>
+              <div class="party-grid">
+                <!-- Left Column: Spacious Synced Player + Live Mic Bar -->
+                <div class="party-left-col">
+                  <div class="party-mini-player">
+                    <div class="party-mini-top">
+                      <img id="pPlayerArt" src="icon.png" alt="Party Song" />
+                      <div class="track-meta" style="flex:1;min-width:0;">
+                        <span id="pPlayerStatus" class="mono" style="font-size:0.68rem;color:var(--accent);font-weight:700;">● LIVE SYNCED PLAYER</span>
+                        <strong id="pPlayerTitle" style="font-size:1rem;">Pick any track to play</strong>
+                        <span id="pPlayerArtist" style="font-size:0.78rem;color:var(--muted);">Full playlist syncs automatically</span>
+                      </div>
+                      <button id="pResyncBtn" class="btn primary hidden" style="padding:6px 12px;font-size:0.74rem;" type="button">↻ Exact Sync</button>
+                    </div>
+                    <div class="seek-row" style="margin-top:12px;">
+                      <span id="pCurTime">0:00</span>
+                      <input id="pSeekRange" type="range" min="0" max="1000" value="0" />
+                      <span id="pTotTime">0:00</span>
+                    </div>
+                    <div id="pHostCtrls" class="ctrl-btns" style="margin-top:10px;">
+                      <button id="pShuffleBtn" class="btn" style="padding:6px 12px;font-size:0.75rem;" type="button">⇄ Shuffle</button>
+                      <button id="pPrevBtn" class="btn" style="padding:6px 12px;font-size:0.84rem;" type="button">⏮</button>
+                      <button id="pPlayBtn" class="btn primary" style="padding:7px 20px;font-size:0.84rem;" type="button">▶ Play</button>
+                      <button id="pNextBtn" class="btn" style="padding:6px 12px;font-size:0.84rem;" type="button">⏭</button>
+                    </div>
                   </div>
-                  <button id="pResyncBtn" class="btn primary hidden" style="padding:6px 11px;font-size:0.73rem;" type="button">↻ Sync</button>
-                </div>
-                <div class="seek-row" style="margin-top:8px;">
-                  <span id="pCurTime">0:00</span>
-                  <input id="pSeekRange" type="range" min="0" max="1000" value="0" />
-                  <span id="pTotTime">0:00</span>
-                </div>
-                <div id="pHostCtrls" class="ctrl-btns" style="margin-top:7px;">
-                  <button id="pShuffleBtn" class="btn" style="padding:5px 11px;font-size:0.74rem;" type="button">⇄ Shuffle</button>
-                  <button id="pPrevBtn" class="btn" style="padding:5px 11px;font-size:0.82rem;" type="button">⏮</button>
-                  <button id="pPlayBtn" class="btn primary" style="padding:6px 16px;font-size:0.8rem;" type="button">▶ Play</button>
-                  <button id="pNextBtn" class="btn" style="padding:5px 11px;font-size:0.82rem;" type="button">⏭</button>
-                </div>
-              </div>
 
-              <!-- Host-Controlled Live WebRTC Audio Bar -->
-              <div class="party-live-audio">
-                <span id="liveAudioLabel" style="font-size:0.75rem;font-weight:600;flex:1;min-width:140px;">🔒 Live Audio OFF (Chat Ready)</span>
-                <button id="hostLiveAudioBtn" class="btn hidden" style="padding:4px 10px;font-size:0.72rem;" type="button">Audio: OFF</button>
-                <button id="liveAudioMuteBtn" class="btn hidden" style="padding:4px 10px;font-size:0.72rem;" type="button">🎙️ Mute</button>
-                <button id="liveAudioJoinBtn" class="btn primary hidden" style="padding:4px 11px;font-size:0.72rem;" type="button">🎙️ Join Audio</button>
-              </div>
-              <div id="rtcRemoteAudios" class="hidden"></div>
-
-              <!-- Party Sub-Tabs -->
-              <div class="party-subtabs">
-                <button class="ptab active" data-ptab="chat" type="button">💬 Chat</button>
-                <button class="ptab" data-ptab="playlist" type="button">🎶 Queue (<span id="pQueueCount">0</span>)</button>
-                <button class="ptab" data-ptab="suggest" type="button">🔍 Suggest</button>
-                <button class="ptab" id="pReqTabBtn" data-ptab="requests" type="button">⏳ Ask (<span id="pReqCount">0</span>)</button>
-              </div>
-
-              <div id="pPanelChat" class="party-panel">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
-                  <span class="mono" style="font-size:0.68rem;color:var(--muted);">COMPACT LIVE CHAT</span>
-                  <button id="clearChatBtn" class="btn" style="padding:3px 9px;font-size:0.69rem;" type="button">🧹 Clear</button>
+                  <div class="party-live-audio">
+                    <span id="liveAudioLabel" style="font-size:0.76rem;font-weight:600;flex:1;min-width:130px;">🔒 Live Audio OFF (Chat Ready)</span>
+                    <button id="hostLiveAudioBtn" class="btn hidden" style="padding:5px 10px;font-size:0.72rem;" type="button">Audio: OFF</button>
+                    <button id="liveAudioMuteBtn" class="btn hidden" style="padding:5px 10px;font-size:0.72rem;" type="button">🎙️ Mute</button>
+                    <button id="liveAudioJoinBtn" class="btn primary hidden" style="padding:5px 12px;font-size:0.72rem;" type="button">🎙️ Join Audio</button>
+                  </div>
+                  <div id="rtcRemoteAudios" class="hidden"></div>
                 </div>
-                <div class="react-bar">
-                  <button class="react-btn" data-emoji="🔥" type="button">🔥</button>
-                  <button class="react-btn" data-emoji="❤️" type="button">❤️</button>
-                  <button class="react-btn" data-emoji="🔁" type="button">🔁</button>
-                  <button class="react-btn" data-emoji="🕺" type="button">🕺</button>
-                  <button class="react-btn" data-emoji="👏" type="button">👏</button>
-                  <button class="react-btn" data-emoji="Drop!" type="button">Drop!</button>
+
+                <!-- Right Column: Spacious Chat (WhatsApp/Telegram) + Playlist + Suggest + Requests -->
+                <div class="party-right-col">
+                  <div id="pHostAlertBanner" class="party-alert-banner hidden">
+                    <span id="pHostAlertText" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.76rem;font-weight:700;">🎵 Suggestion</span>
+                    <button id="pHostAlertPlayBtn" class="btn primary" style="padding:4px 10px;font-size:0.7rem;" type="button">▶ Play</button>
+                    <button id="pHostAlertQueueBtn" class="btn" style="padding:4px 9px;font-size:0.7rem;" type="button">+ Queue</button>
+                  </div>
+
+                  <div class="party-subtabs">
+                    <button class="ptab active" data-ptab="chat" type="button">💬 Chat</button>
+                    <button class="ptab" data-ptab="playlist" type="button">🎶 Queue (<span id="pQueueCount">0</span>)</button>
+                    <button class="ptab" data-ptab="suggest" type="button">🔍 Suggest</button>
+                    <button class="ptab" id="pReqTabBtn" data-ptab="requests" type="button">⏳ Ask (<span id="pReqCount">0</span>)</button>
+                  </div>
+
+                  <div id="pPanelChat" class="party-panel">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                      <span class="mono" style="font-size:0.67rem;color:var(--muted);">ROOM CHAT • TAP BUBBLE TO REPLY</span>
+                      <button id="clearChatBtn" class="btn" style="padding:3px 9px;font-size:0.69rem;" type="button">🧹 Clear</button>
+                    </div>
+                    <div id="partyFeed" class="feed-box"><div class="chat-system">Connected! Say hi to the room.</div></div>
+                    <div id="pReplyBanner" class="reply-preview-bar hidden">
+                      <span id="pReplyText"></span>
+                      <button id="pReplyCancelBtn" class="btn" style="padding:2px 7px;font-size:0.68rem;" type="button">✕</button>
+                    </div>
+                    <div id="pEmojiTray" class="react-bar hidden" style="margin-top:6px;">
+                      <button class="react-btn" data-emoji="🔥" type="button">🔥</button>
+                      <button class="react-btn" data-emoji="❤️" type="button">❤️</button>
+                      <button class="react-btn" data-emoji="🔁" type="button">🔁</button>
+                      <button class="react-btn" data-emoji="🕺" type="button">🕺</button>
+                      <button class="react-btn" data-emoji="👏" type="button">👏</button>
+                      <button class="react-btn" data-emoji="Drop!" type="button">Drop!</button>
+                    </div>
+                    <form id="chatForm" class="tg-composer" onsubmit="return false;">
+                      <button id="pEmojiToggleBtn" class="tg-ico-btn" type="button" title="Quick Reactions">😊</button>
+                      <input id="chatInput" type="text" placeholder="Message room..." maxlength="240" autocomplete="off" />
+                      <button id="pAttachSongBtn" class="tg-ico-btn" type="button" title="Suggest Song">♪</button>
+                      <button id="sendChatBtn" class="tg-send-btn" type="submit" title="Send">➤</button>
+                    </form>
+                  </div>
+
+                  <div id="pPanelPlaylist" class="party-panel hidden">
+                    <div id="partyPlaylistBox" style="max-height:360px;overflow-y:auto;"></div>
+                  </div>
+
+                  <div id="pPanelSuggest" class="party-panel hidden">
+                    <div class="party-row" style="margin-top:0;">
+                      <input id="partySongQuery" type="search" placeholder="Search song or artist to suggest..." />
+                      <button id="partySongSearchBtn" class="btn primary" type="button">Search</button>
+                    </div>
+                    <div id="partySearchResults" style="max-height:320px;overflow-y:auto;margin-top:9px;"></div>
+                  </div>
+
+                  <div id="pPanelRequests" class="party-panel hidden">
+                    <div id="pendingList" style="max-height:340px;overflow-y:auto;"></div>
+                  </div>
                 </div>
-                <div id="partyFeed" class="feed-box"><div class="chat-system">Connected! Say hi to the room.</div></div>
-                <form id="chatForm" class="party-row" onsubmit="return false;">
-                  <input id="chatInput" type="text" placeholder="Type compact message..." maxlength="140" autocomplete="off" />
-                  <button id="sendChatBtn" class="btn primary" type="submit">Send</button>
-                </form>
-              </div>
-
-              <div id="pPanelPlaylist" class="party-panel hidden">
-                <div id="partyPlaylistBox" style="max-height:260px;overflow-y:auto;"></div>
-              </div>
-
-              <div id="pPanelSuggest" class="party-panel hidden">
-                <div class="party-row" style="margin-top:0;">
-                  <input id="partySongQuery" type="search" placeholder="Search song name to suggest..." />
-                  <button id="partySongSearchBtn" class="btn primary" type="button">Search</button>
-                </div>
-                <div id="partySearchResults" style="max-height:240px;overflow-y:auto;margin-top:8px;"></div>
-              </div>
-
-              <div id="pPanelRequests" class="party-panel hidden">
-                <div id="pendingList" style="max-height:250px;overflow-y:auto;"></div>
               </div>
             </div>
           </div>
@@ -459,6 +503,52 @@
     <button class="mob-tab" data-route="lyrics" type="button"><span class="ico">📝</span><span>Lyrics</span></button>
     <button class="mob-tab" data-route="downloads" type="button"><span class="ico">⬇</span><span>APK</span></button>
   </nav>
+
+  <!-- User Profile & AES-256-GCM Encrypted Vault Modal -->
+  <div id="accountModal" class="modal-backdrop">
+    <div class="card modal-card" style="max-height:88vh;overflow-y:auto;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+        <span class="mono" style="font-size:0.7rem;color:var(--accent);font-weight:700;">DOTMELO ENCRYPTED ACCOUNT &amp; GUEST</span>
+        <button id="closeAccountBtn" class="btn" style="padding:3px 9px;font-size:0.72rem;" type="button">✕</button>
+      </div>
+      <h3 id="acctModalTitle" style="margin-bottom:4px;">Profile &amp; Encrypted Vault</h3>
+      <p style="font-size:0.79rem;color:var(--muted);margin-bottom:11px;">Choose Guest Name or Encrypted Login (`PBKDF2-SHA256 + AES-256-GCM`, syncable with Android via `.dotvault` or Private GitHub Gist).</p>
+
+      <div class="subview-tabs" style="margin-bottom:10px;">
+        <button id="acctTabGuest" class="vtab active" type="button">Guest Name</button>
+        <button id="acctTabLogin" class="vtab" type="button">🔐 Encrypted Vault</button>
+      </div>
+
+      <div id="acctGuestPanel">
+        <div class="party-row" style="margin-top:0;">
+          <input id="acctGuestNameInp" type="text" placeholder="Your Display Name" maxlength="24" />
+          <button id="acctSaveGuestBtn" class="btn primary" type="button">Save Name</button>
+        </div>
+        <div id="acctAvatarPalette" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;"></div>
+      </div>
+
+      <div id="acctVaultPanel" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="party-row" style="margin-top:0;"><input id="acctHandleInp" type="text" placeholder="Username handle (e.g. aditya)" maxlength="24" /></div>
+        <div class="party-row" style="margin-top:0;"><input id="acctDispInp" type="text" placeholder="Display Name" maxlength="24" /></div>
+        <div class="party-row" style="margin-top:0;"><input id="acctPassInp" type="password" placeholder="Vault Password (min 4 chars — never stored plaintext)" /></div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button id="acctCreateEncBtn" class="btn primary" style="flex:1;justify-content:center;" type="button">Encrypt &amp; Save</button>
+          <button id="acctUnlockEncBtn" class="btn" style="flex:1;justify-content:center;" type="button">Unlock / Login</button>
+        </div>
+        <span class="mono" style="font-size:0.68rem;color:var(--accent);margin-top:4px;">PRIVATE GITHUB GIST / PORTABLE .DOTVAULT</span>
+        <div class="party-row" style="margin-top:0;"><input id="acctGistIdInp" type="text" placeholder="GitHub Gist ID / URL" /></div>
+        <div class="party-row" style="margin-top:0;"><input id="acctGistTokenInp" type="password" placeholder="GitHub PAT (gist scope, for cloud push/pull)" /></div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button id="acctPushGistBtn" class="btn" style="flex:1;justify-content:center;" type="button">☁ Backup Gist</button>
+          <button id="acctPullGistBtn" class="btn" style="flex:1;justify-content:center;" type="button">⬇ Restore Gist</button>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button id="acctExportVaultBtn" class="btn" style="flex:1;justify-content:center;" type="button">📋 Export .dotvault</button>
+          <button id="acctImportVaultBtn" class="btn" style="flex:1;justify-content:center;" type="button">📥 Import .dotvault</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Share Modal -->
   <div id="shareModal" class="modal-backdrop">

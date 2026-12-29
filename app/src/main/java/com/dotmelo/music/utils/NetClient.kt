@@ -165,6 +165,18 @@ object NetClient {
             .build()
     }
 
+    val wsClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(dns)
+            .connectionPool(sharedPool)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.SECONDS)
+            .writeTimeout(8, TimeUnit.SECONDS)
+            .pingInterval(15, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
+
     val noRedirectClient: OkHttpClient by lazy {
         httpClient.newBuilder()
             .followRedirects(false)

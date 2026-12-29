@@ -1,7 +1,6 @@
 DotMelo v1.2.0 Release Notes:
-- Unified Web Music SPA & installable PWA (Home, Player, Live Party, Synced Lyrics, Library, Showcase & Downloads in one app shell)
-- Universal Android App Links matching both /DotMelo/?party=XXXX and legacy /DotMelo/player.html?party=XXXX
-- Active Party #XXXX indicator live inside MainActivity mini-player subtitle
-- One-tap "Retry Lyrics" recovery button inside MusicPlayerActivity when lyrics lookup stalls
-- Audius streaming attribution fixed (app_name=DotMelo) and DOTMELO // CONSOLE default chrome cleanup
-- Refreshed Multi-Platform Share links targeting the Unified Web SPA and companion desktop server v1.2.0
+- Millisecond Party Sync (compact <3.15KB packets, RTT ping/pong calibration, micro playback-rate lock & bidirectional Web <-> Android suggest)
+- WhatsApp/Telegram-style Party Chat Room with avatars, tail bubbles, tap-to-reply quotes, in-chat song cards & Auto-Accept DJ toggle
+- Dynamic Encrypted Account (PBKDF2 + AES-256-GCM .dotvault & Private GitHub Gist sync) + Guest Mode Display Name & Accent Studio
+- True Material 3 UI overhaul (M3 Wavy mini-player & seekbar, tonal cards/dialogs, active M3 nav pill) + Dynamic HD Hero Logo & grouped Settings Studio
+- Unified Web Music SPA & installable PWA with Universal Android App Links (/DotMelo/?party=XXXX)

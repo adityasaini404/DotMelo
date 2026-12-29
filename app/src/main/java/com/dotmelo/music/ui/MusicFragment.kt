@@ -219,6 +219,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         _binding = FragmentMusicBinding.bind(view)
         MusicPlayerController.init(requireContext())
         MusicLibraryStore.ensureLoaded(requireContext())
+        UserVaultManager.ensureInitialized(requireContext())
         sourceFilter = when (MusicThemeManager.getActiveMusicApp(requireContext())) {
             "youtube" -> MusicSourceFilter.YOUTUBE
             "spotify" -> MusicSourceFilter.SPOTIFY
@@ -402,19 +403,65 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 binding.musicHeaderSub.text = "${theme.name} • Playback, Video & Storage"
             }
             else -> {
-                val tier = RegionNetworkHelper.getSpeedTier(requireContext())
-                val reg = RegionNetworkHelper.getCountryCode(requireContext()).uppercase()
+                val ctx = requireContext()
+                val profile = UserVaultManager.ensureInitialized(ctx)
+                val tier = RegionNetworkHelper.getSpeedTier(ctx)
+                val reg = RegionNetworkHelper.getCountryCode(ctx).uppercase()
                 binding.musicHeaderTitle.text = "DOTMELO"
                 binding.musicHeaderSub.text = when {
-                    theme.isNothingMono -> "DOT-MATRIX • $reg • ${tier.preferredAudioQuality}KBPS"
-                    theme.uiArchitecture == "material_you" -> "MATERIAL 3 • $reg • ${tier.preferredAudioQuality}KBPS"
-                    else -> "LIQUID GLASS • $reg • ${tier.preferredAudioQuality}KBPS"
+                    theme.isNothingMono -> "${greetingForTimeOfDay().uppercase()}, ${profile.displayName.uppercase()} • $reg"
+                    theme.uiArchitecture == "material_you" -> "M3 STUDIO • ${profile.displayName} • $reg"
+                    else -> "LIQUID GLASS • ${profile.displayName} • ${tier.preferredAudioQuality}K"
                 }
                 binding.musicCollectionsTitle.text = if (theme.uiArchitecture == "material_you") "Curated Charts & Mixes" else "Featured Charts & Playlists"
-                binding.musicLogoWrap.background = null
-                binding.musicLogoIcon.imageTintList = null
+                updateDynamicHeaderLogo(theme)
             }
         }
+        refreshUserAvatarButton(theme)
+    }
+
+    private fun refreshUserAvatarButton(theme: MusicTheme) {
+        if (_binding == null) return
+        val ctx = context ?: return
+        val dp = resources.displayMetrics.density
+        val profile = UserVaultManager.ensureInitialized(ctx)
+        val avColor = runCatching { Color.parseColor(profile.avatarColorHex) }.getOrDefault(theme.accentColor)
+        binding.btnUserProfile.text = profile.avatarInitial
+        binding.btnUserProfile.setTextColor(Color.WHITE)
+        binding.btnUserProfile.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(avColor)
+            setStroke((1.5f * dp).toInt().coerceAtLeast(1), if (profile.isGuest) theme.strokeColor else theme.accentColor)
+        }
+    }
+
+    private fun updateDynamicHeaderLogo(theme: MusicTheme) {
+        if (_binding == null) return
+        val dp = resources.displayMetrics.density
+        val pb = MusicPlayerController.state.value
+        val activeArt = pb.currentTrack?.imageUrl?.takeIf { it.isNotBlank() }
+            ?: heroTracks.firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
+            ?: visibleTracks.firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
+            ?: ""
+        binding.musicLogoCard.radius = when {
+            theme.isNothingMono -> 10f * dp
+            theme.uiArchitecture == "material_you" -> 18f * dp
+            else -> 14f * dp
+        }
+        binding.musicLogoCard.strokeColor = if (pb.isPlaying) theme.accentColor else ColorUtils.setAlphaComponent(theme.accentColor, 165)
+        binding.musicLogoCard.setCardBackgroundColor(theme.surfaceColor)
+        if (activeArt.isNotBlank()) {
+            binding.musicLogoIcon.loadHdArtwork(activeArt, R.drawable.ic_dotwave_badge, theme.accentColor)
+        } else {
+            binding.musicLogoIcon.setImageResource(R.drawable.ic_dotwave_badge)
+            binding.musicLogoIcon.imageTintList = null
+        }
+        binding.musicLogoLiveDot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (pb.isPlaying) Color.parseColor("#10B981") else theme.accentColor)
+            setStroke((1.5f * dp).toInt().coerceAtLeast(1), theme.bgTopColor)
+        }
+        binding.musicLogoLiveDot.isVisible = pb.currentTrack != null || heroTracks.isNotEmpty()
     }
 
     private fun applySectionVisibility() {
@@ -2018,14 +2065,92 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 .start()
         }
 
-        // Studio Overview Banner Card inside Settings
+        // 1) Dynamic User Profile & Encrypted Vault Card
+        val profile = UserVaultManager.ensureInitialized(ctx)
+        val profileCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((16 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt())
+            background = if (activeTheme.isNothingMono) {
+                MusicThemeManager.dotCardDrawable(activeTheme, 20f, dp, highlighted = !profile.isGuest)
+            } else {
+                MusicThemeManager.cardDrawable(activeTheme, 22f, dp, highlighted = !profile.isGuest)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (10 * dp).toInt() }
+            setOnClickListener {
+                MusicHaptics.confirm(it)
+                DotWaveDialogs.showUserAccountDialog(ctx, viewLifecycleOwner.lifecycleScope) {
+                    applyMusicThemeEverywhere()
+                    setupMusicSettingsUi()
+                }
+            }
+        }
+        val avatarColor = runCatching { Color.parseColor(profile.avatarColorHex) }.getOrDefault(activeTheme.accentColor)
+        profileCard.addView(TextView(ctx).apply {
+            text = profile.avatarInitial
+            gravity = Gravity.CENTER
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(avatarColor)
+                setStroke((2f * dp).toInt().coerceAtLeast(1), activeTheme.accentColor)
+            }
+            layoutParams = LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply {
+                marginEnd = (13 * dp).toInt()
+            }
+        })
+        val pCol = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        pCol.addView(TextView(ctx).apply {
+            text = if (profile.isGuest) "GUEST MODE • DISPLAY PROFILE" else "@${profile.handle.uppercase()} • AES-256-GCM VAULT"
+            textSize = 9.5f
+            letterSpacing = 0.06f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(activeTheme.accentColor)
+        })
+        pCol.addView(TextView(ctx).apply {
+            text = profile.displayName
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(activeTheme.primaryTextColor)
+        })
+        pCol.addView(TextView(ctx).apply {
+            text = when {
+                profile.gistId.isNotBlank() -> "Cloud Gist Sync Linked • Tap to Manage"
+                !profile.isGuest -> "Encrypted local vault active • Tap for Cloud Sync"
+                else -> "Tap to change Name or Login with Encrypted Vault"
+            }
+            textSize = 11f
+            setTextColor(activeTheme.mutedTextColor)
+        })
+        profileCard.addView(pCol)
+        profileCard.addView(TextView(ctx).apply {
+            text = if (profile.isGuest) "Login ›" else "Manage ›"
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(MusicThemeManager.ctaTextColor(activeTheme))
+            background = MusicThemeManager.ctaDrawable(activeTheme, 14f, dp)
+            setPadding((11 * dp).toInt(), (7 * dp).toInt(), (11 * dp).toInt(), (7 * dp).toInt())
+        })
+        animateSettingsRow(profileCard)
+        clean.addView(profileCard)
+
+        // 2) Studio Overview Banner Card inside Settings
         val overviewCard = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
             background = if (activeTheme.isNothingMono) {
                 MusicThemeManager.dotCardDrawable(activeTheme, 20f, dp, highlighted = true)
             } else {
-                MusicThemeManager.cardDrawable(activeTheme, 20f, dp, highlighted = true)
+                MusicThemeManager.cardDrawable(activeTheme, 22f, dp, highlighted = true)
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2042,7 +2167,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
         ovInfo.addView(TextView(ctx).apply {
             text = "DOTMELO STUDIO v${BuildConfig.VERSION_NAME}"
-            textSize = 11f
+            textSize = 10.5f
             letterSpacing = 0.08f
             typeface = Typeface.MONOSPACE
             setTypeface(typeface, Typeface.BOLD)
@@ -2079,7 +2204,59 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         animateSettingsRow(overviewCard)
         clean.addView(overviewCard)
 
-        fun addSectionHeader(title: String) {
+        // 3) Interactive Category Filter Pills
+        val filterScroll = android.widget.HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (8 * dp).toInt()
+            }
+        }
+        val filterRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(
+            "all" to "All Settings",
+            "appearance" to "Look & Material UI",
+            "audio" to "Audio & Playback",
+            "video" to "Party & Web SPA",
+            "storage" to "Storage & Vault"
+        ).forEach { (catId, lbl) ->
+            val on = settingsCategory == catId
+            filterRow.addView(TextView(ctx).apply {
+                text = lbl
+                textSize = 11.5f
+                setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (on) MusicThemeManager.ctaTextColor(activeTheme) else activeTheme.primaryTextColor)
+                background = if (on) MusicThemeManager.ctaDrawable(activeTheme, 16f, dp)
+                else MusicThemeManager.pillDrawable(activeTheme.surfaceColor, activeTheme.strokeColor, 16f, dp)
+                setPadding((13 * dp).toInt(), (7 * dp).toInt(), (13 * dp).toInt(), (7 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = (7 * dp).toInt()
+                }
+                setOnClickListener {
+                    MusicHaptics.tick(it)
+                    settingsCategory = catId
+                    setupMusicSettingsUi()
+                }
+            })
+        }
+        filterScroll.addView(filterRow)
+        clean.addView(filterScroll)
+
+        var currentGroupCard: LinearLayout? = null
+        var activeSectionCat: String = "all"
+
+        fun closeGroup() {
+            val g = currentGroupCard ?: return
+            if (g.childCount > 0) {
+                animateSettingsRow(g)
+                clean.addView(g)
+            }
+            currentGroupCard = null
+        }
+
+        fun addSectionHeader(title: String, catKey: String = "appearance") {
+            closeGroup()
+            activeSectionCat = catKey
+            if (settingsCategory != "all" && settingsCategory != activeSectionCat) return
             clean.addView(TextView(ctx).apply {
                 text = title
                 textSize = 11f
@@ -2087,8 +2264,20 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 typeface = if (activeTheme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(activeTheme.accentColor)
-                setPadding((4 * dp).toInt(), (12 * dp).toInt(), 0, (7 * dp).toInt())
+                setPadding((4 * dp).toInt(), (10 * dp).toInt(), 0, (7 * dp).toInt())
             })
+            currentGroupCard = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                background = if (activeTheme.isNothingMono) {
+                    MusicThemeManager.dotCardDrawable(activeTheme, 20f, dp)
+                } else {
+                    MusicThemeManager.cardDrawable(activeTheme, 22f, dp)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (10 * dp).toInt() }
+            }
         }
 
         fun iconSymbolForSetting(title: String): String = when {
@@ -2099,31 +2288,37 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             title.contains("Region", true) -> "⌖"
             title.contains("Party", true) -> "✦"
             title.contains("Bottom", true) -> "▭"
-            title.contains("SeekBar", true) -> "⋯"
+            title.contains("SeekBar", true) -> "〰"
             title.contains("Quality", true) -> "♫"
             title.contains("Equalizer", true) -> "⌬"
             title.contains("Timer", true) -> "◷"
             title.contains("Share", true) -> "↗"
-            title.contains("Laptop", true) || title.contains("PC", true) -> "⌘"
+            title.contains("Laptop", true) || title.contains("Web", true) -> "⌘"
             title.contains("Download", true) -> "↓"
             title.contains("Update", true) -> "↻"
             else -> "⚙"
         }
 
+        fun appendToGroup(row: View) {
+            val g = currentGroupCard ?: return
+            if (g.childCount > 0) {
+                g.addView(View(ctx).apply {
+                    setBackgroundColor(ColorUtils.setAlphaComponent(activeTheme.strokeColor, 130))
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt().coerceAtLeast(1)).apply {
+                        marginStart = (58 * dp).toInt()
+                        marginEnd = (14 * dp).toInt()
+                    }
+                })
+            }
+            g.addView(row)
+        }
+
         fun addDialogRow(title: String, valueText: String, onClick: () -> Unit) {
+            if (settingsCategory != "all" && settingsCategory != activeSectionCat) return
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding((12 * dp).toInt(), (11 * dp).toInt(), (14 * dp).toInt(), (11 * dp).toInt())
-                background = if (activeTheme.isNothingMono) {
-                    MusicThemeManager.dotCardDrawable(activeTheme, 17f, dp)
-                } else {
-                    MusicThemeManager.cardDrawable(activeTheme, 17f, dp)
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = (8 * dp).toInt() }
+                setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
                 setOnClickListener {
                     MusicHaptics.tick(it)
                     it.animate().scaleX(0.98f).scaleY(0.98f).setDuration(75L).withEndAction {
@@ -2139,9 +2334,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(activeTheme.accentColor)
                 background = MusicThemeManager.pillDrawable(
-                    ColorUtils.setAlphaComponent(activeTheme.accentColor, if (activeTheme.isLight) 24 else 38),
-                    ColorUtils.setAlphaComponent(activeTheme.accentColor, 85),
-                    12f,
+                    ColorUtils.setAlphaComponent(activeTheme.accentColor, if (activeTheme.isLight) 28 else 42),
+                    ColorUtils.setAlphaComponent(activeTheme.accentColor, 95),
+                    13f,
                     dp
                 )
                 layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()).apply {
@@ -2150,7 +2345,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
             val col = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = (8 * dp).toInt()
+                }
             }
             col.addView(TextView(ctx).apply {
                 text = title
@@ -2170,28 +2367,21 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 textSize = 19f
                 setTextColor(activeTheme.accentColor)
             })
-            animateSettingsRow(row)
-            clean.addView(row)
+            appendToGroup(row)
         }
 
         fun addToggleRow(title: String, subtitle: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+            if (settingsCategory != "all" && settingsCategory != activeSectionCat) return
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding((14 * dp).toInt(), (11 * dp).toInt(), (12 * dp).toInt(), (11 * dp).toInt())
-                background = if (activeTheme.isNothingMono) {
-                    MusicThemeManager.dotCardDrawable(activeTheme, 16f, dp)
-                } else {
-                    MusicThemeManager.cardDrawable(activeTheme, 16f, dp)
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = (8 * dp).toInt() }
             }
             val col = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = (10 * dp).toInt()
+                }
             }
             col.addView(TextView(ctx).apply {
                 text = title
@@ -2214,10 +2404,10 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             row.setOnClickListener { sw.toggle() }
             row.addView(col)
             row.addView(sw)
-            clean.addView(row)
+            appendToGroup(row)
         }
 
-        addSectionHeader("APPEARANCE & APP LAYOUT")
+        addSectionHeader("APPEARANCE & APP LAYOUT", "appearance")
 
         val curAppMode = when (MusicThemeManager.getAppearanceMode(ctx)) {
             "light" -> "Light Mode"
@@ -2358,7 +2548,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
         }
 
-        addSectionHeader("AUDIO & PLAYBACK")
+        addSectionHeader("AUDIO & PLAYBACK", "audio")
 
         val curQuality = MusicThemeManager.getAudioQuality(ctx)
         addDialogRow("Streaming Quality", curQuality.uppercase()) {
@@ -2402,41 +2592,48 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             MusicThemeManager.isAutoplaySimilar(ctx)
         ) { MusicThemeManager.setAutoplaySimilar(ctx, it) }
 
-        addSectionHeader("MULTI-PLATFORM, LAPTOP & SHARING")
+        addSectionHeader("MULTI-PLATFORM, PARTY & WEB SPA", "video")
 
-        addDialogRow("Share DotMelo (Android, Windows & Web)", "Send APK, .exe Laptop App or Web Player invite links") {
+        addDialogRow("Share DotMelo (Android, Laptop & Web SPA)", "Send APK, PWA Web App or Party Studio invite links") {
             DotWaveDialogs.showPlatformShareDialog(ctx)
         }
 
-        addDialogRow("Laptop / Windows PC App (.exe & Web)", "Run DotMelo on Laptop & sync Party Rooms with your phone") {
+        addDialogRow("Laptop / Desktop Web App (Unified SPA)", "Install DotMelo PWA on Windows 11, Mac, Linux or Browser") {
             DotWaveDialogs.showSingleChoiceDialog(
                 ctx = ctx,
-                title = "DotMelo for Laptop / PC",
-                subtitle = "Choose how to run DotMelo on your Windows, Mac, or Linux laptop:",
+                title = "DotMelo Unified Web SPA",
+                subtitle = "Run or install DotMelo on any Laptop / Desktop with zero Windows Smart App Control warnings:",
                 options = listOf(
-                    DotWaveDialogs.ChoiceOption("web", "Open Web Player & Party (Any OS)", "https://adityasaini404.github.io/DotMelo/player.html"),
-                    DotWaveDialogs.ChoiceOption("exe", "Get Windows Laptop App (.exe)", "Standalone CORS-free desktop app with Party sync"),
-                    DotWaveDialogs.ChoiceOption("share", "Share Links to Your Laptop / Friends", "Copy or send Android / Windows / Web links")
+                    DotWaveDialogs.ChoiceOption("web", "Open Unified Web SPA & Party Studio", "https://adityasaini404.github.io/DotMelo/"),
+                    DotWaveDialogs.ChoiceOption("party", "Open Party Studio in Browser", "https://adityasaini404.github.io/DotMelo/#party"),
+                    DotWaveDialogs.ChoiceOption("rel", "Download Laptop Launcher & APKs", "https://github.com/adityasaini404/DotMelo/releases/latest"),
+                    DotWaveDialogs.ChoiceOption("share", "Share Links to Laptop / Friends", "Copy or send Android / Web SPA links")
                 ),
                 selectedId = "web"
             ) { chosen ->
                 when (chosen.id) {
-                    "web" -> {
-                        runCatching {
-                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://adityasaini404.github.io/DotMelo/player.html")))
-                        }
+                    "web" -> runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://adityasaini404.github.io/DotMelo/")))
                     }
-                    "exe" -> {
-                        runCatching {
-                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/adityasaini404/DotMelo/releases/latest")))
-                        }
+                    "party" -> runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://adityasaini404.github.io/DotMelo/#party")))
+                    }
+                    "rel" -> runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/adityasaini404/DotMelo/releases/latest")))
                     }
                     else -> DotWaveDialogs.showPlatformShareDialog(ctx)
                 }
             }
         }
 
-        addSectionHeader("STORAGE & APP")
+        addSectionHeader("STORAGE, VAULT & SYSTEM", "storage")
+
+        addDialogRow("Account & Encrypted Vault (.dotvault)", if (profile.isGuest) "Guest: ${profile.displayName}" else "@${profile.handle} • AES-256-GCM") {
+            DotWaveDialogs.showUserAccountDialog(ctx, viewLifecycleOwner.lifecycleScope) {
+                applyMusicThemeEverywhere()
+                setupMusicSettingsUi()
+            }
+        }
 
         addDialogRow("Downloads & Device Audio", "Manage offline vault & local songs") {
             (activity as? MainActivity)?.openDownloadsSection()
@@ -2466,6 +2663,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 }
             }
         }
+        closeGroup()
         return
         @Suppress("UNREACHABLE_CODE")
 
@@ -3269,6 +3467,27 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
             playRandomPlaylistMix()
         }
+        binding.btnUserProfile.setOnClickListener {
+            MusicHaptics.confirm(it)
+            val ctx = context ?: return@setOnClickListener
+            DotWaveDialogs.showUserAccountDialog(ctx, viewLifecycleOwner.lifecycleScope) {
+                applyMusicThemeEverywhere()
+                if (activeSection == "settings") setupMusicSettingsUi()
+            }
+        }
+        binding.musicLogoWrap.setOnClickListener {
+            MusicHaptics.tick(it)
+            val ctx = context ?: return@setOnClickListener
+            if (MusicPlayerController.state.value.currentTrack != null) {
+                NowPlayingSheet.show(ctx, viewLifecycleOwner)
+            } else {
+                val seed = heroTracks.ifEmpty { visibleTracks }
+                if (seed.isNotEmpty()) {
+                    MusicPlayerController.playQueue(ctx, seed, 0)
+                    NowPlayingSheet.show(ctx, viewLifecycleOwner)
+                }
+            }
+        }
         binding.btnMusicAccount.setOnClickListener {
             MusicHaptics.tick(it)
             showMusicHubSheet()
@@ -3579,6 +3798,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                         }
                     }
                     binding.musicHomeDotWidget.isPlayingActive = st.isPlaying
+                    if (theme != null) updateDynamicHeaderLogo(theme)
                 }
                 if (_binding != null && ::trackAdapter.isInitialized) {
                     trackAdapter.updatePlaybackMeta(
@@ -4217,6 +4437,15 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             MusicThemeManager.setMusicLanguages(ctx, picked)
             if (activeSection == "settings") setupMusicSettingsUi()
             loadInitialFeed(forceRefresh = true)
+            if (isFirstLaunch && !UserVaultManager.hasCompletedProfileOnboarding(ctx)) {
+                binding.musicRoot.postDelayed({
+                    if (isAdded && _binding != null) {
+                        DotWaveDialogs.showUserAccountDialog(ctx, viewLifecycleOwner.lifecycleScope) {
+                            applyMusicThemeEverywhere()
+                        }
+                    }
+                }, 260L)
+            }
         }
     }
 
@@ -4580,6 +4809,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 lead.title.uppercase()
             }
             setupQuickDialGrid(tracks)
+            updateDynamicHeaderLogo(MusicThemeManager.current(requireContext()))
         } else {
             binding.musicHeroWrap.isVisible = false
             binding.musicMixStrip.isVisible = false
@@ -4644,11 +4874,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 }
                 val iv = ImageView(ctx).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
-                    load(tr.imageUrl) {
-                        crossfade(true)
-                        placeholder(R.drawable.ic_music)
-                        error(R.drawable.ic_music)
-                    }
+                    loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
                 }
                 thumbCard.addView(iv, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
 

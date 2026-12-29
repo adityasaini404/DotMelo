@@ -57,6 +57,13 @@ class MusicWaveSeekBar @JvmOverloads constructor(
             invalidate()
         }
 
+    var compactMiniMode: Boolean = false
+        set(value) {
+            field = value
+            requestLayout()
+            invalidate()
+        }
+
     var isPlayingActive: Boolean = false
         set(value) {
             if (field != value) {
@@ -107,7 +114,7 @@ class MusicWaveSeekBar @JvmOverloads constructor(
     private val tempRect = RectF()
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val desiredH = (32 * dp).toInt()
+        val desiredH = ((if (compactMiniMode) 14 else 32) * dp).toInt()
         val h = resolveSize(desiredH, heightMeasureSpec)
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), h)
     }
@@ -119,7 +126,7 @@ class MusicWaveSeekBar @JvmOverloads constructor(
         if (w <= 0f || h <= 0f) return
 
         val cy = h / 2f
-        val pad = 8f * dp
+        val pad = if (compactMiniMode) 2f * dp else 8f * dp
         val usableW = (w - pad * 2f).coerceAtLeast(1f)
         val shown = if (isDragging) dragProgress else progress
         val frac = (shown.toFloat() / max.toFloat()).coerceIn(0f, 1f)
@@ -144,10 +151,15 @@ class MusicWaveSeekBar @JvmOverloads constructor(
     }
 
     private fun drawM3Wavy(canvas: Canvas, cy: Float, startX: Float, endX: Float, thumbX: Float) {
-        val activeStroke = 2.8f * dp
-        val gap = if (isDragging) 6.5f * dp else 4.5f * dp
-        val amp = if (isPlayingActive) 2.8f * dp else 1.0f * dp
-        val waveLen = 20f * dp
+        val activeStroke = if (compactMiniMode) 2.2f * dp else 2.8f * dp
+        val gap = if (compactMiniMode) 2.5f * dp else if (isDragging) 6.5f * dp else 4.5f * dp
+        val amp = when {
+            compactMiniMode && isPlayingActive -> 2.1f * dp
+            compactMiniMode -> 0.5f * dp
+            isPlayingActive -> 2.8f * dp
+            else -> 1.0f * dp
+        }
+        val waveLen = if (compactMiniMode) 15f * dp else 20f * dp
 
         // Inactive straight track
         val inStart = (thumbX + gap).coerceAtMost(endX)
@@ -189,9 +201,9 @@ class MusicWaveSeekBar @JvmOverloads constructor(
             canvas.drawPath(wavePath, activePaint)
         }
 
-        // Refined Material 3 pill thumb handle
-        val thumbW = if (isDragging) 4.8f * dp else 3.5f * dp
-        val thumbH = if (isDragging) 18f * dp else 14f * dp
+        // Refined Material 3 pill thumb handle (scaled for compact mini mode)
+        val thumbW = if (compactMiniMode) 2.8f * dp else if (isDragging) 4.8f * dp else 3.5f * dp
+        val thumbH = if (compactMiniMode) 8.5f * dp else if (isDragging) 18f * dp else 14f * dp
         fillPaint.color = thumbColor
         tempRect.set(thumbX - thumbW / 2f, cy - thumbH / 2f, thumbX + thumbW / 2f, cy + thumbH / 2f)
         canvas.drawRoundRect(tempRect, thumbW / 2f, thumbW / 2f, fillPaint)

@@ -19,6 +19,15 @@ import com.dotmelo.music.databinding.ItemMusicVideoBinding
 
 internal fun ImageView.loadHdArtwork(rawUrl: String, placeholderRes: Int, fallbackTintColor: Int) {
     val clean = rawUrl.trim()
+        .replace("http://", "https://")
+        .replace("50x50", "500x500")
+        .replace("150x150", "500x500")
+        .replace("100x100bb", "800x800bb")
+        .replace("200x200bb", "800x800bb")
+        .replace(Regex("""=[ws]\d+(?:-h\d+)?[^&?]*"""), "=w1000-h1000-l90-rj")
+        .replace("/default.jpg", "/maxresdefault.jpg")
+        .replace("/mqdefault.jpg", "/maxresdefault.jpg")
+        .replace("/hqdefault.jpg", "/maxresdefault.jpg")
     if (clean.isBlank()) {
         setImageResource(placeholderRes)
         imageTintList = ColorStateList.valueOf(fallbackTintColor)
@@ -32,7 +41,7 @@ internal fun ImageView.loadHdArtwork(rawUrl: String, placeholderRes: Int, fallba
         listener(
             onError = { _, _ ->
                 val downgrade = when {
-                    clean.contains("maxresdefault.jpg", true) -> clean.replace("maxresdefault.jpg", "hqdefault.jpg")
+                    clean.contains("maxresdefault.jpg", true) -> clean.replace("maxresdefault.jpg", "sddefault.jpg")
                     clean.contains("sddefault.jpg", true) -> clean.replace("sddefault.jpg", "hqdefault.jpg")
                     else -> null
                 }
@@ -182,14 +191,14 @@ class MusicHeroAdapter(
             if (theme.uiArchitecture == "material_you") MusicThemeManager.ctaTextColor(theme) else Color.WHITE
         )
         holder.b.heroBadge.text = when {
-            theme.isNothingMono -> "SPOTLIGHT // ${item.displayQualityBadge()}"
-            theme.uiArchitecture == "material_you" -> "TOP PICK • ${item.displayQualityBadge()}"
-            else -> "SPATIAL PICK • ${item.displayQualityBadge()}"
+            theme.isNothingMono -> "DOTMELO // ${item.displayQualityBadge()}"
+            theme.uiArchitecture == "material_you" -> "M3 STUDIO • ${item.displayQualityBadge()}"
+            else -> "SPATIAL HD • ${item.displayQualityBadge()}"
         }
         holder.b.heroDurationBadge.background = GradientDrawable().apply {
             cornerRadius = 14f * dp
-            setColor(Color.parseColor("#66060912"))
-            setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#3DFFFFFF"))
+            setColor(Color.parseColor("#78060912"))
+            setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#4DFFFFFF"))
         }
         holder.b.heroDurationBadge.text = if (item.durationSec > 0) item.formattedDuration() else "HD MIX"
         holder.b.heroTitle.text = item.title

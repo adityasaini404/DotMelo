@@ -5,6 +5,7 @@ import com.dotmelo.music.music.MusicTrack
 import com.dotmelo.music.music.PartyRoomManager
 import com.dotmelo.music.music.PartyRoomState
 import com.dotmelo.music.music.PartySongRequest
+import com.dotmelo.music.music.UserVaultManager
 import com.dotmelo.music.music.YouTubeNewPipeSource
 import com.dotmelo.music.utils.AppUpdateManager
 import com.dotmelo.music.utils.RegionNetworkHelper
@@ -117,5 +118,78 @@ class DotMeloCoreUnitTest {
 
         val guestUnlocked = PartyRoomState(active = true, isHost = false, liveAudioAllowed = true)
         assertTrue("Guest can join Live Audio once Host turns it ON", PartyRoomManager.canUseLiveAudio(guestUnlocked))
+    }
+
+    @Test
+    fun testEncryptedVaultRoundtripAndWrongPasswordRejected() {
+        assertEquals("aditya_music", UserVaultManager.normalizeHandle(" @Aditya_Music! "))
+
+        val secretPayload = """{"displayName":"Aditya","likedJson":"[1,2,3]","theme":"material_you"}"""
+        val envelope = UserVaultManager.encryptTextForPassword(secretPayload, "@Aditya", "StrongPass#2026")
+        assertFalse("Ciphertext envelope must never contain plaintext payload", envelope.contains("Aditya") && envelope.contains("material_you"))
+        assertTrue(envelope.contains("PBKDF2-SHA256-AES256-GCM"))
+
+        val decrypted = UserVaultManager.decryptTextWithPassword(envelope, "StrongPass#2026")
+        assertEquals(secretPayload, decrypted)
+
+        var wrongFailed = false
+        try {
+            UserVaultManager.decryptTextWithPassword(envelope, "WrongPass#123")
+        } catch (_: Exception) {
+            wrongFailed = true
+        }
+        assertTrue("Decrypting vault with wrong password must throw AEAD failure", wrongFailed)
+    }
+
+    @Test
+    fun testPartyMillisecondSyncEpochSeqAndLatencyCompensation() {
+        // Newer seq in same epoch accepts; stale or equal seq rejects
+        val s1 = PartyRoomManager.shouldAcceptStatePacket(curEpoch = 100L, curSeq = 5L, incomingEpoch = 100L, incomingSeq = 6L)
+        assertTrue(s1.first)
+        assertEquals(100L to 6L, s1.second)
+
+        val stale = PartyRoomManager.shouldAcceptStatePacket(curEpoch = 100L, curSeq = 6L, incomingEpoch = 100L, incomingSeq = 6L)
+        assertFalse(stale.first)
+        assertEquals(100L to 6L, stale.second)
+
+        val older = PartyRoomManager.shouldAcceptStatePacket(curEpoch = 100L, curSeq = 6L, incomingEpoch = 100L, incomingSeq = 4L)
+        assertFalse(older.first)
+
+        // Newer epoch (host switched track or skipped) resets monotonic seq even if incomingSeq < curSeq
+        val nextEpoch = PartyRoomManager.shouldAcceptStatePacket(curEpoch = 100L, curSeq = 50L, incomingEpoch = 200L, incomingSeq = 1L)
+        assertTrue(nextEpoch.first)
+        assertEquals(200L to 1L, nextEpoch.second)
+
+        // Latency compensation adds exact one-way RTT when playing, and holds exact pos when paused
+        assertEquals(
+            42_135L,
+            PartyRoomManager.computeLatencyCompensatedTargetPosMs(
+                remotePosMs = 42_000L,
+                isPlaying = true,
+                remoteSentServerMs = 1_000_000L,
+                localServerNowMs = 1_000_400L,
+                oneWayRttMs = 135L
+            )
+        )
+        assertEquals(
+            42_320L,
+            PartyRoomManager.computeLatencyCompensatedTargetPosMs(
+                remotePosMs = 42_000L,
+                isPlaying = true,
+                remoteSentServerMs = 1_000_000L,
+                localServerNowMs = 1_000_320L,
+                oneWayRttMs = null
+            )
+        )
+        assertEquals(
+            42_000L,
+            PartyRoomManager.computeLatencyCompensatedTargetPosMs(
+                remotePosMs = 42_000L,
+                isPlaying = false,
+                remoteSentServerMs = 1_000_000L,
+                localServerNowMs = 1_005_000L,
+                oneWayRttMs = 120L
+            )
+        )
     }
 }

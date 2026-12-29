@@ -26,17 +26,34 @@
 
             <FrameLayout
                 android:id="@+id/musicLogoWrap"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="8dp">
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="9dp">
 
-                <ImageView
-                    android:id="@+id/musicLogoIcon"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/musicLogoCard"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="center"
-                    android:contentDescription="DotMelo"
-                    android:src="@drawable/ic_dotwave_badge" />
+                    app:cardCornerRadius="12dp"
+                    app:cardElevation="2dp"
+                    app:strokeWidth="1.5dp">
+
+                    <ImageView
+                        android:id="@+id/musicLogoIcon"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="DotMelo"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_dotwave_badge" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <View
+                    android:id="@+id/musicLogoLiveDot"
+                    android:layout_width="9dp"
+                    android:layout_height="9dp"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="1dp" />
             </FrameLayout>
 
             <LinearLayout
@@ -136,12 +153,22 @@
                 android:id="@+id/btnRandomMix"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="5dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="Shuffle Song Mix"
                 android:padding="7dp"
                 android:src="@drawable/ic_shuffle"
                 android:visibility="visible" />
+
+            <TextView
+                android:id="@+id/btnUserProfile"
+                android:layout_width="31dp"
+                android:layout_height="31dp"
+                android:gravity="center"
+                android:text="D"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
             <ImageButton
                 android:id="@+id/btnMusicAccount"

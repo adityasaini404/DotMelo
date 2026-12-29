@@ -362,9 +362,10 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNav.itemIconTintList = navTint
         binding.bottomNav.itemTextColor = navTint
         binding.bottomNav.itemActiveIndicatorColor = ColorStateList.valueOf(
-            ColorUtils.setAlphaComponent(mt.accentColor, if (mt.isLight) 32 else 46)
+            ColorUtils.setAlphaComponent(mt.accentColor, if (mt.isLight) 42 else 56)
         )
-        binding.bottomNav.isItemActiveIndicatorEnabled = effectiveBottom != "monolith_bar"
+        binding.bottomNav.isItemActiveIndicatorEnabled = isMaterialTheme || effectiveBottom != "monolith_bar"
+        binding.bottomNav.elevation = if (isMaterialTheme) 22f * density else 18f * density
 
         applyMusicMiniPlayerTheme(mt, density)
         if (miniDynamicAccent != 0) applyDynamicMiniTint(miniDynamicAccent)
@@ -482,6 +483,9 @@ class MainActivity : AppCompatActivity() {
                 binding.miniProgress.progress = progVal
                 binding.miniProgress.secondaryProgress = ((st.bufferedPositionMs * 1000L) / dur).toInt().coerceIn(0, 1000)
                 binding.miniArtRing.progress = progVal
+                binding.miniWaveProgress.progress = progVal
+                binding.miniWaveProgress.bufferedProgress = ((st.bufferedPositionMs * 1000L) / dur).toInt().coerceIn(0, 1000)
+                binding.miniWaveProgress.isPlayingActive = st.isPlaying
                 if (tr.imageUrl != lastMiniArtUrl) {
                     lastMiniArtUrl = tr.imageUrl
                     if (tr.imageUrl.isNotBlank()) {
@@ -591,5 +595,27 @@ class MainActivity : AppCompatActivity() {
         } else null
         binding.miniClose.imageTintList = ColorStateList.valueOf(theme.mutedTextColor)
         binding.miniProgress.visibility = View.GONE
+        val showMiniWave = theme.uiArchitecture == "material_you" || MusicThemeManager.getSeekBarStyle(this) == "m3_wavy"
+        binding.miniWaveProgress.visibility = if (showMiniWave) View.VISIBLE else View.GONE
+        binding.miniWaveProgress.compactMiniMode = true
+        binding.miniWaveProgress.seekStyle = if (theme.isNothingMono) "nothing_dots" else "m3_wavy"
+        binding.miniWaveProgress.activeColor = theme.accentColor
+        binding.miniWaveProgress.trackColor = ColorUtils.setAlphaComponent(theme.primaryTextColor, 44)
+        binding.miniWaveProgress.thumbColor = theme.accentColor
+        binding.miniWaveProgress.onSeekListener = { prog, fromUser, isFinished ->
+            if (fromUser && isFinished) {
+                val dur = MusicPlayerController.state.value.durationMs
+                if (dur > 0) MusicPlayerController.seekTo((dur * prog) / 1000L)
+            }
+        }
+        binding.miniArtRing.visibility = if (showMiniWave) View.GONE else View.VISIBLE
+        val lpArtCard = binding.miniArtCard.layoutParams as? ViewGroup.LayoutParams
+        if (lpArtCard != null) {
+            val sizePx = ((if (showMiniWave) 42 else 38) * density).toInt()
+            lpArtCard.width = sizePx
+            lpArtCard.height = sizePx
+            binding.miniArtCard.layoutParams = lpArtCard
+            binding.miniArtCard.radius = (if (theme.uiArchitecture == "material_you") 13f else 19f) * density
+        }
     }
 }

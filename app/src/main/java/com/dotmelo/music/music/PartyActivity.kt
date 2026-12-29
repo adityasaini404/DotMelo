@@ -18,12 +18,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -46,13 +46,14 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 /**
- * Full-Screen Dedicated Listening Party Studio:
- * - Embedded Interactive Song Player (Cover Art, Title/Artist, Live SeekBar, Controls & Open Full Player)
- * - Full Playlist Queue Sync (all members see & play in lockstep)
- * - Host-Controlled Real-Time WebRTC Live Audio Chat (music keeps playing softly)
- * - Compact Clearable Live Chat ("chota chota") + In-Party Search & Suggest + Host Approval Filter
+ * Full-Screen Spacious Listening Party Studio:
+ * - Uncluttered top telemetry + Embedded Player with MusicWaveSeekBar & millisecond lock badge
+ * - Live Request Alert Banner + Host Auto-Approve ("Open DJ") toggle
+ * - WhatsApp / Telegram-inspired Chat Room (avatars, asymmetric tail bubbles, ✓✓ delivery, tap-to-reply,
+ *   in-chat interactive Song Suggestion cards, collapsible emoji tray & docked pill composer)
  */
 class PartyActivity : AppCompatActivity() {
 
@@ -62,6 +63,7 @@ class PartyActivity : AppCompatActivity() {
     private lateinit var rootLayout: LinearLayout
     private lateinit var headerTitleTv: TextView
     private lateinit var headerSubTv: TextView
+    private lateinit var syncBadgeTv: TextView
     private lateinit var bodyHolder: LinearLayout
 
     // Embedded Live Player Refs
@@ -69,11 +71,12 @@ class PartyActivity : AppCompatActivity() {
     private var playerTitleTv: TextView? = null
     private var playerArtistTv: TextView? = null
     private var playerBadgeTv: TextView? = null
-    private var playerSeekBar: SeekBar? = null
+    private var playerWaveSeek: MusicWaveSeekBar? = null
     private var playerCurTimeTv: TextView? = null
     private var playerTotTimeTv: TextView? = null
     private var hostPlayPauseBtn: TextView? = null
     private var hostShuffleBtn: TextView? = null
+    private var hostDjOpenBtn: TextView? = null
     private var guestLikeBtn: TextView? = null
     private var userSeekingBar: Boolean = false
 
@@ -83,12 +86,22 @@ class PartyActivity : AppCompatActivity() {
     private var audioMuteBtn: TextView? = null
     private var audioStatusTv: TextView? = null
 
+    // Live Request Banner (always visible if Host has unreviewed suggestions)
+    private var alertBanner: LinearLayout? = null
+    private var alertBannerTitle: TextView? = null
+    private var alertPlayBtn: TextView? = null
+    private var alertQueueBtn: TextView? = null
+
     // Segmented Tab Bar & Panels
     private var activeTab: PartyTab = PartyTab.CHAT
     private val tabPills = mutableMapOf<PartyTab, TextView>()
     private val tabContainers = mutableMapOf<PartyTab, LinearLayout>()
     private var chatFeedBox: LinearLayout? = null
     private var chatScrollView: ScrollView? = null
+    private var emojiTray: LinearLayout? = null
+    private var replyBanner: LinearLayout? = null
+    private var replyBannerTv: TextView? = null
+    private var pendingReplyTo: PartyReactionEvent? = null
     private var playlistBox: LinearLayout? = null
     private var pendingBox: LinearLayout? = null
     private var searchResultsBox: LinearLayout? = null
@@ -100,6 +113,15 @@ class PartyActivity : AppCompatActivity() {
     private var renderedQueueSig: String = ""
     private var renderedLiveAudioSig: String = ""
     private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+    private val senderPalette = listOf(
+        Color.parseColor("#E11D48"),
+        Color.parseColor("#2563EB"),
+        Color.parseColor("#059669"),
+        Color.parseColor("#9333EA"),
+        Color.parseColor("#D97706"),
+        Color.parseColor("#0891B2")
+    )
 
     private val micPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -137,11 +159,11 @@ class PartyActivity : AppCompatActivity() {
             background = MusicThemeManager.screenBackgroundDrawable(theme)
         }
 
-        // Top Bar with reliable Back Button
+        // Top Bar
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
+            setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
         }
         topBar.addView(ImageButton(this).apply {
             setImageResource(R.drawable.ic_p_back)
@@ -161,33 +183,47 @@ class PartyActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         headerTitleTv = TextView(this).apply {
-            text = "Listening Party Studio"
-            textSize = 18f
-            setTypeface(null, Typeface.BOLD)
+            text = "Listening Party"
+            textSize = 17.5f
+            typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(theme.primaryTextColor)
         }
         headerSubTv = TextView(this).apply {
-            text = "PLAYLIST SYNC • LIVE AUDIO • COMPACT CHAT"
-            textSize = 9.5f
-            letterSpacing = 0.08f
-            typeface = Typeface.MONOSPACE
+            text = "SYNCED AUDIO & CHAT STUDIO"
+            textSize = 10f
+            letterSpacing = 0.05f
+            typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT
             setTextColor(theme.accentColor)
         }
         titleCol.addView(headerTitleTv)
         titleCol.addView(headerSubTv)
         topBar.addView(titleCol)
+
+        syncBadgeTv = TextView(this).apply {
+            text = "MS LOCK"
+            textSize = 9.5f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(theme.accentColor)
+            background = MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(theme.accentColor, 28),
+                ColorUtils.setAlphaComponent(theme.accentColor, 140),
+                12f,
+                dp
+            )
+            setPadding((9 * dp).toInt(), (4 * dp).toInt(), (9 * dp).toInt(), (4 * dp).toInt())
+            visibility = View.GONE
+        }
+        topBar.addView(syncBadgeTv)
         rootLayout.addView(topBar)
 
-        val outerScroll = ScrollView(this).apply {
-            isFillViewport = true
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
         bodyHolder = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((14 * dp).toInt(), (2 * dp).toInt(), (14 * dp).toInt(), (22 * dp).toInt())
+            setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), (10 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
-        outerScroll.addView(bodyHolder)
-        rootLayout.addView(outerScroll)
+        rootLayout.addView(bodyHolder)
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
@@ -241,13 +277,41 @@ class PartyActivity : AppCompatActivity() {
         return "${sec / 60L}:${(sec % 60L).toString().padStart(2, '0')}"
     }
 
+    private fun senderColorFor(name: String): Int {
+        val idx = abs(name.hashCode()) % senderPalette.size
+        return senderPalette[idx]
+    }
+
+    private fun bubbleShapeDrawable(
+        fillColor: Int,
+        strokeColor: Int,
+        isMine: Boolean,
+        dp: Float
+    ): GradientDrawable {
+        val rBig = 17f * dp
+        val rTail = 4f * dp
+        val radii = if (isMine) {
+            floatArrayOf(rBig, rBig, rTail, rTail, rBig, rBig, rBig, rBig)
+        } else {
+            floatArrayOf(rTail, rTail, rBig, rBig, rBig, rBig, rBig, rBig)
+        }
+        return GradientDrawable().apply {
+            setColor(fillColor)
+            cornerRadii = radii
+            if (strokeColor != Color.TRANSPARENT) {
+                setStroke((1f * dp).toInt().coerceAtLeast(1), strokeColor)
+            }
+        }
+    }
+
     private fun selectTab(tab: PartyTab) {
         activeTab = tab
         val dp = resources.displayMetrics.density
         val st = PartyRoomManager.roomState.value
         tabPills.forEach { (t, tv) ->
             val on = t == tab
-            tv.background = if (on) MusicThemeManager.ctaDrawable(theme, 13f, dp) else MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 13f, dp)
+            tv.background = if (on) MusicThemeManager.ctaDrawable(theme, 14f, dp)
+            else MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
             tv.setTextColor(if (on) MusicThemeManager.ctaTextColor(theme) else theme.mutedTextColor)
             if (t == PartyTab.REQUESTS) tv.isVisible = st.isHost
         }
@@ -259,10 +323,11 @@ class PartyActivity : AppCompatActivity() {
     private fun renderScreen(st: PartyRoomState) {
         val dp = resources.displayMetrics.density
         renderedActive = st.active
-        renderedPendingSig = st.pendingRequests.joinToString("|") { it.id }
-        renderedReactionSig = st.reactions.joinToString("|") { it.id }
+        renderedPendingSig = ""
+        renderedReactionSig = ""
         renderedQueueSig = ""
         renderedLiveAudioSig = ""
+        pendingReplyTo = null
         tabPills.clear()
         tabContainers.clear()
         bodyHolder.removeAllViews()
@@ -271,33 +336,55 @@ class PartyActivity : AppCompatActivity() {
         playerTitleTv = null
         playerArtistTv = null
         playerBadgeTv = null
-        playerSeekBar = null
+        playerWaveSeek = null
         playerCurTimeTv = null
         playerTotTimeTv = null
         hostPlayPauseBtn = null
         hostShuffleBtn = null
+        hostDjOpenBtn = null
         guestLikeBtn = null
         audioHostToggleBtn = null
         audioJoinLeaveBtn = null
         audioMuteBtn = null
         audioStatusTv = null
+        alertBanner = null
+        alertBannerTitle = null
+        alertPlayBtn = null
+        alertQueueBtn = null
         chatFeedBox = null
         chatScrollView = null
+        emojiTray = null
+        replyBanner = null
+        replyBannerTv = null
         playlistBox = null
         pendingBox = null
         searchResultsBox = null
         searchProgress = null
 
+        val profile = UserVaultManager.ensureInitialized(this)
         val prefs = getSharedPreferences("nexplay_music_prefs", Context.MODE_PRIVATE)
-        val savedNick = prefs.getString("party_nickname", "Friend").orEmpty().ifBlank { "Friend" }
+        val savedNick = profile.displayName.ifBlank {
+            prefs.getString("party_nickname", "Friend").orEmpty().ifBlank { "Friend" }
+        }
 
         if (!st.active) {
+            syncBadgeTv.visibility = View.GONE
             headerTitleTv.text = "Listening Party"
-            headerSubTv.text = "SYNCED PLAYLIST + LIVE AUDIO + COMPACT CHAT"
+            headerSubTv.text = "MILLISECOND SYNC • WHATSAPP-STYLE CHAT"
+
+            val setupScroll = ScrollView(this).apply {
+                isVerticalScrollBarEnabled = false
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            }
+            val setupCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, (6 * dp).toInt(), 0, (16 * dp).toInt())
+            }
 
             val hostCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = MusicThemeManager.cardDrawable(theme, 22f, dp, highlighted = true)
+                background = if (theme.isNothingMono) MusicThemeManager.dotCardDrawable(theme, 24f, dp, highlighted = true)
+                else MusicThemeManager.cardDrawable(theme, 24f, dp, highlighted = true)
                 setPadding((18 * dp).toInt(), (18 * dp).toInt(), (18 * dp).toInt(), (18 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -305,20 +392,20 @@ class PartyActivity : AppCompatActivity() {
                 ).apply { bottomMargin = (14 * dp).toInt() }
             }
             hostCard.addView(TextView(this).apply {
-                text = "Listen Together in Perfect Sync"
-                textSize = 17f
+                text = "Listen Together in Exact Lock"
+                textSize = 18.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(theme.primaryTextColor)
             })
             hostCard.addView(TextView(this).apply {
-                text = "Create a 4-digit Party room to sync your entire playlist across phones & laptops, approve guest song suggestions, and talk via Live Audio while songs keep playing."
-                textSize = 12f
+                text = "Host a 4-digit Party room for millisecond-calibrated music sync across Android & Web SPA, live WhatsApp/Telegram chat, and instant song suggestions."
+                textSize = 12.5f
                 setTextColor(theme.mutedTextColor)
-                setPadding(0, (4 * dp).toInt(), 0, (14 * dp).toInt())
+                setPadding(0, (5 * dp).toInt(), 0, (14 * dp).toInt())
             })
             val nickEt = EditText(this).apply {
                 setText(savedNick)
-                hint = "Your name (e.g. Aditya)"
+                hint = "Your Display Name"
                 maxLines = 1
                 textSize = 14f
                 setTextColor(theme.primaryTextColor)
@@ -337,26 +424,26 @@ class PartyActivity : AppCompatActivity() {
                 textSize = 14.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(MusicThemeManager.ctaTextColor(theme))
-                background = MusicThemeManager.ctaDrawable(theme, 16f, dp)
+                background = MusicThemeManager.ctaDrawable(theme, 18f, dp)
                 setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
                 setOnClickListener {
                     MusicHaptics.confirm(it)
                     val nick = nickEt.text?.toString().orEmpty().trim().ifBlank { "Host" }
-                    prefs.edit().putString("party_nickname", nick).apply()
+                    prefs.edit().putString("party_nickname", nick.take(18)).apply()
                     val code = PartyRoomManager.createParty(this@PartyActivity, nick)
                     Toast.makeText(this@PartyActivity, "Party #$code is live!", Toast.LENGTH_SHORT).show()
                 }
             })
-            bodyHolder.addView(hostCard)
+            setupCol.addView(hostCard)
 
             val joinCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = MusicThemeManager.cardDrawable(theme, 22f, dp)
+                background = MusicThemeManager.cardDrawable(theme, 24f, dp)
                 setPadding((18 * dp).toInt(), (18 * dp).toInt(), (18 * dp).toInt(), (18 * dp).toInt())
             }
             joinCard.addView(TextView(this).apply {
                 text = "JOIN WITH 4-DIGIT CODE"
-                textSize = 10.5f
+                textSize = 11f
                 letterSpacing = 0.08f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(theme.accentColor)
@@ -370,7 +457,7 @@ class PartyActivity : AppCompatActivity() {
                 hint = "e.g. 4829"
                 inputType = InputType.TYPE_CLASS_NUMBER
                 filters = arrayOf(InputFilter.LengthFilter(4))
-                textSize = 16f
+                textSize = 17f
                 typeface = Typeface.MONOSPACE
                 setTextColor(theme.primaryTextColor)
                 setHintTextColor(theme.mutedTextColor)
@@ -383,7 +470,7 @@ class PartyActivity : AppCompatActivity() {
             joinRow.addView(codeEt)
             joinRow.addView(TextView(this).apply {
                 text = "Join Live"
-                textSize = 13.5f
+                textSize = 14f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(MusicThemeManager.ctaTextColor(theme))
                 background = MusicThemeManager.ctaDrawable(theme, 16f, dp)
@@ -391,7 +478,7 @@ class PartyActivity : AppCompatActivity() {
                 setOnClickListener {
                     MusicHaptics.confirm(it)
                     val nick = nickEt.text?.toString().orEmpty().trim().ifBlank { "Friend" }
-                    prefs.edit().putString("party_nickname", nick).apply()
+                    prefs.edit().putString("party_nickname", nick.take(18)).apply()
                     val code = codeEt.text?.toString().orEmpty().trim()
                     if (code.length != 4) {
                         Toast.makeText(this@PartyActivity, "Enter a valid 4-digit code", Toast.LENGTH_SHORT).show()
@@ -403,44 +490,35 @@ class PartyActivity : AppCompatActivity() {
                 }
             })
             joinCard.addView(joinRow)
-            bodyHolder.addView(joinCard)
+            setupCol.addView(joinCard)
+            setupScroll.addView(setupCol)
+            bodyHolder.addView(setupScroll)
             return
         }
 
         // ======================= ACTIVE PARTY STUDIO =======================
+        syncBadgeTv.visibility = View.VISIBLE
         headerTitleTv.text = "Room #${st.roomCode}"
         headerSubTv.text = if (st.isHost) {
-            "HOSTING • ${st.membersSeen.size.coerceAtLeast(1)} ONLINE • FULL PLAYLIST SYNC"
+            "HOSTING • ${st.membersSeen.size.coerceAtLeast(1)} ONLINE"
         } else {
             "SYNCED TO ${st.hostName.uppercase()} • ${st.membersSeen.size.coerceAtLeast(1)} ONLINE"
         }
 
-        // 1) Compact Room Action Strip (Code | Copy | Invite | Leave)
+        // 1) Compact Uncluttered Action Strip
         val roomStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 16f, dp)
-            setPadding((10 * dp).toInt(), (7 * dp).toInt(), (8 * dp).toInt(), (7 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (10 * dp).toInt() }
+            setPadding(0, (2 * dp).toInt(), 0, (8 * dp).toInt())
         }
         roomStrip.addView(TextView(this).apply {
-            text = "#${st.roomCode}"
-            textSize = 15f
+            text = "⧉ #${st.roomCode}"
+            textSize = 11f
             typeface = Typeface.MONOSPACE
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(theme.accentColor)
-            setPadding((4 * dp).toInt(), 0, (8 * dp).toInt(), 0)
-        })
-        roomStrip.addView(TextView(this).apply {
-            text = "⧉ Copy"
-            textSize = 11f
-            setTypeface(null, Typeface.BOLD)
             setTextColor(theme.primaryTextColor)
-            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 10f, dp)
-            setPadding((9 * dp).toInt(), (5 * dp).toInt(), (9 * dp).toInt(), (5 * dp).toInt())
+            background = MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 12f, dp)
+            setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = (6 * dp).toInt()
             }
@@ -456,8 +534,8 @@ class PartyActivity : AppCompatActivity() {
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
             setTextColor(MusicThemeManager.ctaTextColor(theme))
-            background = MusicThemeManager.ctaDrawable(theme, 10f, dp)
-            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+            background = MusicThemeManager.ctaDrawable(theme, 12f, dp)
+            setPadding((11 * dp).toInt(), (6 * dp).toInt(), (11 * dp).toInt(), (6 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = (6 * dp).toInt()
             }
@@ -465,21 +543,36 @@ class PartyActivity : AppCompatActivity() {
                 MusicHaptics.confirm(it)
                 val link = PartyRoomManager.shareInviteUrl(st.roomCode)
                 val songBit = st.syncedTrackTitle.takeIf { s -> s.isNotBlank() }?.let { " — Listening to $it" }.orEmpty()
-                val msg = "Join my DotMelo Listening Party$songBit!\nTap to open in DotMelo App or Browser:\n$link\n\nCode: ${st.roomCode}"
+                val msg = "Join my DotMelo Listening Party$songBit!\nTap to open in DotMelo App or Web SPA:\n$link\n\nCode: ${st.roomCode}"
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, msg)
                 }, "Share Party Invite"))
             }
         })
+        if (st.isHost) {
+            hostDjOpenBtn = TextView(this).apply {
+                textSize = 10.5f
+                setTypeface(null, Typeface.BOLD)
+                setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = (6 * dp).toInt()
+                }
+                setOnClickListener {
+                    MusicHaptics.confirm(it)
+                    PartyRoomManager.toggleDjOpen(!PartyRoomManager.roomState.value.djOpen)
+                }
+            }
+            roomStrip.addView(hostDjOpenBtn)
+        }
         roomStrip.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         roomStrip.addView(TextView(this).apply {
             text = if (st.isHost) "End" else "Leave"
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#EF4444"))
-            background = MusicThemeManager.pillDrawable(Color.parseColor("#24EF4444"), Color.parseColor("#EF4444"), 10f, dp)
-            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+            background = MusicThemeManager.pillDrawable(Color.parseColor("#24EF4444"), Color.parseColor("#EF4444"), 12f, dp)
+            setPadding((11 * dp).toInt(), (6 * dp).toInt(), (11 * dp).toInt(), (6 * dp).toInt())
             setOnClickListener {
                 MusicHaptics.confirm(it)
                 PartyRoomManager.leaveParty()
@@ -488,15 +581,16 @@ class PartyActivity : AppCompatActivity() {
         })
         bodyHolder.addView(roomStrip)
 
-        // 2) Full Embedded Interactive Party Song Player Card
+        // 2) Spacious Synced Song Player Card with MusicWaveSeekBar
         val playerCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = MusicThemeManager.cardDrawable(theme, 20f, dp, highlighted = true)
-            setPadding((14 * dp).toInt(), (13 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
+            background = if (theme.isNothingMono) MusicThemeManager.dotCardDrawable(theme, 22f, dp, highlighted = true)
+            else MusicThemeManager.cardDrawable(theme, 22f, dp, highlighted = true)
+            setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (11 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (10 * dp).toInt() }
+            ).apply { bottomMargin = (8 * dp).toInt() }
         }
         val topMeta = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -504,13 +598,13 @@ class PartyActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (8 * dp).toInt() }
+            ).apply { bottomMargin = (6 * dp).toInt() }
         }
         val artCard = MaterialCardView(this).apply {
-            radius = 14f * dp
-            strokeWidth = (1f * dp).toInt().coerceAtLeast(1)
-            strokeColor = ColorUtils.setAlphaComponent(theme.accentColor, 150)
-            layoutParams = LinearLayout.LayoutParams((62 * dp).toInt(), (62 * dp).toInt()).apply {
+            radius = if (theme.uiArchitecture == "material_you") 18f * dp else 14f * dp
+            strokeWidth = (1.2f * dp).toInt().coerceAtLeast(1)
+            strokeColor = ColorUtils.setAlphaComponent(theme.accentColor, 165)
+            layoutParams = LinearLayout.LayoutParams((58 * dp).toInt(), (58 * dp).toInt()).apply {
                 marginEnd = (12 * dp).toInt()
             }
         }
@@ -527,17 +621,19 @@ class PartyActivity : AppCompatActivity() {
 
         val metaCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (8 * dp).toInt()
+            }
         }
         playerBadgeTv = TextView(this).apply {
-            text = "● LIVE PLAYER READY"
+            text = "● LIVE SYNC READY"
             textSize = 9.5f
             typeface = Typeface.MONOSPACE
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(theme.accentColor)
         }
         playerTitleTv = TextView(this).apply {
-            text = "Pick any track or open Playlist"
+            text = "Pick any track or search to play"
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
             setTextColor(theme.primaryTextColor)
@@ -545,7 +641,7 @@ class PartyActivity : AppCompatActivity() {
             ellipsize = TextUtils.TruncateAt.END
         }
         playerArtistTv = TextView(this).apply {
-            text = "Synced audio player"
+            text = "Synced across Android & Web SPA"
             textSize = 11.5f
             setTextColor(theme.mutedTextColor)
             maxLines = 1
@@ -557,11 +653,11 @@ class PartyActivity : AppCompatActivity() {
         topMeta.addView(metaCol)
 
         topMeta.addView(TextView(this).apply {
-            text = "🎧 Full"
+            text = "Stage ↗"
             textSize = 11f
             setTypeface(null, Typeface.BOLD)
             setTextColor(theme.primaryTextColor)
-            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 11f, dp)
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
             setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
             setOnClickListener {
                 MusicHaptics.tick(it)
@@ -574,14 +670,14 @@ class PartyActivity : AppCompatActivity() {
         })
         playerCard.addView(topMeta)
 
-        // Interactive Seekbar + Timestamps
+        // Material / Theme-Aware SeekBar Row
         val seekRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (8 * dp).toInt() }
+            ).apply { bottomMargin = (6 * dp).toInt() }
         }
         playerCurTimeTv = TextView(this).apply {
             text = "0:00"
@@ -595,82 +691,80 @@ class PartyActivity : AppCompatActivity() {
             typeface = Typeface.MONOSPACE
             setTextColor(theme.mutedTextColor)
         }
-        playerSeekBar = SeekBar(this).apply {
+        playerWaveSeek = MusicWaveSeekBar(this).apply {
             max = 1000
+            seekStyle = when {
+                theme.uiArchitecture == "material_you" -> "m3_wavy"
+                theme.isNothingMono -> "nothing_dots"
+                else -> MusicThemeManager.getSeekBarStyle(this@PartyActivity)
+            }
+            activeColor = theme.accentColor
+            trackColor = ColorUtils.setAlphaComponent(theme.primaryTextColor, 48)
+            thumbColor = if (theme.isNothingMono) theme.primaryTextColor else theme.accentColor
             isEnabled = st.isHost
-            progressTintList = ColorStateList.valueOf(theme.accentColor)
-            thumbTintList = ColorStateList.valueOf(theme.accentColor)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = (4 * dp).toInt()
                 marginEnd = (4 * dp).toInt()
             }
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (fromUser && st.isHost) {
-                        val dur = MusicPlayerController.state.value.durationMs
-                        if (dur > 0) playerCurTimeTv?.text = formatTimeMs((dur * progress) / 1000L)
+            onSeekListener = { progress, fromUser, isFinished ->
+                if (fromUser && st.isHost) {
+                    userSeekingBar = !isFinished
+                    val dur = MusicPlayerController.state.value.durationMs
+                    if (dur > 0) {
+                        val tgt = (dur * progress) / 1000L
+                        playerCurTimeTv?.text = formatTimeMs(tgt)
+                        if (isFinished) MusicPlayerController.seekTo(tgt)
                     }
                 }
-                override fun onStartTrackingTouch(sb: SeekBar?) { userSeekingBar = true }
-                override fun onStopTrackingTouch(sb: SeekBar?) {
-                    userSeekingBar = false
-                    if (st.isHost && sb != null) {
-                        val dur = MusicPlayerController.state.value.durationMs
-                        if (dur > 0) MusicPlayerController.seekTo((dur * sb.progress) / 1000L)
-                    }
-                }
-            })
+            }
         }
         seekRow.addView(playerCurTimeTv)
-        seekRow.addView(playerSeekBar)
+        seekRow.addView(playerWaveSeek)
         seekRow.addView(playerTotTimeTv)
         playerCard.addView(seekRow)
 
-        // Player Controls Row
         val ctrlRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
         }
         if (st.isHost) {
             hostShuffleBtn = TextView(this).apply {
-                text = "⇄ Shuffle"
-                textSize = 11f
+                text = "⇄"
+                textSize = 13f
                 setTypeface(null, Typeface.BOLD)
-                setPadding((10 * dp).toInt(), (7 * dp).toInt(), (10 * dp).toInt(), (7 * dp).toInt())
+                setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = (8 * dp).toInt()
+                    marginEnd = (6 * dp).toInt()
                 }
                 setOnClickListener { MusicHaptics.tick(it); MusicPlayerController.toggleShuffle() }
             }
             ctrlRow.addView(hostShuffleBtn)
             ctrlRow.addView(TextView(this).apply {
                 text = "⏮"
-                textSize = 15f
-                gravity = Gravity.CENTER
+                textSize = 14f
                 setTextColor(theme.primaryTextColor)
                 background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
-                setPadding((13 * dp).toInt(), (7 * dp).toInt(), (13 * dp).toInt(), (7 * dp).toInt())
+                setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = (8 * dp).toInt()
+                    marginEnd = (6 * dp).toInt()
                 }
                 setOnClickListener { MusicHaptics.click(it); MusicPlayerController.skipPrevious() }
             })
             hostPlayPauseBtn = TextView(this).apply {
                 text = "▶ Play"
-                textSize = 13f
-                gravity = Gravity.CENTER
+                textSize = 12.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(MusicThemeManager.ctaTextColor(theme))
                 background = MusicThemeManager.ctaDrawable(theme, 16f, dp)
-                setPadding((18 * dp).toInt(), (8 * dp).toInt(), (18 * dp).toInt(), (8 * dp).toInt())
+                setPadding((16 * dp).toInt(), (7 * dp).toInt(), (16 * dp).toInt(), (7 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = (8 * dp).toInt()
+                    marginEnd = (6 * dp).toInt()
                 }
                 setOnClickListener {
                     MusicHaptics.confirm(it)
                     if (MusicPlayerController.state.value.currentTrack == null) {
                         selectTab(PartyTab.SEARCH)
-                        Toast.makeText(this@PartyActivity, "Search or pick a song to start playing!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@PartyActivity, "Search or pick a song to play!", Toast.LENGTH_SHORT).show()
                     } else {
                         MusicPlayerController.togglePlayPause()
                     }
@@ -679,30 +773,29 @@ class PartyActivity : AppCompatActivity() {
             ctrlRow.addView(hostPlayPauseBtn)
             ctrlRow.addView(TextView(this).apply {
                 text = "⏭"
-                textSize = 15f
-                gravity = Gravity.CENTER
+                textSize = 14f
                 setTextColor(theme.primaryTextColor)
                 background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
-                setPadding((13 * dp).toInt(), (7 * dp).toInt(), (13 * dp).toInt(), (7 * dp).toInt())
+                setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
                 setOnClickListener { MusicHaptics.click(it); MusicPlayerController.skipNext() }
             })
         } else {
             ctrlRow.addView(TextView(this).apply {
-                text = "↻ Sync Track & Playlist Now"
-                textSize = 12f
+                text = "↻ Exact Sync"
+                textSize = 11.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(MusicThemeManager.ctaTextColor(theme))
                 background = MusicThemeManager.ctaDrawable(theme, 14f, dp)
-                setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
+                setPadding((13 * dp).toInt(), (6 * dp).toInt(), (13 * dp).toInt(), (6 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = (8 * dp).toInt()
+                    marginEnd = (6 * dp).toInt()
                 }
                 setOnClickListener {
                     MusicHaptics.confirm(it)
                     PartyRoomManager.resyncNow(this@PartyActivity) { found ->
                         Toast.makeText(
                             this@PartyActivity,
-                            if (found) "Synced with Host!" else "Waiting for Host playback...",
+                            if (found) "Millisecond sync locked!" else "Waiting for Host playback...",
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -710,11 +803,11 @@ class PartyActivity : AppCompatActivity() {
             })
             guestLikeBtn = TextView(this).apply {
                 text = "♡ Like"
-                textSize = 12f
+                textSize = 11.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(theme.primaryTextColor)
                 background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
-                setPadding((13 * dp).toInt(), (8 * dp).toInt(), (13 * dp).toInt(), (8 * dp).toInt())
+                setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
                 setOnClickListener {
                     MusicHaptics.click(it)
                     MusicPlayerController.state.value.currentTrack?.let { tr ->
@@ -724,62 +817,47 @@ class PartyActivity : AppCompatActivity() {
             }
             ctrlRow.addView(guestLikeBtn)
         }
-        playerCard.addView(ctrlRow)
-        bodyHolder.addView(playerCard)
-
-        // 3) Compact Real-Time WebRTC Live Audio Room Strip
-        val audioCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 16f, dp)
-            setPadding((12 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt(), (8 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (10 * dp).toInt() }
-        }
+        ctrlRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        // Compact Live Audio Mic Controls tucked cleanly on same bar (no cramped extra card!)
         audioStatusTv = TextView(this).apply {
-            textSize = 11.5f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(theme.primaryTextColor)
-            maxLines = 2
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = (6 * dp).toInt()
+            textSize = 10f
+            setTextColor(theme.mutedTextColor)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = (5 * dp).toInt()
             }
         }
-        audioCard.addView(audioStatusTv)
-
+        ctrlRow.addView(audioStatusTv)
         if (st.isHost) {
             audioHostToggleBtn = TextView(this).apply {
-                textSize = 11f
+                textSize = 10.5f
                 setTypeface(null, Typeface.BOLD)
-                setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                setPadding((9 * dp).toInt(), (6 * dp).toInt(), (9 * dp).toInt(), (6 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = (6 * dp).toInt()
+                    marginEnd = (5 * dp).toInt()
                 }
                 setOnClickListener {
                     MusicHaptics.confirm(it)
                     PartyRoomManager.toggleLiveAudioAllowed(!PartyRoomManager.roomState.value.liveAudioAllowed)
                 }
             }
-            audioCard.addView(audioHostToggleBtn)
+            ctrlRow.addView(audioHostToggleBtn)
         }
-
         audioMuteBtn = TextView(this).apply {
-            textSize = 11f
+            textSize = 10.5f
             setTypeface(null, Typeface.BOLD)
-            setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+            setPadding((9 * dp).toInt(), (6 * dp).toInt(), (9 * dp).toInt(), (6 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = (6 * dp).toInt()
+                marginEnd = (5 * dp).toInt()
             }
             setOnClickListener { MusicHaptics.tick(it); PartyRoomManager.toggleLiveAudioMute() }
         }
-        audioCard.addView(audioMuteBtn)
-
+        ctrlRow.addView(audioMuteBtn)
         audioJoinLeaveBtn = TextView(this).apply {
-            textSize = 11f
+            textSize = 10.5f
             setTypeface(null, Typeface.BOLD)
-            setPadding((11 * dp).toInt(), (6 * dp).toInt(), (11 * dp).toInt(), (6 * dp).toInt())
+            setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
             setOnClickListener {
                 MusicHaptics.confirm(it)
                 val curSt = PartyRoomManager.roomState.value
@@ -794,20 +872,72 @@ class PartyActivity : AppCompatActivity() {
                 }
             }
         }
-        audioCard.addView(audioJoinLeaveBtn)
-        bodyHolder.addView(audioCard)
+        ctrlRow.addView(audioJoinLeaveBtn)
+        playerCard.addView(ctrlRow)
+        bodyHolder.addView(playerCard)
 
-        // 4) Clean Segmented Studio Tabs (Chat | Playlist | Suggest | Requests)
+        // Live Host Song Request Alert Banner (shows on any tab if a friend suggested from Web/App!)
+        alertBanner = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = MusicThemeManager.pillDrawable(
+                ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, 0.22f),
+                theme.accentColor,
+                16f,
+                dp
+            )
+            setPadding((12 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt(), (8 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (8 * dp).toInt() }
+            visibility = View.GONE
+        }
+        alertBannerTitle = TextView(this).apply {
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.primaryTextColor)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (6 * dp).toInt()
+            }
+        }
+        alertPlayBtn = TextView(this).apply {
+            text = "▶ Play"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(MusicThemeManager.ctaTextColor(theme))
+            background = MusicThemeManager.ctaDrawable(theme, 11f, dp)
+            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = (5 * dp).toInt()
+            }
+        }
+        alertQueueBtn = TextView(this).apply {
+            text = "+ Queue"
+            textSize = 10.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.primaryTextColor)
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 11f, dp)
+            setPadding((9 * dp).toInt(), (5 * dp).toInt(), (9 * dp).toInt(), (5 * dp).toInt())
+        }
+        alertBanner?.addView(alertBannerTitle)
+        alertBanner?.addView(alertPlayBtn)
+        alertBanner?.addView(alertQueueBtn)
+        bodyHolder.addView(alertBanner)
+
+        // 3) Segmented Studio Switcher
         val tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (10 * dp).toInt() }
+            ).apply { bottomMargin = (8 * dp).toInt() }
         }
         val tabDefs = listOf(
             PartyTab.CHAT to "💬 Chat",
-            PartyTab.PLAYLIST to "🎶 Playlist",
+            PartyTab.PLAYLIST to "🎶 Queue",
             PartyTab.SEARCH to "🔍 Suggest",
             PartyTab.REQUESTS to "⏳ Ask (${st.pendingRequests.size})"
         )
@@ -829,24 +959,25 @@ class PartyActivity : AppCompatActivity() {
         }
         bodyHolder.addView(tabBar)
 
-        // ============ PANEL A: COMPACT CLEARABLE CHAT ("chota chota") ============
+        // ============ PANEL A: WHATSAPP / TELEGRAM CHAT STUDIO (Full Flexible Height!) ============
         val chatPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = MusicThemeManager.cardDrawable(theme, 18f, dp)
-            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt())
+            background = if (theme.isNothingMono) MusicThemeManager.dotCardDrawable(theme, 20f, dp)
+            else MusicThemeManager.cardDrawable(theme, 20f, dp)
+            setPadding((10 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         val chatHdr = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = (6 * dp).toInt()
-            }
+            setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), (6 * dp).toInt())
         }
         chatHdr.addView(TextView(this).apply {
-            text = "PARTY CHAT"
-            textSize = 10.5f
-            letterSpacing = 0.08f
-            setTypeface(null, Typeface.BOLD)
+            text = "PARTY MESSAGES • TAP BUBBLE TO REPLY"
+            textSize = 9.5f
+            letterSpacing = 0.06f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(theme.accentColor)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -865,75 +996,150 @@ class PartyActivity : AppCompatActivity() {
         })
         chatPanel.addView(chatHdr)
 
-        val hypeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = (6 * dp).toInt()
-            }
-        }
-        listOf("🔥", "❤️", "🔁", "🕺", "👏", "Drop!").forEachIndexed { idx, tag ->
-            hypeRow.addView(TextView(this).apply {
-                text = tag
-                gravity = Gravity.CENTER
-                textSize = 11f
-                setTextColor(theme.primaryTextColor)
-                background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 10f, dp)
-                setPadding((4 * dp).toInt(), (5 * dp).toInt(), (4 * dp).toInt(), (5 * dp).toInt())
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (idx < 5) marginEnd = (4 * dp).toInt()
-                }
-                setOnClickListener { MusicHaptics.click(it); PartyRoomManager.sendReaction(tag) }
-            })
-        }
-        chatPanel.addView(hypeRow)
-
+        // Roomy WhatsApp/Telegram Wallpaper Canvas
         chatScrollView = ScrollView(this).apply {
-            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
-            setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                (210 * dp).toInt()
-            ).apply { bottomMargin = (8 * dp).toInt() }
+            background = DotGridCardDrawable(
+                fillColor = if (theme.isLight) Color.parseColor("#EDF1F8") else Color.parseColor("#0A0C12"),
+                strokeColor = theme.strokeColor,
+                dotColor = if (theme.isLight) Color.parseColor("#0A0A0C") else Color.WHITE,
+                radiusDp = 16f,
+                density = dp
+            )
+            setPadding((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                bottomMargin = (7 * dp).toInt()
+            }
         }
         chatFeedBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         chatScrollView?.addView(chatFeedBox)
         chatPanel.addView(chatScrollView)
 
+        // Reply Preview Strip (hidden until bubble tapped)
+        replyBanner = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.accentColor, 12f, dp)
+            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (8 * dp).toInt(), (5 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (6 * dp).toInt()
+            }
+            visibility = View.GONE
+        }
+        replyBannerTv = TextView(this).apply {
+            textSize = 11f
+            setTextColor(theme.primaryTextColor)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        replyBanner?.addView(replyBannerTv)
+        replyBanner?.addView(TextView(this).apply {
+            text = "✕"
+            textSize = 12f
+            setTextColor(theme.mutedTextColor)
+            setPadding((8 * dp).toInt(), (2 * dp).toInt(), (4 * dp).toInt(), (2 * dp).toInt())
+            setOnClickListener {
+                pendingReplyTo = null
+                replyBanner?.visibility = View.GONE
+            }
+        })
+        chatPanel.addView(replyBanner)
+
+        // Collapsible Quick Reaction Bar (toggled by 😊 pill so composer stays clean!)
+        emojiTray = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (6 * dp).toInt()
+            }
+            visibility = View.GONE
+        }
+        listOf("🔥", "❤️", "🔁", "🕺", "👏", "Drop!", "⚡").forEachIndexed { idx, tag ->
+            emojiTray?.addView(TextView(this).apply {
+                text = tag
+                gravity = Gravity.CENTER
+                textSize = 12f
+                setTextColor(theme.primaryTextColor)
+                background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
+                setPadding((4 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx < 6) marginEnd = (4 * dp).toInt()
+                }
+                setOnClickListener {
+                    MusicHaptics.click(it)
+                    PartyRoomManager.sendReaction(tag, pendingReplyTo)
+                    pendingReplyTo = null
+                    replyBanner?.visibility = View.GONE
+                    emojiTray?.visibility = View.GONE
+                }
+            })
+        }
+        chatPanel.addView(emojiTray)
+
+        // Telegram-Style Pill Composer Bar
         val chatInputRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 24f, dp)
+            setPadding((6 * dp).toInt(), (4 * dp).toInt(), (5 * dp).toInt(), (4 * dp).toInt())
         }
+        chatInputRow.addView(TextView(this).apply {
+            text = "😊"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setPadding((7 * dp).toInt(), (5 * dp).toInt(), (6 * dp).toInt(), (5 * dp).toInt())
+            setOnClickListener {
+                MusicHaptics.tick(it)
+                emojiTray?.isVisible = emojiTray?.isVisible != true
+            }
+        })
         val chatEt = EditText(this).apply {
-            hint = "Message in #${st.roomCode}..."
-            maxLines = 1
-            textSize = 12.5f
+            hint = "Message #${st.roomCode}..."
+            maxLines = 2
+            textSize = 13.5f
             imeOptions = EditorInfo.IME_ACTION_SEND
+            background = null
             setTextColor(theme.primaryTextColor)
             setHintTextColor(theme.mutedTextColor)
-            setPadding((11 * dp).toInt(), (8 * dp).toInt(), (11 * dp).toInt(), (8 * dp).toInt())
-            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 13f, dp)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = (7 * dp).toInt()
-            }
+            setPadding((4 * dp).toInt(), (7 * dp).toInt(), (6 * dp).toInt(), (7 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
+        chatInputRow.addView(chatEt)
+        chatInputRow.addView(TextView(this).apply {
+            text = "♪"
+            textSize = 14.5f
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.accentColor)
+            background = MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 14f, dp)
+            setPadding((9 * dp).toInt(), (5 * dp).toInt(), (9 * dp).toInt(), (5 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = (6 * dp).toInt()
+            }
+            setOnClickListener {
+                MusicHaptics.tick(it)
+                selectTab(PartyTab.SEARCH)
+            }
+        })
         fun doSendChat() {
             val txt = chatEt.text?.toString().orEmpty().trim()
             if (txt.isNotBlank()) {
-                PartyRoomManager.sendReaction(txt)
+                PartyRoomManager.sendReaction(txt, pendingReplyTo)
                 chatEt.setText("")
+                pendingReplyTo = null
+                replyBanner?.visibility = View.GONE
             }
         }
         chatEt.setOnEditorActionListener { _, aid, _ ->
             if (aid == EditorInfo.IME_ACTION_SEND) { doSendChat(); true } else false
         }
-        chatInputRow.addView(chatEt)
         chatInputRow.addView(TextView(this).apply {
-            text = "Send"
-            textSize = 12f
+            text = "➤"
+            gravity = Gravity.CENTER
+            textSize = 15f
             setTypeface(null, Typeface.BOLD)
             setTextColor(MusicThemeManager.ctaTextColor(theme))
-            background = MusicThemeManager.ctaDrawable(theme, 13f, dp)
-            setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
+            background = MusicThemeManager.ctaDrawable(theme, 20f, dp)
+            layoutParams = LinearLayout.LayoutParams((38 * dp).toInt(), (38 * dp).toInt())
             setOnClickListener { MusicHaptics.confirm(it); doSendChat() }
         })
         chatPanel.addView(chatInputRow)
@@ -943,19 +1149,25 @@ class PartyActivity : AppCompatActivity() {
         // ============ PANEL B: FULL SYNCED PLAYLIST QUEUE ============
         val playlistPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = MusicThemeManager.cardDrawable(theme, 18f, dp)
-            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt())
+            background = MusicThemeManager.cardDrawable(theme, 20f, dp)
+            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        val playlistScroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
         }
         playlistBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        playlistPanel.addView(playlistBox)
+        playlistScroll.addView(playlistBox)
+        playlistPanel.addView(playlistScroll)
         tabContainers[PartyTab.PLAYLIST] = playlistPanel
         bodyHolder.addView(playlistPanel)
 
         // ============ PANEL C: IN-PARTY SONG SEARCH & SUGGEST ============
         val searchPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = MusicThemeManager.cardDrawable(theme, 18f, dp)
-            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt())
+            background = MusicThemeManager.cardDrawable(theme, 20f, dp)
+            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         searchPanel.addView(TextView(this).apply {
             text = if (st.isHost) "SEARCH SONG TO PLAY OR QUEUE" else "SEARCH & SUGGEST SONG TO HOST"
@@ -975,24 +1187,24 @@ class PartyActivity : AppCompatActivity() {
         val queryEt = EditText(this).apply {
             hint = "Search song or artist (e.g. Tum Hi Ho)..."
             maxLines = 1
-            textSize = 13f
+            textSize = 13.5f
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             inputType = InputType.TYPE_CLASS_TEXT
             setTextColor(theme.primaryTextColor)
             setHintTextColor(theme.mutedTextColor)
             setPadding((12 * dp).toInt(), (9 * dp).toInt(), (12 * dp).toInt(), (9 * dp).toInt())
-            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 13f, dp)
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = (7 * dp).toInt()
             }
         }
         val searchBtn = TextView(this).apply {
             text = "Search"
-            textSize = 12f
+            textSize = 12.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(MusicThemeManager.ctaTextColor(theme))
-            background = MusicThemeManager.ctaDrawable(theme, 13f, dp)
-            setPadding((13 * dp).toInt(), (9 * dp).toInt(), (13 * dp).toInt(), (9 * dp).toInt())
+            background = MusicThemeManager.ctaDrawable(theme, 14f, dp)
+            setPadding((14 * dp).toInt(), (9 * dp).toInt(), (14 * dp).toInt(), (9 * dp).toInt())
         }
         searchBar.addView(queryEt)
         searchBar.addView(searchBtn)
@@ -1006,8 +1218,12 @@ class PartyActivity : AppCompatActivity() {
             }
         }
         searchPanel.addView(searchProgress)
+        val searchScroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
         searchResultsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        searchPanel.addView(searchResultsBox)
+        searchScroll.addView(searchResultsBox)
+        searchPanel.addView(searchScroll)
 
         fun runSearch(customQuery: String? = null) {
             val q = (customQuery ?: queryEt.text?.toString().orEmpty()).trim()
@@ -1019,7 +1235,7 @@ class PartyActivity : AppCompatActivity() {
             searchResultsBox?.removeAllViews()
             lifecycleScope.launch {
                 val results = withContext(Dispatchers.IO) {
-                    MusicRepository.searchTracks(q, limit = 10, filter = MusicSourceFilter.ALL)
+                    MusicRepository.searchTracks(q, limit = 12, filter = MusicSourceFilter.ALL)
                 }
                 if (isFinishing || isDestroyed) return@launch
                 searchProgress?.visibility = View.GONE
@@ -1033,11 +1249,11 @@ class PartyActivity : AppCompatActivity() {
                     })
                     return@launch
                 }
-                results.take(8).forEach { track ->
+                results.take(10).forEach { track ->
                     val row = LinearLayout(this@PartyActivity).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 13f, dp)
+                        background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
                         setPadding((9 * dp).toInt(), (7 * dp).toInt(), (9 * dp).toInt(), (7 * dp).toInt())
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1045,10 +1261,10 @@ class PartyActivity : AppCompatActivity() {
                         ).apply { bottomMargin = (6 * dp).toInt() }
                     }
                     val tc = MaterialCardView(this@PartyActivity).apply {
-                        radius = 9f * dp
+                        radius = 10f * dp
                         strokeWidth = 0
-                        layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()).apply {
-                            marginEnd = (9 * dp).toInt()
+                        layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), (42 * dp).toInt()).apply {
+                            marginEnd = (10 * dp).toInt()
                         }
                     }
                     tc.addView(ImageView(this@PartyActivity).apply {
@@ -1090,7 +1306,7 @@ class PartyActivity : AppCompatActivity() {
                             textSize = 10.5f
                             setTypeface(null, Typeface.BOLD)
                             setTextColor(theme.primaryTextColor)
-                            background = MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 10f, dp)
+                            background = MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 11f, dp)
                             setPadding((8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt())
                             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                                 marginEnd = (5 * dp).toInt()
@@ -1098,7 +1314,7 @@ class PartyActivity : AppCompatActivity() {
                             setOnClickListener {
                                 MusicHaptics.tick(it)
                                 PartyRoomManager.suggestOrPlayTrack(track, addToQueueOnly = true)
-                                Toast.makeText(this@PartyActivity, "Added '${track.title}' to Party Playlist", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this@PartyActivity, "Added '${track.title}' to Party Queue", Toast.LENGTH_SHORT).show()
                             }
                         })
                     }
@@ -1107,7 +1323,7 @@ class PartyActivity : AppCompatActivity() {
                         textSize = 11f
                         setTypeface(null, Typeface.BOLD)
                         setTextColor(MusicThemeManager.ctaTextColor(theme))
-                        background = MusicThemeManager.ctaDrawable(theme, 10f, dp)
+                        background = MusicThemeManager.ctaDrawable(theme, 11f, dp)
                         setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
                         setOnClickListener { btn ->
                             MusicHaptics.confirm(btn)
@@ -1116,7 +1332,7 @@ class PartyActivity : AppCompatActivity() {
                                 Toast.makeText(this@PartyActivity, "Playing '${track.title}'", Toast.LENGTH_SHORT).show()
                             } else {
                                 (btn as TextView).text = "Sent ✓"
-                                btn.isEnabled = false
+                                Toast.makeText(this@PartyActivity, "Suggested '${track.title}' to Host!", Toast.LENGTH_SHORT).show()
                             }
                         }
                     })
@@ -1134,15 +1350,19 @@ class PartyActivity : AppCompatActivity() {
         // ============ PANEL D: HOST SONG APPROVAL QUEUE ============
         val reqPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = MusicThemeManager.cardDrawable(theme, 18f, dp)
-            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt())
+            background = MusicThemeManager.cardDrawable(theme, 20f, dp)
+            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        val reqScroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
         }
         pendingBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        reqPanel.addView(pendingBox)
+        reqScroll.addView(pendingBox)
+        reqPanel.addView(reqScroll)
         tabContainers[PartyTab.REQUESTS] = reqPanel
         bodyHolder.addView(reqPanel)
 
-        // Populate initial dynamic views
         updateEmbeddedPlayerUi(MusicPlayerController.state.value, st)
         updateActiveRoomUi(st)
         selectTab(activeTab)
@@ -1153,11 +1373,11 @@ class PartyActivity : AppCompatActivity() {
         val dp = resources.displayMetrics.density
         val tr = pb.currentTrack
         val displayTitle = tr?.title ?: st.syncedTrackTitle.ifBlank { "No song playing yet" }
-        val displayArtist = tr?.artist ?: st.syncedArtist.ifBlank { "Pick from Suggest or Playlist tab" }
+        val displayArtist = tr?.artist ?: st.syncedArtist.ifBlank { "Pick from Suggest or Queue tab" }
         val displayImg = tr?.imageUrl?.takeIf { it.isNotBlank() } ?: st.syncedTrackImg
 
         playerBadgeTv?.text = when {
-            pb.isBuffering -> "● BUFFERING SYNCED STREAM..."
+            pb.isBuffering -> "● BUFFERING STREAM..."
             pb.isPlaying || st.syncedIsPlaying -> "● PLAYING IN PARTY SYNC"
             tr != null -> "❚❚ PAUSED IN PARTY"
             else -> "● WAITING FOR SONG"
@@ -1172,12 +1392,14 @@ class PartyActivity : AppCompatActivity() {
         val dur = pb.durationMs.coerceAtLeast((tr?.durationSec ?: 0) * 1000L)
         playerCurTimeTv?.text = formatTimeMs(pb.positionMs)
         playerTotTimeTv?.text = formatTimeMs(dur)
+        playerWaveSeek?.isPlayingActive = pb.isPlaying
         if (!userSeekingBar) {
-            playerSeekBar?.progress = if (dur > 0) ((pb.positionMs * 1000L) / dur).toInt().coerceIn(0, 1000) else 0
+            playerWaveSeek?.progress = if (dur > 0) ((pb.positionMs * 1000L) / dur).toInt().coerceIn(0, 1000) else 0
         }
         hostPlayPauseBtn?.text = if (pb.isPlaying) "❚❚ Pause" else "▶ Play"
         hostShuffleBtn?.let { sb ->
-            sb.background = if (pb.shuffleEnabled) MusicThemeManager.ctaDrawable(theme, 12f, dp) else MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
+            sb.background = if (pb.shuffleEnabled) MusicThemeManager.ctaDrawable(theme, 12f, dp)
+            else MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
             sb.setTextColor(if (pb.shuffleEnabled) MusicThemeManager.ctaTextColor(theme) else theme.mutedTextColor)
         }
         guestLikeBtn?.let { lb ->
@@ -1190,36 +1412,68 @@ class PartyActivity : AppCompatActivity() {
     private fun updateActiveRoomUi(st: PartyRoomState) {
         val dp = resources.displayMetrics.density
         headerSubTv.text = if (st.isHost) {
-            "HOSTING • ${st.membersSeen.size.coerceAtLeast(1)} ONLINE • ${st.syncedQueue.size} TRACKS SYNCED"
+            "HOSTING • ${st.membersSeen.size.coerceAtLeast(1)} ONLINE • ${st.syncedQueue.size} TRACKS"
         } else {
             "SYNCED TO ${st.hostName.uppercase()} • ${st.membersSeen.size.coerceAtLeast(1)} ONLINE"
         }
+        syncBadgeTv.text = when {
+            st.isHost -> if (st.connected) "HOST LIVE" else "CONNECTING"
+            st.syncOffsetMs > 0L -> "±${st.syncOffsetMs}ms"
+            st.rttMs > 0 -> "${st.rttMs}ms RTT"
+            st.connected -> "LOCKED"
+            else -> "SYNCING"
+        }
 
-        // Live Audio Bar State
+        hostDjOpenBtn?.let { djBtn ->
+            djBtn.text = if (st.djOpen) "⚡ Auto-Accept" else "🛡 Approve"
+            djBtn.background = if (st.djOpen) MusicThemeManager.ctaDrawable(theme, 12f, dp)
+            else MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 12f, dp)
+            djBtn.setTextColor(if (st.djOpen) MusicThemeManager.ctaTextColor(theme) else theme.mutedTextColor)
+        }
+
+        // Live Request Alert Banner
+        if (st.isHost && st.pendingRequests.isNotEmpty() && activeTab != PartyTab.REQUESTS) {
+            val latestReq = st.pendingRequests.last()
+            alertBanner?.visibility = View.VISIBLE
+            alertBannerTitle?.text = "🎵 ${latestReq.sender} suggested '${latestReq.track.title}'"
+            alertPlayBtn?.setOnClickListener {
+                MusicHaptics.confirm(it)
+                PartyRoomManager.approveRequest(latestReq.id, addToQueueOnly = false)
+            }
+            alertQueueBtn?.setOnClickListener {
+                MusicHaptics.confirm(it)
+                PartyRoomManager.approveRequest(latestReq.id, addToQueueOnly = true)
+            }
+        } else {
+            alertBanner?.visibility = View.GONE
+        }
+
+        // Live Audio Micro Strip
         val liveSig = "${st.liveAudioAllowed}|${st.liveAudioJoined}|${st.liveAudioMuted}|${st.liveAudioPeers}|${st.liveAudioStatus}"
         if (liveSig != renderedLiveAudioSig) {
             renderedLiveAudioSig = liveSig
             val canJoinAudio = PartyRoomManager.canUseLiveAudio(st)
             audioStatusTv?.text = when {
-                st.liveAudioJoined -> "🎙️ ${st.liveAudioStatus.ifBlank { "Live Audio Connected" }} (Song softened cleanly)"
-                canJoinAudio -> "🎙️ Live Audio Room is Open — Tap Join to talk live!"
-                st.isHost -> "🔒 Live Audio Locked (Tap Unlock to allow real-time mic chat)"
-                else -> "🔒 Live Audio OFF (Host controls live mic) • Chat Active"
+                st.liveAudioJoined -> "🎙️ ${st.liveAudioPeers}p"
+                canJoinAudio -> ""
+                else -> ""
             }
             audioHostToggleBtn?.let { hb ->
-                hb.text = if (st.liveAudioAllowed) "Audio: ON" else "Audio: OFF"
-                hb.background = if (st.liveAudioAllowed) MusicThemeManager.ctaDrawable(theme, 11f, dp) else MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 11f, dp)
+                hb.text = if (st.liveAudioAllowed) "🎙 ON" else "🎙 OFF"
+                hb.background = if (st.liveAudioAllowed) MusicThemeManager.ctaDrawable(theme, 11f, dp)
+                else MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 11f, dp)
                 hb.setTextColor(if (st.liveAudioAllowed) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
             }
             audioJoinLeaveBtn?.let { jb ->
                 jb.isVisible = canJoinAudio
-                jb.text = if (st.liveAudioJoined) "Leave Audio" else "🎙️ Join Audio"
-                jb.background = if (st.liveAudioJoined) MusicThemeManager.pillDrawable(Color.parseColor("#24EF4444"), Color.parseColor("#EF4444"), 11f, dp) else MusicThemeManager.ctaDrawable(theme, 11f, dp)
+                jb.text = if (st.liveAudioJoined) "Leave Mic" else "🎙️ Talk"
+                jb.background = if (st.liveAudioJoined) MusicThemeManager.pillDrawable(Color.parseColor("#24EF4444"), Color.parseColor("#EF4444"), 11f, dp)
+                else MusicThemeManager.ctaDrawable(theme, 11f, dp)
                 jb.setTextColor(if (st.liveAudioJoined) Color.parseColor("#EF4444") else MusicThemeManager.ctaTextColor(theme))
             }
             audioMuteBtn?.let { mb ->
                 mb.isVisible = st.liveAudioJoined
-                mb.text = if (st.liveAudioMuted) "🔇 Unmute" else "🎙️ Mute"
+                mb.text = if (st.liveAudioMuted) "🔇" else "🎙️"
                 mb.background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 11f, dp)
                 mb.setTextColor(theme.primaryTextColor)
             }
@@ -1243,11 +1497,11 @@ class PartyActivity : AppCompatActivity() {
             renderPendingRequests(st.pendingRequests)
         }
 
-        // Compact Chat Feed
-        val rSig = st.reactions.joinToString("|") { it.id }
+        // WhatsApp / Telegram Chat Feed
+        val rSig = st.reactions.joinToString("|") { "${it.id}_${it.requestId}" }
         if (rSig != renderedReactionSig) {
             renderedReactionSig = rSig
-            renderCompactChat(st.reactions)
+            renderWhatsAppTelegramChat(st.reactions, st.isHost, st.hostName)
         }
     }
 
@@ -1265,8 +1519,8 @@ class PartyActivity : AppCompatActivity() {
         })
         if (queue.isEmpty()) {
             box.addView(TextView(this).apply {
-                text = if (isHost) "Your queue is empty. Pick or search songs in the Suggest tab!" else "Waiting for Host to load playlist..."
-                textSize = 11.5f
+                text = if (isHost) "Queue empty. Search or suggest songs in Suggest tab!" else "Waiting for Host to load playlist..."
+                textSize = 12f
                 setTextColor(theme.mutedTextColor)
             })
             return
@@ -1277,16 +1531,16 @@ class PartyActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = MusicThemeManager.pillDrawable(
-                    if (playing) ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.18f) else theme.elevatedColor,
+                    if (playing) ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.2f) else theme.elevatedColor,
                     if (playing) theme.accentColor else theme.strokeColor,
-                    12f,
+                    14f,
                     dp
                 )
-                setPadding((9 * dp).toInt(), (7 * dp).toInt(), (9 * dp).toInt(), (7 * dp).toInt())
+                setPadding((10 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt(), (8 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = (5 * dp).toInt() }
+                ).apply { bottomMargin = (6 * dp).toInt() }
                 if (isHost) {
                     setOnClickListener {
                         MusicHaptics.confirm(it)
@@ -1296,11 +1550,11 @@ class PartyActivity : AppCompatActivity() {
             }
             row.addView(TextView(this).apply {
                 text = if (playing) "▶" else "${idx + 1}"
-                textSize = 11f
+                textSize = 11.5f
                 typeface = Typeface.MONOSPACE
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(if (playing) theme.accentColor else theme.mutedTextColor)
-                setPadding((2 * dp).toInt(), 0, (9 * dp).toInt(), 0)
+                setPadding((2 * dp).toInt(), 0, (10 * dp).toInt(), 0)
             })
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1308,7 +1562,7 @@ class PartyActivity : AppCompatActivity() {
             }
             col.addView(TextView(this).apply {
                 text = track.title
-                textSize = 12.5f
+                textSize = 13f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(if (playing) theme.accentColor else theme.primaryTextColor)
                 maxLines = 1
@@ -1316,7 +1570,7 @@ class PartyActivity : AppCompatActivity() {
             })
             col.addView(TextView(this).apply {
                 text = track.artist
-                textSize = 10.5f
+                textSize = 11f
                 setTextColor(theme.mutedTextColor)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -1324,7 +1578,7 @@ class PartyActivity : AppCompatActivity() {
             row.addView(col)
             if (playing) {
                 row.addView(TextView(this).apply {
-                    text = "PLAYING"
+                    text = "LIVE"
                     textSize = 9.5f
                     typeface = Typeface.MONOSPACE
                     setTypeface(typeface, Typeface.BOLD)
@@ -1340,7 +1594,7 @@ class PartyActivity : AppCompatActivity() {
         val dp = resources.displayMetrics.density
         box.removeAllViews()
         box.addView(TextView(this).apply {
-            text = "HOST SONG APPROVAL FILTER (${reqs.size})"
+            text = "HOST SONG APPROVAL QUEUE (${reqs.size})"
             textSize = 10.5f
             letterSpacing = 0.08f
             setTypeface(null, Typeface.BOLD)
@@ -1349,8 +1603,8 @@ class PartyActivity : AppCompatActivity() {
         })
         if (reqs.isEmpty()) {
             box.addView(TextView(this).apply {
-                text = "No pending requests. Friends can suggest tracks anytime — approve here to play now or add to the synced playlist."
-                textSize = 11.5f
+                text = "No pending requests. Guests can suggest songs from the Android App or Website — or turn Auto-Accept ON above!"
+                textSize = 12f
                 setTextColor(theme.mutedTextColor)
             })
             return
@@ -1358,16 +1612,16 @@ class PartyActivity : AppCompatActivity() {
         reqs.forEach { req ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 13f, dp)
-                setPadding((10 * dp).toInt(), (9 * dp).toInt(), (10 * dp).toInt(), (9 * dp).toInt())
+                background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 15f, dp)
+                setPadding((11 * dp).toInt(), (9 * dp).toInt(), (11 * dp).toInt(), (9 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = (6 * dp).toInt() }
+                ).apply { bottomMargin = (7 * dp).toInt() }
             }
             row.addView(TextView(this).apply {
                 text = req.track.title
-                textSize = 13f
+                textSize = 13.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(theme.primaryTextColor)
                 maxLines = 1
@@ -1377,39 +1631,39 @@ class PartyActivity : AppCompatActivity() {
                 text = "${req.track.artist} • Suggested by ${req.sender}"
                 textSize = 11f
                 setTextColor(theme.mutedTextColor)
-                setPadding(0, (1 * dp).toInt(), 0, (7 * dp).toInt())
+                setPadding(0, (1 * dp).toInt(), 0, (8 * dp).toInt())
             })
             val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             btns.addView(TextView(this).apply {
                 text = "▶ Play Now"
                 gravity = Gravity.CENTER
-                textSize = 11f
+                textSize = 11.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(MusicThemeManager.ctaTextColor(theme))
-                background = MusicThemeManager.ctaDrawable(theme, 10f, dp)
-                setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                background = MusicThemeManager.ctaDrawable(theme, 11f, dp)
+                setPadding((10 * dp).toInt(), (7 * dp).toInt(), (10 * dp).toInt(), (7 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (6 * dp).toInt() }
                 setOnClickListener { MusicHaptics.confirm(it); PartyRoomManager.approveRequest(req.id, addToQueueOnly = false) }
             })
             btns.addView(TextView(this).apply {
                 text = "+ Playlist"
                 gravity = Gravity.CENTER
-                textSize = 11f
+                textSize = 11.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(theme.primaryTextColor)
-                background = MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 10f, dp)
-                setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                background = MusicThemeManager.pillDrawable(theme.surfaceColor, theme.strokeColor, 11f, dp)
+                setPadding((10 * dp).toInt(), (7 * dp).toInt(), (10 * dp).toInt(), (7 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (6 * dp).toInt() }
                 setOnClickListener { MusicHaptics.confirm(it); PartyRoomManager.approveRequest(req.id, addToQueueOnly = true) }
             })
             btns.addView(TextView(this).apply {
                 text = "✕"
                 gravity = Gravity.CENTER
-                textSize = 11.5f
+                textSize = 12f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor("#EF4444"))
-                background = MusicThemeManager.pillDrawable(Color.parseColor("#24EF4444"), Color.parseColor("#EF4444"), 10f, dp)
-                setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
+                background = MusicThemeManager.pillDrawable(Color.parseColor("#24EF4444"), Color.parseColor("#EF4444"), 11f, dp)
+                setPadding((13 * dp).toInt(), (7 * dp).toInt(), (13 * dp).toInt(), (7 * dp).toInt())
                 setOnClickListener { MusicHaptics.tick(it); PartyRoomManager.rejectRequest(req.id) }
             })
             row.addView(btns)
@@ -1417,63 +1671,270 @@ class PartyActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderCompactChat(list: List<PartyReactionEvent>) {
+    private fun renderWhatsAppTelegramChat(list: List<PartyReactionEvent>, isHost: Boolean, hostName: String) {
         val box = chatFeedBox ?: return
         val dp = resources.displayMetrics.density
         box.removeAllViews()
         if (list.isEmpty()) {
             box.addView(TextView(this).apply {
-                text = "No messages yet — say hi or tap a quick reaction!"
-                textSize = 11f
+                text = "Say hi! Messages sync live with WhatsApp/Telegram-style chat & instant track suggestions."
+                textSize = 12f
                 gravity = Gravity.CENTER
                 setTextColor(theme.mutedTextColor)
-                setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+                setPadding((16 * dp).toInt(), (28 * dp).toInt(), (16 * dp).toInt(), (20 * dp).toInt())
             })
             return
         }
-        // Reverse chronological so newest arrives cleanly at the bottom just like modern chat!
-        list.take(40).asReversed().forEach { ev ->
+
+        val ordered = list.take(60).asReversed()
+        ordered.forEachIndexed { i, ev ->
             val ts = timeFmt.format(Date(ev.tsMs))
             if (ev.kind == "system") {
-                box.addView(TextView(this).apply {
+                val pillWrap = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = (4 * dp).toInt()
+                        bottomMargin = (5 * dp).toInt()
+                    }
+                }
+                pillWrap.addView(TextView(this).apply {
                     text = "${ev.sender} ${ev.text} • $ts"
-                    textSize = 10f
+                    textSize = 10.5f
                     gravity = Gravity.CENTER
                     setTextColor(theme.accentColor)
-                    setPadding((6 * dp).toInt(), (3 * dp).toInt(), (6 * dp).toInt(), (3 * dp).toInt())
+                    background = MusicThemeManager.pillDrawable(
+                        ColorUtils.setAlphaComponent(theme.surfaceColor, 220),
+                        theme.strokeColor,
+                        12f,
+                        dp
+                    )
+                    setPadding((11 * dp).toInt(), (4 * dp).toInt(), (11 * dp).toInt(), (4 * dp).toInt())
                 })
-                return@forEach
+                box.addView(pillWrap)
+                return@forEachIndexed
             }
+
+            if (ev.kind == "song_request" && ev.songTrack != null && isHost) {
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = bubbleShapeDrawable(
+                        ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, 0.14f),
+                        theme.accentColor,
+                        isMine = false,
+                        dp = dp
+                    )
+                    setPadding((11 * dp).toInt(), (9 * dp).toInt(), (11 * dp).toInt(), (9 * dp).toInt())
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = (3 * dp).toInt()
+                        bottomMargin = (6 * dp).toInt()
+                        marginEnd = (24 * dp).toInt()
+                    }
+                }
+                card.addView(TextView(this).apply {
+                    text = "🎵 SONG SUGGESTION • ${ev.sender.uppercase()}"
+                    textSize = 9.5f
+                    typeface = Typeface.MONOSPACE
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(theme.accentColor)
+                })
+                val trRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, (5 * dp).toInt(), 0, (7 * dp).toInt())
+                }
+                val thumbCard = MaterialCardView(this).apply {
+                    radius = 9f * dp
+                    strokeWidth = 0
+                    layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()).apply { marginEnd = (9 * dp).toInt() }
+                }
+                thumbCard.addView(ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setImageResource(R.drawable.ic_music)
+                    if (ev.songTrack.imageUrl.isNotBlank()) load(ev.songTrack.imageUrl) { crossfade(true) }
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
+                })
+                trRow.addView(thumbCard)
+                val tCol = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                tCol.addView(TextView(this).apply {
+                    text = ev.songTrack.title
+                    textSize = 13f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(theme.primaryTextColor)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                tCol.addView(TextView(this).apply {
+                    text = ev.songTrack.artist
+                    textSize = 11f
+                    setTextColor(theme.mutedTextColor)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                trRow.addView(tCol)
+                card.addView(trRow)
+
+                val actRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actRow.addView(TextView(this).apply {
+                    text = "▶ Play Now"
+                    gravity = Gravity.CENTER
+                    textSize = 11f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(MusicThemeManager.ctaTextColor(theme))
+                    background = MusicThemeManager.ctaDrawable(theme, 10f, dp)
+                    setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (6 * dp).toInt() }
+                    setOnClickListener { MusicHaptics.confirm(it); PartyRoomManager.approveRequest(ev.requestId, addToQueueOnly = false) }
+                })
+                actRow.addView(TextView(this).apply {
+                    text = "+ Queue"
+                    gravity = Gravity.CENTER
+                    textSize = 11f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(theme.primaryTextColor)
+                    background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 10f, dp)
+                    setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (6 * dp).toInt() }
+                    setOnClickListener { MusicHaptics.confirm(it); PartyRoomManager.approveRequest(ev.requestId, addToQueueOnly = true) }
+                })
+                actRow.addView(TextView(this).apply {
+                    text = "✕"
+                    gravity = Gravity.CENTER
+                    textSize = 11.5f
+                    setTextColor(Color.parseColor("#EF4444"))
+                    background = MusicThemeManager.pillDrawable(Color.parseColor("#24EF4444"), Color.parseColor("#EF4444"), 10f, dp)
+                    setPadding((11 * dp).toInt(), (6 * dp).toInt(), (11 * dp).toInt(), (6 * dp).toInt())
+                    setOnClickListener { MusicHaptics.tick(it); PartyRoomManager.rejectRequest(ev.requestId) }
+                })
+                card.addView(actRow)
+                box.addView(card)
+                return@forEachIndexed
+            }
+
+            val prev = ordered.getOrNull(i - 1)
+            val showHeader = !ev.isMine && (prev == null || prev.kind != "chat" || prev.sender != ev.sender)
+            val senderColor = senderColorFor(ev.sender)
+
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = if (ev.isMine) Gravity.END else Gravity.START
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = (4 * dp).toInt() }
+                ).apply {
+                    topMargin = if (showHeader) (6 * dp).toInt() else (2 * dp).toInt()
+                    bottomMargin = (2 * dp).toInt()
+                }
             }
-            val pill = LinearLayout(this).apply {
+
+            if (!ev.isMine) {
+                val avatarWrap = FrameLayout(this).apply {
+                    layoutParams = LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt()).apply {
+                        marginEnd = (7 * dp).toInt()
+                    }
+                }
+                if (showHeader) {
+                    avatarWrap.addView(TextView(this).apply {
+                        text = ev.sender.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+                        gravity = Gravity.CENTER
+                        textSize = 11.5f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.WHITE)
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(senderColor)
+                        }
+                        layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                    })
+                }
+                row.addView(avatarWrap)
+            }
+
+            val bubbleFill = if (ev.isMine) {
+                if (theme.isLight) ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, 0.17f)
+                else ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.30f)
+            } else {
+                theme.surfaceColor
+            }
+            val bubbleStroke = if (ev.isMine) ColorUtils.setAlphaComponent(theme.accentColor, 130) else theme.strokeColor
+
+            val bubble = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = MusicThemeManager.pillDrawable(
-                    if (ev.isMine) ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, 0.22f) else theme.surfaceColor,
-                    if (ev.isMine) ColorUtils.setAlphaComponent(theme.accentColor, 130) else theme.strokeColor,
-                    11f,
-                    dp
-                )
-                setPadding((8 * dp).toInt(), (4 * dp).toInt(), (9 * dp).toInt(), (5 * dp).toInt())
+                background = bubbleShapeDrawable(bubbleFill, bubbleStroke, ev.isMine, dp)
+                setPadding((11 * dp).toInt(), (7 * dp).toInt(), (11 * dp).toInt(), (6 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (ev.isMine) marginStart = (44 * dp).toInt() else marginEnd = (32 * dp).toInt()
+                }
+                setOnClickListener {
+                    MusicHaptics.tick(it)
+                    pendingReplyTo = ev
+                    replyBanner?.visibility = View.VISIBLE
+                    replyBannerTv?.text = "↩ Replying to ${ev.sender}: ${ev.text}"
+                }
             }
-            pill.addView(TextView(this).apply {
-                text = "${ev.sender} · $ts"
-                textSize = 9f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(if (ev.isMine) theme.accentColor else theme.mutedTextColor)
-            })
-            pill.addView(TextView(this).apply {
+
+            if (showHeader) {
+                val isSenderHost = ev.sender.equals(hostName, true)
+                bubble.addView(TextView(this).apply {
+                    text = if (isSenderHost) "${ev.sender} • HOST" else ev.sender
+                    textSize = 10.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(senderColor)
+                    setPadding(0, 0, 0, (2 * dp).toInt())
+                })
+            }
+
+            if (ev.replyToText.isNotBlank()) {
+                val quoteBox = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = MusicThemeManager.pillDrawable(
+                        ColorUtils.setAlphaComponent(theme.primaryTextColor, 16),
+                        theme.accentColor,
+                        8f,
+                        dp
+                    )
+                    setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (4 * dp).toInt() }
+                }
+                quoteBox.addView(TextView(this).apply {
+                    text = ev.replyToSender.ifBlank { "Reply" }
+                    textSize = 9.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(theme.accentColor)
+                })
+                quoteBox.addView(TextView(this).apply {
+                    text = ev.replyToText
+                    textSize = 10.5f
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setTextColor(theme.mutedTextColor)
+                })
+                bubble.addView(quoteBox)
+            }
+
+            bubble.addView(TextView(this).apply {
                 text = ev.text
-                textSize = 11.5f
+                textSize = 13.5f
                 setTextColor(theme.primaryTextColor)
             })
-            row.addView(pill)
+
+            bubble.addView(TextView(this).apply {
+                text = if (ev.isMine) "$ts ✓✓" else ts
+                gravity = Gravity.END
+                textSize = 9.5f
+                setTextColor(if (ev.isMine) theme.accentColor else theme.mutedTextColor)
+                setPadding((14 * dp).toInt(), (2 * dp).toInt(), 0, 0)
+            })
+
+            row.addView(bubble)
             box.addView(row)
         }
         chatScrollView?.post { chatScrollView?.fullScroll(View.FOCUS_DOWN) }

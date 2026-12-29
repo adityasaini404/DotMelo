@@ -9,8 +9,39 @@ const isPhoneUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
 const LS_LIKED = "dotmelo_liked_v1";
 const LS_RECENT = "dotmelo_recent_v1";
+const LS_PROFILE = "dotmelo_user_profile_v1";
+const LS_VAULT_PREFIX = "dotmelo_enc_vault_";
+const MAX_NTFY_JSON_BYTES = 3150;
+const textEncoder = new TextEncoder();
 const loadLs = (k) => { try { return JSON.parse(localStorage.getItem(k) || "[]") || []; } catch (_) { return []; } };
 const saveLs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+const AVATAR_PALETTE = ["#D71921", "#3B82F6", "#10B981", "#8B5CF6", "#F59E0B", "#EC4899"];
+const SENDER_COLORS = ["#E11D48", "#2563EB", "#059669", "#9333EA", "#D97706", "#0891B2"];
+
+function loadUserProfile() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_PROFILE) || "null");
+    if (raw && raw.displayName) return raw;
+  } catch (_) {}
+  return { isGuest: true, handle: "", displayName: isPhoneUa ? "Mobile" : "Laptop", avatarColor: "#D71921", gistId: "" };
+}
+let userProfile = loadUserProfile();
+function saveUserProfile(p) {
+  userProfile = { ...userProfile, ...p };
+  try { localStorage.setItem(LS_PROFILE, JSON.stringify(userProfile)); } catch (_) {}
+  refreshAccountBadgeUi();
+}
+function refreshAccountBadgeUi() {
+  const initial = (userProfile.displayName || "D").trim().charAt(0).toUpperCase() || "D";
+  const avDot = document.getElementById("accountAvatarDot");
+  if (avDot) { avDot.textContent = initial; avDot.style.background = userProfile.avatarColor || "#D71921"; }
+  const lbl = document.getElementById("accountNameLabel");
+  if (lbl) lbl.textContent = userProfile.isGuest ? (userProfile.displayName || "Guest") : `@${userProfile.handle}`;
+  const heroG = document.getElementById("heroGreetingBadge");
+  if (heroG) heroG.textContent = `HELLO ${(userProfile.displayName || "LISTENER").toUpperCase()} • DOTMELO v1.2.0`;
+  const nickInp = document.getElementById("nickInput");
+  if (nickInp && !state?.party?.active) nickInp.value = userProfile.displayName || nickInp.value;
+}
 
 const VALID_ROUTES = ["home", "player", "party", "lyrics", "library", "showcase", "downloads"];
 const state = {
@@ -42,18 +73,22 @@ const state = {
   vibeIdx: 0,
   syncedLyrics: [],
   seenIds: new Set(),
+  serverClockOffsetMs: 0,
+  replyTo: null,
   voiceDucked: false,
   rtc: { joined: false, muted: false, localStream: null, peers: new Map() },
   party: {
-    active: false, code: "", isHost: false, liveAudioAllowed: false,
-    nick: isPhoneUa ? "Mobile" : "Laptop", hostName: "", ws: null, wsOpen: false,
-    lastAppliedSeq: 0, timer: null, pollTimer: null, activeSubTab: "chat",
+    active: false, code: "", isHost: false, djOpen: false, liveAudioAllowed: false,
+    nick: userProfile.displayName || (isPhoneUa ? "Mobile" : "Laptop"), hostName: "", ws: null, wsOpen: false,
+    epoch: 0, seqCounter: 0, lastAppliedEpoch: 0, lastAppliedSeq: 0, rttMs: 0, syncOffsetMs: 0,
+    timer: null, pollTimer: null, syncTimer: null, activeSubTab: "chat",
     reactions: [], members: new Set(), pendingRequests: [], syncToken: 0,
     lastRemotePacket: null, autoplayBlocked: false
   }
 };
 
 document.getElementById("nickInput").value = state.party.nick;
+refreshAccountBadgeUi();
 
 // Visualizer bars
 const vizStrip = document.getElementById("vizStrip");
@@ -251,7 +286,7 @@ async function searchInvidiousFullTracks(query, limit = 16) {
           id: "yt_" + it.videoId, youtubeId: it.videoId, title: it.title || query,
           artist: (it.author || "YouTube Music").replace(/\s*-\s*Topic$/i, ""),
           album: "Full Track", dur: it.lengthSeconds || 0,
-          img: `https://i.ytimg.com/vi/${it.videoId}/hqdefault.jpg`, stag: "FULL HD"
+          img: `https://i.ytimg.com/vi/${it.videoId}/sddefault.jpg`, stag: "FULL HD"
         });
         if (mapped.length >= limit) break;
       }
@@ -304,11 +339,24 @@ async function fetchCatalog(query) {
   if (tracks.length) {
     state.discoverList = tracks;
     if (!state.queue.length) { state.queue = [...tracks]; updateLibraryCounts(); renderPartyPlaylist(); }
+    if (state.idx < 0) updateDynamicHeroCard(tracks[0]);
     document.getElementById("catalogMeta").textContent = `${tracks.length} Full Tracks Ready`;
     renderTrackRows("trackList", state.discoverList);
     return;
   }
   document.getElementById("trackList").innerHTML = `<p style="color:var(--muted);padding:18px;">Unable to load tracks right now. Try searching again.</p>`;
+}
+
+function updateDynamicHeroCard(tr) {
+  if (!tr) return;
+  const artEl = document.getElementById("heroDynamicArt");
+  const tEl = document.getElementById("heroDynamicTitle");
+  const aEl = document.getElementById("heroDynamicArtist");
+  const ledEl = document.getElementById("heroDynamicLed");
+  if (artEl) artEl.src = tr.img || (tr.youtubeId ? `https://i.ytimg.com/vi/${tr.youtubeId}/sddefault.jpg` : "icon-192.png");
+  if (tEl) tEl.textContent = tr.title || "DotMelo HD Studio";
+  if (aEl) aEl.textContent = tr.artist || "DotMelo Music";
+  if (ledEl) ledEl.textContent = (state.idx >= 0 && state.queue[state.idx]?.id === tr.id) ? "● NOW PLAYING" : "● HD SPOTLIGHT";
 }
 
 function isLiked(id) { return state.liked.some(x => x.id === id); }
@@ -417,6 +465,7 @@ async function playTrackAt(index, seekSec = 0, autoPlay = true, skipBroadcast = 
   document.getElementById("lyricsTrackMeta").textContent = `${tr.title} — ${tr.artist}`;
   document.getElementById("stageSourceBadge").textContent = tr.stag || "FULL TRACK";
   document.getElementById("suggestHeroBtn").classList.toggle("hidden", !state.party.active || state.party.isHost);
+  updateDynamicHeroCard(tr);
   syncStageLikeButton(); renderTrackRows("trackList", state.discoverList); renderPartyPlaylist(); loadLyricsForTrack(tr);
   if (state.route === "library") renderLibraryList();
 
@@ -562,17 +611,53 @@ async function loadLyricsForTrack(tr) {
   box.innerHTML = `<p class="lyric-line">Lyrics unavailable for this track.</p>`;
 }
 
-// ==================== PARTY STUDIO ENGINE ====================
+// ==================== PARTY STUDIO ENGINE (v1.2+ MILLISECOND LOCK & WHATSAPP/TELEGRAM CHAT) ====================
+function serverNowMs() { return Date.now() + (state.serverClockOffsetMs || 0); }
+function updateServerClockFromResp(resp) {
+  try {
+    const dh = resp.headers?.get?.("Date");
+    if (dh) { const t = Date.parse(dh); if (!Number.isNaN(t)) state.serverClockOffsetMs = t - Date.now(); }
+  } catch (_) {}
+}
+function shouldAcceptStatePacket(epoch, seq) {
+  const curEp = state.party.lastAppliedEpoch || 0, curSq = state.party.lastAppliedSeq || 0;
+  if (epoch > 0 && epoch !== curEp) return { ok: true, epoch, seq: Math.max(1, seq) };
+  if (seq <= 0) return { ok: true, epoch: curEp, seq: curSq };
+  return seq > curSq ? { ok: true, epoch: curEp, seq } : { ok: false, epoch: curEp, seq: curSq };
+}
+function senderColorFor(name) {
+  let h = 0; const s = String(name || "F");
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return SENDER_COLORS[Math.abs(h) % SENDER_COLORS.length];
+}
+function encodeCompactTrack(tr, compact = true) {
+  const u = (tr.streamUrl && !String(tr.streamUrl).includes("googlevideo.com") && (!compact || String(tr.streamUrl).length <= 220)) ? tr.streamUrl : "";
+  const yt = tr.youtubeId ? `https://youtu.be/${tr.youtubeId}` : (tr.yt || "");
+  return {
+    id: tr.id,
+    title: String(tr.title || "").slice(0, 96),
+    artist: String(tr.artist || "").slice(0, 72),
+    dur: tr.dur || 0,
+    ...(tr.img && String(tr.img).length <= 240 ? { img: tr.img } : {}),
+    ...(yt ? { yt } : {}),
+    ...(u ? { url: u } : {}),
+    stag: String(tr.stag || "Web").slice(0, 16)
+  };
+}
 function sendTrackSuggestion(tr, addToQueueOnly = false) {
   if (!state.party.active || !tr) return;
   if (state.party.isHost) {
-    if (addToQueueOnly) { if (!state.queue.some(x => x.id === tr.id)) state.queue.push(tr); updateLibraryCounts(); renderPartyPlaylist(); broadcastPartyState(); }
+    if (addToQueueOnly) { if (!state.queue.some(x => x.id === tr.id)) state.queue.push(tr); updateLibraryCounts(); renderPartyPlaylist(); broadcastPartyState(true); }
     else { state.queue = [tr, ...state.queue.filter(x => x.id !== tr.id)]; playTrackAt(0); }
     return;
   }
-  const ytUrl = tr.youtubeId ? `https://www.youtube.com/watch?v=${tr.youtubeId}` : "";
-  postToParty({ type: "request", room: state.party.code, senderId: peerId, sender: state.party.nick, sentAtMs: Date.now(), track: { id: tr.id, title: tr.title, artist: tr.artist, album: tr.album || "", dur: tr.dur || 0, img: tr.img || "", yt: ytUrl, url: tr.streamUrl || "" } });
-  pushChatFeed({ id: "req_loc_" + Date.now(), sender: state.party.nick, text: `suggested '${tr.title}' — waiting approval`, kind: "system", ts: Date.now() });
+  const cid = "req_" + peerId + "_" + Date.now();
+  state.seenIds.add(cid);
+  postToParty({
+    type: "request", room: state.party.code, senderId: peerId, sender: state.party.nick,
+    clientId: cid, queueOnly: !!addToQueueOnly, sentAtMs: serverNowMs(), track: encodeCompactTrack(tr, true)
+  });
+  pushChatFeed({ id: cid, sender: state.party.nick, text: `suggested '${tr.title}' — waiting approval`, kind: "system", ts: serverNowMs() });
 }
 
 function switchPartySubTab(tab) {
@@ -590,18 +675,69 @@ function fmtClock(ms) { const d = new Date(ms || Date.now()); return `${String(d
 function pushChatFeed(ev) {
   if (ev.id && state.party.reactions.some(x => x.id === ev.id)) return;
   state.party.reactions.unshift(ev);
-  if (state.party.reactions.length > 60) state.party.reactions = state.party.reactions.slice(0, 60);
+  if (state.party.reactions.length > 80) state.party.reactions = state.party.reactions.slice(0, 80);
   renderChatFeed();
 }
+function setReplyTarget(r) {
+  state.replyTo = r || null;
+  const bar = document.getElementById("pReplyBanner"), txt = document.getElementById("pReplyText");
+  if (!r) { bar.classList.add("hidden"); return; }
+  txt.textContent = `↩ Replying to ${r.sender}: ${r.text}`;
+  bar.classList.remove("hidden");
+  document.getElementById("chatInput").focus();
+}
+document.getElementById("pReplyCancelBtn").onclick = () => setReplyTarget(null);
+document.getElementById("pEmojiToggleBtn").onclick = () => document.getElementById("pEmojiTray").classList.toggle("hidden");
+document.getElementById("pAttachSongBtn").onclick = () => switchPartySubTab("suggest");
+
 function renderChatFeed() {
   const feed = document.getElementById("partyFeed");
-  if (!state.party.reactions.length) { feed.innerHTML = `<div class="chat-system">No messages yet — say hi!</div>`; return; }
+  if (!state.party.reactions.length) { feed.innerHTML = `<div class="chat-system">Say hi! WhatsApp/Telegram-style chat &amp; song suggestions sync live.</div>`; return; }
   feed.innerHTML = "";
-  state.party.reactions.slice(0, 40).slice().reverse().forEach(r => {
-    if (r.kind === "system") { const div = document.createElement("div"); div.className = "chat-system"; div.textContent = `${r.sender} ${r.text} • ${fmtClock(r.ts)}`; feed.appendChild(div); return; }
+  const ordered = state.party.reactions.slice(0, 60).slice().reverse();
+  ordered.forEach((r, idx) => {
+    if (r.kind === "system") {
+      const div = document.createElement("div"); div.className = "chat-system";
+      div.textContent = `${r.sender} ${r.text} • ${fmtClock(r.ts)}`;
+      feed.appendChild(div); return;
+    }
+    if (r.kind === "song_request" && r.songTrack && state.party.isHost) {
+      const card = document.createElement("div"); card.className = "chat-song-card";
+      card.innerHTML = `
+        <span class="mono" style="font-size:0.62rem;color:var(--accent);font-weight:700;">🎵 SUGGESTION BY ${escapeHtml(r.sender.toUpperCase())}</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img src="${r.songTrack.img || 'icon.png'}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;" onerror="this.src='icon.png'" />
+          <div class="pending-item-meta"><strong>${escapeHtml(r.songTrack.title)}</strong><span>${escapeHtml(r.songTrack.artist || "Track")}</span></div>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button class="btn primary" style="flex:1;justify-content:center;padding:4px 8px;font-size:0.7rem;" type="button">▶ Play Now</button>
+          <button class="btn" style="flex:1;justify-content:center;padding:4px 8px;font-size:0.7rem;" type="button">+ Queue</button>
+          <button class="btn danger" style="padding:4px 9px;font-size:0.7rem;" type="button">✕</button>
+        </div>
+      `;
+      const [pB, qB, xB] = card.querySelectorAll("button");
+      pB.onclick = () => approvePendingRequestById(r.requestId, false);
+      qB.onclick = () => approvePendingRequestById(r.requestId, true);
+      xB.onclick = () => rejectPendingRequestById(r.requestId);
+      feed.appendChild(card); return;
+    }
+    const prev = ordered[idx - 1];
+    const showHeader = !r.isMine && (!prev || prev.kind !== "chat" || prev.sender !== r.sender);
+    const sCol = senderColorFor(r.sender);
+    const row = document.createElement("div"); row.className = "chat-row" + (r.isMine ? " mine" : "");
+    if (!r.isMine) {
+      const av = document.createElement("div"); av.className = "chat-avatar";
+      if (showHeader) { av.style.background = sCol; av.textContent = (r.sender || "F").charAt(0).toUpperCase(); }
+      else { av.style.visibility = "hidden"; }
+      row.appendChild(av);
+    }
     const b = document.createElement("div"); b.className = "chat-bubble" + (r.isMine ? " mine" : "");
-    b.innerHTML = `<small>${escapeHtml(r.sender)} · ${fmtClock(r.ts)}</small><span>${escapeHtml(r.text)}</span>`;
-    feed.appendChild(b);
+    const replyHtml = r.replyToText ? `<div class="chat-reply-quote"><strong>${escapeHtml(r.replyToSender || "Reply")}</strong>${escapeHtml(r.replyToText)}</div>` : "";
+    const senderHtml = showHeader ? `<span class="chat-sender" style="color:${sCol}">${escapeHtml(r.sender)}${r.sender === state.party.hostName ? " • HOST" : ""}</span>` : "";
+    b.innerHTML = `${senderHtml}${replyHtml}<span>${escapeHtml(r.text)}</span><span class="chat-meta-ts">${fmtClock(r.ts)}${r.isMine ? " ✓✓" : ""}</span>`;
+    b.onclick = () => setReplyTarget(r);
+    row.appendChild(b);
+    feed.appendChild(row);
   });
   feed.scrollTop = feed.scrollHeight;
 }
@@ -626,17 +762,45 @@ function renderPartyPlaylist() {
   });
 }
 
+async function approvePendingRequestById(reqId, addToQueueOnly) {
+  const p = state.party, req = p.pendingRequests.find(x => x.id === reqId);
+  if (!req || !p.isHost) return;
+  p.pendingRequests = p.pendingRequests.filter(x => x.id !== reqId);
+  p.reactions = p.reactions.filter(x => !(x.kind === "song_request" && x.requestId === reqId));
+  renderPendingRequestsBox(); renderChatFeed();
+  if (addToQueueOnly) await enqueueRemotePayloadTrack(req.track, req.sender);
+  else {
+    postToParty({ type: "reaction", room: p.code, senderId: peerId, sender: p.nick, text: `approved & played '${req.track.title}' (by ${req.sender})`, kind: "system", sentAtMs: serverNowMs() });
+    await playRemotePayloadTrack(req.track, 0, true, false);
+  }
+}
+function rejectPendingRequestById(reqId) {
+  const p = state.party;
+  p.pendingRequests = p.pendingRequests.filter(x => x.id !== reqId);
+  p.reactions = p.reactions.filter(x => !(x.kind === "song_request" && x.requestId === reqId));
+  renderPendingRequestsBox(); renderChatFeed();
+}
+
 function renderPendingRequestsBox() {
   const p = state.party, list = document.getElementById("pendingList"), reqBtn = document.getElementById("pReqTabBtn");
   document.getElementById("pReqCount").textContent = String(p.pendingRequests.length);
   reqBtn.classList.toggle("hidden", !p.isHost);
+  const alertBar = document.getElementById("pHostAlertBanner");
+  if (p.isHost && p.pendingRequests.length > 0 && p.activeSubTab !== "requests") {
+    const latest = p.pendingRequests[p.pendingRequests.length - 1];
+    alertBar.classList.remove("hidden");
+    document.getElementById("pHostAlertText").textContent = `🎵 ${latest.sender} suggested '${latest.track.title}'`;
+    document.getElementById("pHostAlertPlayBtn").onclick = () => approvePendingRequestById(latest.id, false);
+    document.getElementById("pHostAlertQueueBtn").onclick = () => approvePendingRequestById(latest.id, true);
+  } else alertBar.classList.add("hidden");
+
   const mobBadge = document.getElementById("mobilePartyBadge"), sideBadge = document.getElementById("sidePartyBadge");
   if (!p.active) { mobBadge.classList.add("hidden"); sideBadge.classList.add("hidden"); return; }
   const bTxt = (p.isHost && p.pendingRequests.length > 0) ? String(p.pendingRequests.length) : "•";
   mobBadge.textContent = bTxt; mobBadge.classList.remove("hidden");
   sideBadge.textContent = bTxt; sideBadge.classList.remove("hidden");
   if (!p.isHost) return;
-  if (!p.pendingRequests.length) { list.innerHTML = `<p style="font-size:0.75rem;color:var(--muted);">No pending requests yet. Guests can suggest songs anytime.</p>`; return; }
+  if (!p.pendingRequests.length) { list.innerHTML = `<p style="font-size:0.75rem;color:var(--muted);">No pending requests yet. Guests can suggest songs from Android or Browser anytime.</p>`; return; }
   list.innerHTML = "";
   p.pendingRequests.forEach(req => {
     const row = document.createElement("div"); row.className = "pending-item";
@@ -647,13 +811,9 @@ function renderPendingRequestsBox() {
       <button class="btn danger" style="padding:4px 7px;font-size:0.7rem;" type="button">✕</button>
     `;
     const [playB, qB, rejB] = row.querySelectorAll("button");
-    playB.onclick = async () => {
-      p.pendingRequests = p.pendingRequests.filter(x => x.id !== req.id); renderPendingRequestsBox();
-      postToParty({ type: "reaction", room: p.code, senderId: peerId, sender: p.nick, text: `approved '${req.track.title}' (by ${req.sender})`, kind: "system", sentAtMs: Date.now() });
-      await playRemotePayloadTrack(req.track, 0, true, false);
-    };
-    qB.onclick = async () => { p.pendingRequests = p.pendingRequests.filter(x => x.id !== req.id); renderPendingRequestsBox(); await enqueueRemotePayloadTrack(req.track, req.sender); };
-    rejB.onclick = () => { p.pendingRequests = p.pendingRequests.filter(x => x.id !== req.id); renderPendingRequestsBox(); };
+    playB.onclick = () => approvePendingRequestById(req.id, false);
+    qB.onclick = () => approvePendingRequestById(req.id, true);
+    rejB.onclick = () => rejectPendingRequestById(req.id);
     list.appendChild(row);
   });
 }
@@ -743,6 +903,15 @@ function updatePartyUi() {
   document.getElementById("partySetup").classList.toggle("hidden", p.active);
   document.getElementById("partyActive").classList.toggle("hidden", !p.active);
   document.getElementById("partyStatusBadge").textContent = p.active ? `LIVE #${p.code}` : "OFFLINE";
+  const rttPill = document.getElementById("pSyncRttPill");
+  rttPill.classList.toggle("hidden", !p.active);
+  if (p.active) {
+    rttPill.textContent = p.isHost ? "HOST LOCK" : (p.syncOffsetMs > 0 ? `±${p.syncOffsetMs}ms` : (p.rttMs > 0 ? `${p.rttMs}ms RTT` : "SYNCING"));
+  }
+  const aaBtn = document.getElementById("pAutoApproveBtn");
+  aaBtn.classList.toggle("hidden", !p.active || !p.isHost);
+  aaBtn.textContent = p.djOpen ? "⚡ Auto-Accept" : "🛡 Approve";
+  aaBtn.classList.toggle("primary", !!p.djOpen);
   document.getElementById("suggestHeroBtn").classList.toggle("hidden", !p.active || p.isHost || state.idx < 0);
   if (p.active) {
     document.getElementById("copyCurrentPartyLinkBtn").dataset.copyLink = `https://${REPO_OWNER}.github.io/${REPO_NAME}/?party=${p.code}#party`;
@@ -755,6 +924,15 @@ function updatePartyUi() {
   }
   renderPendingRequestsBox(); renderTrackRows("trackList", state.discoverList); updateSyncUnlockBanner();
 }
+document.getElementById("pAutoApproveBtn").onclick = () => {
+  if (!state.party.active || !state.party.isHost) return;
+  state.party.djOpen = !state.party.djOpen;
+  const msg = state.party.djOpen ? "turned Auto-Approve Suggestions ON ⚡" : "enabled Host Approval Queue 🛡️";
+  const cid = "dj_" + Date.now(); state.seenIds.add(cid);
+  pushChatFeed({ id: cid, sender: state.party.nick, text: msg, kind: "system", ts: serverNowMs() });
+  postToParty({ type: "reaction", room: state.party.code, senderId: peerId, sender: state.party.nick, text: msg, kind: "system", clientId: cid, sentAtMs: serverNowMs() });
+  broadcastPartyState(); updatePartyUi();
+};
 
 function enqueuePendingSuggestion(req) {
   const p = state.party;
@@ -786,38 +964,93 @@ async function runPartySongSearch(forced = null) {
 }
 document.getElementById("partySongSearchBtn").onclick = () => runPartySongSearch();
 document.getElementById("partySongQuery").onkeydown = (e) => { if (e.key === "Enter") runPartySongSearch(); };
-document.getElementById("pResyncBtn").onclick = async () => { unlockBrowserMedia(); await pollPartySnapshot(state.party.code, "20m"); if (state.party.lastRemotePacket) await handleRemotePartyState(state.party.lastRemotePacket, true); };
+document.getElementById("pResyncBtn").onclick = async () => { unlockBrowserMedia(); await pollPartySnapshot(state.party.code, "20m"); sendSyncPing(); if (state.party.lastRemotePacket) await handleRemotePartyState(state.party.lastRemotePacket, true); };
 
-async function pollPartySnapshot(code, sinceWin = "2m") {
+function handleIncomingPartyEvent(outer, silentMode = false) {
+  if (!outer || outer.event !== "message" || !outer.message) return null;
+  if (outer.time && !state.serverClockOffsetMs) state.serverClockOffsetMs = (outer.time * 1000) - Date.now();
+  if (outer.id && state.seenIds.has(outer.id)) return null;
+  if (outer.id) state.seenIds.add(outer.id);
+  let payload; try { payload = JSON.parse(outer.message); } catch (_) { return null; }
+  if (payload.room !== state.party.code) return null;
+  if (payload.clientId && state.seenIds.has(payload.clientId)) return null;
+  if (payload.clientId) state.seenIds.add(payload.clientId);
+  const isMine = payload.senderId === peerId;
+
+  if (payload.type === "sync_ping") {
+    if (state.party.isHost && !isMine) {
+      const { cur, isPlaying } = getCurrentPlaybackSnapshot();
+      const tr = state.queue[state.idx];
+      postToParty({
+        type: "sync_pong", room: state.party.code, senderId: peerId, to: payload.senderId,
+        cid: payload.cid || "", t0: payload.t0 || 0, trackId: tr?.id || "",
+        isPlaying, posMs: Math.round((cur || 0) * 1000), epoch: state.party.epoch, seq: ++state.party.seqCounter
+      });
+    }
+    return null;
+  }
+  if (payload.type === "sync_pong") {
+    if (!state.party.isHost && payload.to === peerId) {
+      const rtt = payload.t0 ? Math.min(2800, Math.max(10, performance.now() - payload.t0)) : 80;
+      const targetSec = ((payload.posMs || 0) + (payload.isPlaying ? rtt / 2 : 0)) / 1000;
+      state.party.rttMs = Math.round(rtt);
+      const cur = state.queue[state.idx];
+      if (cur && (!payload.trackId || cur.id === payload.trackId)) {
+        applyWebDriftCorrection(targetSec, !!payload.isPlaying);
+      }
+      updatePartyUi();
+    }
+    return null;
+  }
+  if (payload.type === "rtc" && !isMine) { handleRtcSignal(payload.signal); return null; }
+  if (payload.type === "reaction") {
+    if (payload.sender) state.party.members.add(payload.sender);
+    pushChatFeed({
+      id: payload.clientId || outer.id || String(payload.sentAtMs), sender: payload.sender || "Friend",
+      text: payload.text || "", kind: payload.kind || "chat", isMine, ts: payload.sentAtMs,
+      replyToSender: payload.replySender || "", replyToText: payload.replyText || ""
+    });
+    if (state.party.isHost && !isMine && (String(payload.text || "").toLowerCase().includes("joined") || String(payload.text || "").toLowerCase().includes("synced"))) broadcastPartyState();
+    if (!silentMode) updatePartyUi();
+    return null;
+  }
+  if (payload.type === "request" && state.party.isHost && !isMine && payload.track) {
+    const sender = payload.sender || "Guest";
+    if (payload.sender) state.party.members.add(sender);
+    if (state.party.djOpen) {
+      const msg = `⚡ Auto-approved '${payload.track.title || payload.track.t}' (by ${sender})`;
+      const cid = "aa_" + Date.now(); state.seenIds.add(cid);
+      pushChatFeed({ id: cid, sender: state.party.nick, text: msg, kind: "system", ts: serverNowMs() });
+      postToParty({ type: "reaction", room: state.party.code, senderId: peerId, sender: state.party.nick, text: msg, kind: "system", clientId: cid, sentAtMs: serverNowMs() });
+      if (payload.queueOnly) enqueueRemotePayloadTrack(payload.track, sender);
+      else playRemotePayloadTrack(payload.track, 0, true, false);
+    } else {
+      const reqId = payload.clientId || outer.id || String(Date.now());
+      const normTrack = normalizeRemoteTrack(payload.track);
+      enqueuePendingSuggestion({ id: reqId, sender, track: normTrack });
+      pushChatFeed({ id: "card_" + reqId, sender, text: `suggested '${normTrack.title}'`, kind: "song_request", songTrack: normTrack, requestId: reqId, ts: payload.sentAtMs || serverNowMs() });
+      if (!silentMode) updatePartyUi();
+    }
+    return null;
+  }
+  if (payload.type === "state" && !state.party.isHost && !isMine) return payload;
+  return null;
+}
+
+async function pollPartySnapshot(code, sinceWin = "90s") {
   try {
     const resp = await fetch(`https://ntfy.sh/dotmelo_party_v1_${code}/json?poll=1&since=${sinceWin}`);
+    updateServerClockFromResp(resp);
     if (!resp.ok) return false;
     const txt = await resp.text();
-    let newestState = null, newestSeq = 0;
+    let newestState = null, newestEp = state.party.lastAppliedEpoch || 0, newestSq = state.party.lastAppliedSeq || 0;
     for (const line of txt.split(/\r?\n/)) {
       if (!line.trim()) continue;
       try {
-        const outer = JSON.parse(line);
-        if (outer.event !== "message" || !outer.message) continue;
-        if (outer.id && state.seenIds.has(outer.id)) continue;
-        if (outer.id) state.seenIds.add(outer.id);
-        const payload = JSON.parse(outer.message);
-        if (payload.room !== code) continue;
-        if (payload.clientId && state.seenIds.has(payload.clientId)) continue;
-        if (payload.clientId) state.seenIds.add(payload.clientId);
-        const isMine = payload.senderId === peerId;
-
-        if (payload.type === "rtc" && !isMine) await handleRtcSignal(payload.signal);
-        else if (payload.type === "reaction") {
-          if (payload.sender) state.party.members.add(payload.sender);
-          pushChatFeed({ id: payload.clientId || outer.id || String(payload.sentAtMs), sender: payload.sender || "Friend", text: payload.text || "", kind: payload.kind || "chat", isMine, ts: payload.sentAtMs });
-        } else if (payload.type === "request" && state.party.isHost && !isMine && payload.track) {
-          if (payload.sender) state.party.members.add(payload.sender);
-          pushChatFeed({ id: "req_" + (outer.id || Date.now()), sender: payload.sender || "Guest", text: `suggested '${payload.track.title}' — waiting approval`, kind: "system", ts: Date.now() });
-          enqueuePendingSuggestion({ id: outer.id || String(Date.now()), sender: payload.sender || "Guest", track: payload.track });
-        } else if (payload.type === "state" && !state.party.isHost && !isMine) {
-          const s = payload.seq || payload.sentAtMs || 0;
-          if (s >= newestSeq) { newestSeq = s; newestState = payload; }
+        const stObj = handleIncomingPartyEvent(JSON.parse(line), true);
+        if (stObj) {
+          const ep = stObj.epoch || 0, sq = stObj.seq || stObj.sentAtMs || 0;
+          if ((ep > 0 && ep !== newestEp) || sq > newestSq) { newestEp = ep; newestSq = sq; newestState = stObj; }
         }
       } catch (_) {}
     }
@@ -826,89 +1059,104 @@ async function pollPartySnapshot(code, sinceWin = "2m") {
   return false;
 }
 
+function sendSyncPing() {
+  if (!state.party.active || state.party.isHost) return;
+  postToParty({ type: "sync_ping", room: state.party.code, senderId: peerId, cid: "wsp_" + Math.random().toString(36).slice(2, 8), t0: performance.now() });
+}
+
+function applyWebDriftCorrection(targetSec, shouldPlay) {
+  const snap = getCurrentPlaybackSnapshot();
+  const baseRate = state.vibes[state.vibeIdx].rate;
+  if (shouldPlay !== snap.isPlaying) {
+    if (state.activeEngine === "yt" && state.ytPlayer) shouldPlay ? state.ytPlayer.playVideo() : state.ytPlayer.pauseVideo();
+    else shouldPlay ? audioEl.play().catch(() => { state.party.autoplayBlocked = true; updateSyncUnlockBanner(); }) : audioEl.pause();
+  }
+  const diffSec = targetSec - (snap.cur || 0);
+  const absMs = Math.round(Math.abs(diffSec) * 1000);
+  state.party.syncOffsetMs = absMs;
+  if (absMs <= 180) {
+    if (state.activeEngine === "audio") audioEl.playbackRate = baseRate;
+  } else if (state.activeEngine === "audio" && absMs <= 750 && shouldPlay) {
+    audioEl.playbackRate = Math.max(0.85, Math.min(1.25, baseRate * (diffSec > 0 ? 1.045 : 0.955)));
+  } else if (absMs > 420) {
+    if (state.activeEngine === "audio") audioEl.playbackRate = baseRate;
+    seekUnified(targetSec);
+  }
+}
+
 function connectPartyWs(code) {
   if (state.party.ws) try { state.party.ws.close(); } catch (_) {}
   state.party.wsOpen = false;
-  const ws = new WebSocket(`wss://ntfy.sh/dotmelo_party_v1_${code}/ws?since=15s`);
-  state.party.ws = ws; ws.onopen = () => { state.party.wsOpen = true; };
+  const ws = new WebSocket(`wss://ntfy.sh/dotmelo_party_v1_${code}/ws?since=20s`);
+  state.party.ws = ws;
+  ws.onopen = () => { state.party.wsOpen = true; if (!state.party.isHost) sendSyncPing(); };
   ws.onmessage = async (ev) => {
     try {
-      const outer = JSON.parse(ev.data);
-      if (outer.event !== "message" || !outer.message) return;
-      if (outer.id && state.seenIds.has(outer.id)) return;
-      if (outer.id) state.seenIds.add(outer.id);
-      const payload = JSON.parse(outer.message);
-      if (payload.room !== state.party.code) return;
-      if (payload.clientId && state.seenIds.has(payload.clientId)) return;
-      if (payload.clientId) state.seenIds.add(payload.clientId);
-      const isMine = payload.senderId === peerId;
-
-      if (payload.type === "rtc" && !isMine) await handleRtcSignal(payload.signal);
-      else if (payload.type === "reaction") {
-        if (payload.sender) state.party.members.add(payload.sender);
-        pushChatFeed({ id: payload.clientId || outer.id || String(payload.sentAtMs), sender: payload.sender || "Friend", text: payload.text || "", kind: payload.kind || "chat", isMine, ts: payload.sentAtMs });
-        if (state.party.isHost && !isMine && (String(payload.text || "").toLowerCase().includes("joined") || String(payload.text || "").toLowerCase().includes("synced"))) broadcastPartyState();
-        updatePartyUi();
-      } else if (payload.type === "request" && state.party.isHost && !isMine && payload.track) {
-        if (payload.sender) state.party.members.add(payload.sender);
-        pushChatFeed({ id: "req_" + (outer.id || Date.now()), sender: payload.sender || "Guest", text: `suggested '${payload.track.title}' — waiting approval`, kind: "system", ts: Date.now() });
-        enqueuePendingSuggestion({ id: outer.id || `${Date.now()}`, sender: payload.sender || "Guest", track: payload.track });
-      } else if (payload.type === "state" && !state.party.isHost && !isMine) { await handleRemotePartyState(payload); }
+      const stObj = handleIncomingPartyEvent(JSON.parse(ev.data), false);
+      if (stObj) await handleRemotePartyState(stObj);
     } catch (_) {}
   };
   ws.onerror = () => { state.party.wsOpen = false; try { ws.close(); } catch (_) {} };
-  ws.onclose = () => { state.party.wsOpen = false; if (state.party.active && state.party.code === code) setTimeout(() => { if (state.party.active && state.party.code === code) connectPartyWs(code); }, 3200); };
+  ws.onclose = () => { state.party.wsOpen = false; if (state.party.active && state.party.code === code) setTimeout(() => { if (state.party.active && state.party.code === code) connectPartyWs(code); }, 3000); };
 }
 
 function extractYtId(url = "", id = "") {
   const m = String(url).match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/);
   if (m) return m[1];
-  if (String(id).startsWith("yt_") && id.length === 14) return id.slice(3);
+  if (String(id).startsWith("yt_") && id.length >= 14) return id.slice(3, 14);
   return "";
 }
 function normalizeRemoteTrack(tr) {
-  let vid = extractYtId(tr.yt, tr.id);
-  let directUrl = (!state.isLocalDesktop && tr.url && !String(tr.url).includes("googlevideo.com") && !String(tr.url).includes("saavncdn.com")) ? tr.url : (state.isLocalDesktop ? tr.url : "");
+  let vid = extractYtId(tr.yt || tr.y, tr.id);
+  const title = tr.title || tr.t || "Party Track";
+  const artist = tr.artist || tr.a || "Party Track";
+  const rawUrl = tr.url || tr.u || "";
+  let directUrl = (!state.isLocalDesktop && rawUrl && !String(rawUrl).includes("googlevideo.com") && !String(rawUrl).includes("saavncdn.com")) ? rawUrl : (state.isLocalDesktop ? rawUrl : "");
   return {
-    id: tr.id || (vid ? "yt_" + vid : "party_" + Math.abs((tr.title || "").split("").reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0))),
-    youtubeId: vid, title: tr.title, artist: tr.artist || "Party Track", album: tr.album || "Party Sync",
-    dur: tr.dur || 0, img: tr.img || (vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : "icon.png"),
-    streamUrl: directUrl || "", stag: "PARTY SYNC"
+    id: tr.id || (vid ? "yt_" + vid : "party_" + Math.abs(title.split("").reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0))),
+    youtubeId: vid, title, artist, album: tr.album || tr.alb || "Party Sync",
+    dur: tr.dur || tr.d || 0, img: tr.img || (vid ? `https://i.ytimg.com/vi/${vid}/sddefault.jpg` : "icon.png"),
+    streamUrl: directUrl || "", stag: tr.stag || tr.st || "PARTY SYNC"
   };
 }
 async function enqueueRemotePayloadTrack(tr, sender) {
   const mapped = normalizeRemoteTrack(tr);
   if (!mapped.youtubeId && !mapped.streamUrl) {
-    const hits = await searchUnifiedTracks(`${tr.title} ${(tr.artist || "").split(",")[0]}`, 2);
+    const hits = await searchUnifiedTracks(`${mapped.title} ${(mapped.artist || "").split(",")[0]}`, 2);
     if (hits.length) { mapped.youtubeId = hits[0].youtubeId || ""; if (!mapped.youtubeId && hits[0].streamUrl) mapped.streamUrl = hits[0].streamUrl; }
   }
   if (!state.queue.some(x => x.id === mapped.id)) state.queue.push(mapped);
   updateLibraryCounts(); renderPartyPlaylist();
-  postToParty({ type: "reaction", room: state.party.code, senderId: peerId, sender: state.party.nick, text: `added '${mapped.title}' to playlist (by ${sender})`, kind: "system", sentAtMs: Date.now() });
+  postToParty({ type: "reaction", room: state.party.code, senderId: peerId, sender: state.party.nick, text: `added '${mapped.title}' to playlist (by ${sender})`, kind: "system", sentAtMs: serverNowMs() });
   broadcastPartyState();
 }
 async function playRemotePayloadTrack(tr, targetPos, shouldPlay, skipBroadcast = true, syncedList = null, syncedIdx = 0) {
-  const myToken = ++state.party.syncToken; const resolveStart = Date.now();
+  const myToken = ++state.party.syncToken; const resolveStart = performance.now();
   const resolvedTrack = normalizeRemoteTrack(tr);
   if (!resolvedTrack.streamUrl && !resolvedTrack.youtubeId) {
-    const hits = await searchUnifiedTracks(`${tr.title} ${(tr.artist || "").split(",")[0]}`, 3);
+    const hits = await searchUnifiedTracks(`${resolvedTrack.title} ${(resolvedTrack.artist || "").split(",")[0]}`, 3);
     if (hits.length) { resolvedTrack.youtubeId = hits[0].youtubeId || ""; if (!resolvedTrack.youtubeId && hits[0].streamUrl) resolvedTrack.streamUrl = hits[0].streamUrl; }
   }
   if (myToken !== state.party.syncToken) return;
-  const resolveElapsedSec = shouldPlay ? Math.min(15, (Date.now() - resolveStart) / 1000) : 0;
+  const resolveElapsedSec = shouldPlay ? Math.min(15, (performance.now() - resolveStart) / 1000) : 0;
   const finalPos = Math.max(0, (targetPos || 0) + resolveElapsedSec);
   let nextQ = Array.isArray(syncedList) && syncedList.length ? syncedList.map(normalizeRemoteTrack) : [resolvedTrack];
   let targetIdx = nextQ.findIndex(x => x.id === resolvedTrack.id || x.title.toLowerCase() === resolvedTrack.title.toLowerCase());
   if (targetIdx >= 0) nextQ[targetIdx] = resolvedTrack; else { nextQ.splice(Math.min(syncedIdx, nextQ.length), 0, resolvedTrack); targetIdx = nextQ.indexOf(resolvedTrack); }
   state.queue = nextQ;
   await playTrackAt(targetIdx, finalPos, shouldPlay, skipBroadcast);
+  if (!state.party.isHost) setTimeout(() => sendSyncPing(), 450);
 }
 async function handleRemotePartyState(payload, forceResync = false) {
-  const seq = payload.seq || payload.sentAtMs || 0;
-  if (!forceResync && seq > 0 && seq <= state.party.lastAppliedSeq) return;
-  if (seq > 0) state.party.lastAppliedSeq = seq;
+  const ep = payload.epoch || 0, sq = payload.seq || payload.sentAtMs || 0;
+  if (!forceResync) {
+    const chk = shouldAcceptStatePacket(ep, sq);
+    if (!chk.ok) return;
+    state.party.lastAppliedEpoch = chk.epoch; state.party.lastAppliedSeq = chk.seq;
+  }
   state.party.lastRemotePacket = payload;
   if (payload.hostName) { state.party.hostName = payload.hostName; state.party.members.add(payload.hostName); }
+  state.party.djOpen = !!payload.djOpen;
   const allowed = !!(payload.liveAudioAllowed ?? payload.voiceEnabled);
   if (state.party.liveAudioAllowed !== allowed) { state.party.liveAudioAllowed = allowed; if (!allowed && state.rtc.joined) leaveLiveAudioWeb(); }
   if (Array.isArray(payload.queue) && payload.queue.length) {
@@ -919,83 +1167,83 @@ async function handleRemotePartyState(payload, forceResync = false) {
     }
   }
   updatePartyUi();
-  const tr = payload.track; if (!tr || !tr.title) return;
-  const targetPos = ((payload.posMs || 0) + (payload.isPlaying ? Math.min(120000, Math.max(0, Date.now() - (payload.sentAtMs || Date.now()))) : 0)) / 1000;
+  const tr = payload.track; if (!tr || !(tr.title || tr.t)) return;
+  const compDelta = payload.isPlaying ? Math.min(15000, Math.max(0, serverNowMs() - (payload.sentAtMs || serverNowMs()))) : 0;
+  const targetPos = ((payload.posMs || 0) + compDelta) / 1000;
   const cur = state.queue[state.idx];
-  const same = !forceResync && cur && cur.title.toLowerCase() === tr.title.toLowerCase();
+  const trTitle = tr.title || tr.t || "";
+  const same = !forceResync && cur && cur.title.toLowerCase() === trTitle.toLowerCase();
   if (!same) await playRemotePayloadTrack(tr, targetPos, !!payload.isPlaying, true, payload.queue, payload.queueIdx || 0);
-  else {
-    const snap = getCurrentPlaybackSnapshot();
-    if (!!payload.isPlaying !== snap.isPlaying) {
-      if (state.activeEngine === "yt" && state.ytPlayer) payload.isPlaying ? state.ytPlayer.playVideo() : state.ytPlayer.pauseVideo();
-      else payload.isPlaying ? audioEl.play().catch(() => { state.party.autoplayBlocked = true; updateSyncUnlockBanner(); }) : audioEl.pause();
-    }
-    if (Math.abs((snap.cur || 0) - targetPos) > 2.4) seekUnified(targetPos);
-  }
+  else applyWebDriftCorrection(targetPos, !!payload.isPlaying);
 }
 
 async function postToParty(obj) {
   if (!state.party.active) return false;
   try {
     const res = await fetch(`https://ntfy.sh/dotmelo_party_v1_${state.party.code}`, { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: JSON.stringify(obj) });
+    updateServerClockFromResp(res);
     return res.ok;
   } catch (_) { return false; }
 }
 function broadcastPartyState() {
   const p = state.party; if (!p.active || !p.isHost) return;
   const tr = state.queue[state.idx]; const { cur, isPlaying } = getCurrentPlaybackSnapshot();
-  const start = state.queue.length <= 25 ? 0 : Math.max(0, Math.min(state.queue.length - 25, state.idx - 4));
-  const slice = state.queue.slice(start, start + 25).map(t => ({
-    id: t.id, title: t.title, artist: t.artist, album: t.album || "", dur: t.dur || 0, img: t.img || "",
-    yt: t.youtubeId ? `https://www.youtube.com/watch?v=${t.youtubeId}` : "", url: t.streamUrl || "", stag: t.stag || "Web"
-  }));
-  const ytUrl = tr?.youtubeId ? `https://www.youtube.com/watch?v=${tr.youtubeId}` : "";
-  postToParty({
-    type: "state", room: p.code, senderId: peerId, hostName: p.nick, djOpen: false,
-    liveAudioAllowed: p.liveAudioAllowed, seq: Date.now(), isPlaying, posMs: Math.round((cur || 0) * 1000), sentAtMs: Date.now(),
+  const start = state.queue.length <= 9 ? 0 : Math.max(0, Math.min(state.queue.length - 9, state.idx - 1));
+  const slice = state.queue.slice(start, start + 9).map(t => encodeCompactTrack(t, true));
+  const pkt = {
+    type: "state", room: p.code, epoch: p.epoch, senderId: peerId, hostName: p.nick, djOpen: !!p.djOpen,
+    liveAudioAllowed: p.liveAudioAllowed, seq: ++p.seqCounter, isPlaying, posMs: Math.round((cur || 0) * 1000), sentAtMs: serverNowMs(),
     queueIdx: Math.max(0, state.idx - start), queue: slice,
-    track: tr ? { id: tr.id, title: tr.title, artist: tr.artist, album: tr.album || "", dur: tr.dur || 0, img: tr.img || "", yt: ytUrl, url: tr.streamUrl || "", stag: tr.stag || "Web" } : null
-  });
+    track: tr ? encodeCompactTrack(tr, true) : null
+  };
+  while (textEncoder.encode(JSON.stringify(pkt)).length > MAX_NTFY_JSON_BYTES && pkt.queue.length > 1) {
+    pkt.queue.pop();
+    pkt.queueIdx = Math.min(pkt.queueIdx, pkt.queue.length - 1);
+  }
+  postToParty(pkt);
 }
 
 async function joinPartyByCode(rawCode) {
   const code = String(rawCode || "").replace(/\D/g, ""); if (code.length !== 4) return false;
-  const nick = document.getElementById("nickInput").value.trim() || (isPhoneUa ? "Mobile" : "Laptop");
-  leaveLiveAudioWeb(); clearInterval(state.party.timer); clearInterval(state.party.pollTimer); state.seenIds.clear();
+  const nick = document.getElementById("nickInput").value.trim() || userProfile.displayName || (isPhoneUa ? "Mobile" : "Laptop");
+  leaveLiveAudioWeb(); clearInterval(state.party.timer); clearInterval(state.party.pollTimer); clearInterval(state.party.syncTimer); state.seenIds.clear();
   state.party = {
-    active: true, code, isHost: false, liveAudioAllowed: false, nick, hostName: "Host",
-    ws: null, wsOpen: false, lastAppliedSeq: 0, timer: null, pollTimer: null, activeSubTab: "chat",
+    active: true, code, isHost: false, djOpen: false, liveAudioAllowed: false, nick, hostName: "Host",
+    ws: null, wsOpen: false, epoch: 0, seqCounter: 0, lastAppliedEpoch: 0, lastAppliedSeq: 0, rttMs: 0, syncOffsetMs: 0,
+    timer: null, pollTimer: null, syncTimer: null, activeSubTab: "chat",
     reactions: [], members: new Set([nick]), pendingRequests: [], syncToken: 0, lastRemotePacket: null, autoplayBlocked: false
   };
   document.getElementById("codeInput").value = code; updatePartyUi();
   await pollPartySnapshot(code, "20m"); connectPartyWs(code);
-  state.party.pollTimer = setInterval(() => { if (state.party.active && (!state.party.wsOpen || state.idx < 0)) pollPartySnapshot(code, "2m"); }, 3600);
+  state.party.pollTimer = setInterval(() => { if (state.party.active) pollPartySnapshot(code, "90s"); }, 2200);
+  state.party.syncTimer = setInterval(() => { if (state.party.active && !state.party.isHost && state.idx >= 0) sendSyncPing(); }, 6000);
   const cid = "join_" + peerId + "_" + Date.now(); state.seenIds.add(cid);
-  pushChatFeed({ id: cid, sender: nick, text: "joined the party 🎧", kind: "system", ts: Date.now() });
-  postToParty({ type: "reaction", room: code, senderId: peerId, sender: nick, text: "joined the party 🎧", kind: "system", clientId: cid, sentAtMs: Date.now() });
+  pushChatFeed({ id: cid, sender: nick, text: "joined the party 🎧", kind: "system", ts: serverNowMs() });
+  postToParty({ type: "reaction", room: code, senderId: peerId, sender: nick, text: "joined the party 🎧", kind: "system", clientId: cid, sentAtMs: serverNowMs() });
   return true;
 }
 
 document.getElementById("hostPartyBtn").onclick = () => {
-  unlockBrowserMedia(); leaveLiveAudioWeb(); clearInterval(state.party.timer); clearInterval(state.party.pollTimer);
+  unlockBrowserMedia(); leaveLiveAudioWeb(); clearInterval(state.party.timer); clearInterval(state.party.pollTimer); clearInterval(state.party.syncTimer);
   const code = String(Math.floor(1000 + Math.random() * 9000));
-  const nick = document.getElementById("nickInput").value.trim() || (isPhoneUa ? "Mobile" : "Laptop");
+  const nick = document.getElementById("nickInput").value.trim() || userProfile.displayName || (isPhoneUa ? "Mobile" : "Laptop");
   state.seenIds.clear();
   state.party = {
-    active: true, code, isHost: true, liveAudioAllowed: false, nick, hostName: nick,
-    ws: null, wsOpen: false, lastAppliedSeq: 0, timer: null, pollTimer: null, activeSubTab: "chat",
+    active: true, code, isHost: true, djOpen: false, liveAudioAllowed: false, nick, hostName: nick,
+    ws: null, wsOpen: false, epoch: Date.now() + Math.floor(Math.random() * 9999), seqCounter: 0, lastAppliedEpoch: 0, lastAppliedSeq: 0, rttMs: 0, syncOffsetMs: 0,
+    timer: null, pollTimer: null, syncTimer: null, activeSubTab: "chat",
     reactions: [], members: new Set([nick]), pendingRequests: [], syncToken: 0, lastRemotePacket: null, autoplayBlocked: false
   };
   connectPartyWs(code); broadcastPartyState();
-  state.party.timer = setInterval(() => { if (state.party.active && state.party.isHost) broadcastPartyState(); }, 4500);
-  state.party.pollTimer = setInterval(() => { if (state.party.active && !state.party.wsOpen) pollPartySnapshot(code, "2m"); }, 3600);
+  state.party.timer = setInterval(() => { if (state.party.active && state.party.isHost) broadcastPartyState(); }, 3200);
+  state.party.pollTimer = setInterval(() => { if (state.party.active) pollPartySnapshot(code, "90s"); }, 2200);
   updatePartyUi();
 };
 document.getElementById("joinPartyBtn").onclick = async () => { unlockBrowserMedia(); const c = document.getElementById("codeInput").value.replace(/\D/g, ""); if (c.length !== 4) return alert("Enter 4-digit Party code"); await joinPartyByCode(c); };
 document.getElementById("leavePartyBtn").onclick = () => {
   leaveLiveAudioWeb(); if (state.party.ws) try { state.party.ws.close(); } catch (_) {}
-  clearInterval(state.party.timer); clearInterval(state.party.pollTimer);
-  state.party = { active: false, code: "", isHost: false, liveAudioAllowed: false, nick: state.party.nick, hostName: "", ws: null, wsOpen: false, lastAppliedSeq: 0, timer: null, pollTimer: null, activeSubTab: "chat", reactions: [], members: new Set(), pendingRequests: [], syncToken: 0, lastRemotePacket: null, autoplayBlocked: false };
+  clearInterval(state.party.timer); clearInterval(state.party.pollTimer); clearInterval(state.party.syncTimer);
+  state.party = { active: false, code: "", isHost: false, djOpen: false, liveAudioAllowed: false, nick: state.party.nick, hostName: "", ws: null, wsOpen: false, epoch: 0, seqCounter: 0, lastAppliedEpoch: 0, lastAppliedSeq: 0, rttMs: 0, syncOffsetMs: 0, timer: null, pollTimer: null, syncTimer: null, activeSubTab: "chat", reactions: [], members: new Set(), pendingRequests: [], syncToken: 0, lastRemotePacket: null, autoplayBlocked: false };
   updatePartyUi();
 };
 document.getElementById("copyInviteBtn").onclick = () => {
@@ -1007,9 +1255,15 @@ async function sendChatMsg(customText = null) {
   const msg = String(customText !== null ? customText : inp.value).trim();
   if (!msg || !state.party.active) return;
   if (customText === null) inp.value = "";
-  const now = Date.now(), cid = "c_" + peerId + "_" + now; state.seenIds.add(cid);
-  pushChatFeed({ id: cid, sender: state.party.nick, text: msg, kind: "chat", isMine: true, ts: now });
-  const ok = await postToParty({ type: "reaction", room: state.party.code, senderId: peerId, sender: state.party.nick, text: msg, kind: "chat", clientId: cid, sentAtMs: now });
+  const rep = state.replyTo; setReplyTarget(null);
+  const now = serverNowMs(), cid = "c_" + peerId + "_" + Date.now(); state.seenIds.add(cid);
+  const rSender = rep?.sender || "", rText = (rep?.text || "").slice(0, 90);
+  pushChatFeed({ id: cid, sender: state.party.nick, text: msg, kind: "chat", isMine: true, ts: now, replyToSender: rSender, replyToText: rText });
+  const ok = await postToParty({
+    type: "reaction", room: state.party.code, senderId: peerId, sender: state.party.nick,
+    text: msg, kind: "chat", clientId: cid, sentAtMs: now,
+    ...(rSender ? { replySender: rSender, replyText: rText } : {})
+  });
   if (!ok) pushChatFeed({ id: "err_" + now, sender: "System", text: "Message send failed (check internet)", kind: "system", ts: now });
 }
 document.getElementById("chatForm").addEventListener("submit", (e) => { e.preventDefault(); sendChatMsg(); });
@@ -1075,6 +1329,157 @@ shareModal.onclick = (e) => { if (e.target === shareModal) shareModal.classList.
 document.querySelectorAll("[data-copy-link]").forEach(btn => {
   btn.onclick = () => { navigator.clipboard?.writeText(btn.dataset.copyLink); btn.querySelector(".badge").textContent = "Copied ✓"; setTimeout(() => btn.querySelector(".badge").textContent = "Copy", 1500); };
 });
+
+// ==================== HERO DYNAMIC SPIN + WEB CRYPTO AES-256-GCM VAULT ====================
+document.getElementById("heroDynamicCard").onclick = () => {
+  unlockBrowserMedia();
+  if (state.idx >= 0) { navigateTo("player", true); return; }
+  if (state.discoverList.length) { state.queue = [...state.discoverList]; playTrackAt(0); navigateTo("player", true); }
+};
+document.getElementById("heroSpinBtn").onclick = (e) => { e.stopPropagation(); document.getElementById("heroDynamicCard").click(); };
+
+const b64Enc = (buf) => { let bin = ""; new Uint8Array(buf).forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
+const b64Dec = (str) => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+async function deriveWebAesKey(pass, saltBytes) {
+  const mat = await crypto.subtle.importKey("raw", textEncoder.encode(pass), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: saltBytes, iterations: 120000, hash: "SHA-256" }, mat, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function encryptVaultEnvelope(plainObj, handle, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveWebAesKey(pass, salt);
+  const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, textEncoder.encode(JSON.stringify(plainObj)));
+  return JSON.stringify({ v: 1, alg: "PBKDF2-SHA256-AES256-GCM", iter: 120000, handle, salt: b64Enc(salt), iv: b64Enc(iv), cipher: b64Enc(cipherBuf), updatedAt: Date.now() });
+}
+async function decryptVaultEnvelope(envJson, pass) {
+  const env = JSON.parse(envJson);
+  const key = await deriveWebAesKey(pass, b64Dec(env.salt));
+  const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64Dec(env.iv) }, key, b64Dec(env.cipher));
+  return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+function collectWebSnapshot(handle, displayName) {
+  return {
+    schema: 1, handle, displayName, avatarColor: userProfile.avatarColor || "#D71921",
+    appearanceMode: localStorage.getItem("dotmelo_web_theme") || "dark",
+    homeLayout: localStorage.getItem("dotmelo_web_family") || "dotmatrix",
+    likedJson: JSON.stringify(state.liked), recentJson: JSON.stringify(state.recent), updatedAt: Date.now()
+  };
+}
+function applyWebSnapshot(snap, fallbackHandle) {
+  const h = (snap.handle || fallbackHandle || "user").toLowerCase();
+  saveUserProfile({ isGuest: false, handle: h, displayName: snap.displayName || h, avatarColor: snap.avatarColor || "#D71921" });
+  try {
+    if (snap.likedJson) { const l = JSON.parse(snap.likedJson); if (Array.isArray(l)) { state.liked = l; saveLs(LS_LIKED, l); } }
+    if (snap.recentJson) { const r = JSON.parse(snap.recentJson); if (Array.isArray(r)) { state.recent = r; saveLs(LS_RECENT, r); } }
+  } catch (_) {}
+  updateLibraryCounts(); renderTrackRows("trackList", state.discoverList);
+}
+
+const acctModal = document.getElementById("accountModal");
+function renderAvatarSwatches() {
+  const wrap = document.getElementById("acctAvatarPalette"); wrap.innerHTML = "";
+  AVATAR_PALETTE.forEach(hex => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "avatar-swatch-btn" + (hex === userProfile.avatarColor ? " active" : "");
+    b.style.background = hex; b.textContent = hex === userProfile.avatarColor ? "✓" : "";
+    b.onclick = () => { saveUserProfile({ avatarColor: hex }); renderAvatarSwatches(); };
+    wrap.appendChild(b);
+  });
+}
+function openAccountModal() {
+  document.getElementById("acctModalTitle").textContent = userProfile.isGuest ? `Guest: ${userProfile.displayName}` : `@${userProfile.handle} • AES-256-GCM`;
+  document.getElementById("acctGuestNameInp").value = userProfile.displayName || "";
+  document.getElementById("acctHandleInp").value = userProfile.handle || "";
+  document.getElementById("acctDispInp").value = userProfile.displayName || "";
+  document.getElementById("acctGistIdInp").value = userProfile.gistId || "";
+  renderAvatarSwatches();
+  acctModal.classList.add("open");
+}
+document.getElementById("accountBtn").onclick = openAccountModal;
+document.getElementById("heroAccountCta").onclick = openAccountModal;
+document.getElementById("closeAccountBtn").onclick = () => acctModal.classList.remove("open");
+acctModal.onclick = (e) => { if (e.target === acctModal) acctModal.classList.remove("open"); };
+document.getElementById("acctTabGuest").onclick = () => {
+  document.getElementById("acctTabGuest").classList.add("active"); document.getElementById("acctTabLogin").classList.remove("active");
+  document.getElementById("acctGuestPanel").classList.remove("hidden"); document.getElementById("acctVaultPanel").classList.add("hidden");
+};
+document.getElementById("acctTabLogin").onclick = () => {
+  document.getElementById("acctTabLogin").classList.add("active"); document.getElementById("acctTabGuest").classList.remove("active");
+  document.getElementById("acctVaultPanel").classList.remove("hidden"); document.getElementById("acctGuestPanel").classList.add("hidden");
+};
+document.getElementById("acctSaveGuestBtn").onclick = () => {
+  const n = document.getElementById("acctGuestNameInp").value.trim().slice(0, 24) || "Listener";
+  saveUserProfile({ isGuest: true, displayName: n }); state.party.nick = n; acctModal.classList.remove("open");
+};
+document.getElementById("acctCreateEncBtn").onclick = async () => {
+  const h = document.getElementById("acctHandleInp").value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g, "");
+  const d = document.getElementById("acctDispInp").value.trim() || h;
+  const p = document.getElementById("acctPassInp").value;
+  if (h.length < 3 || p.length < 4) return alert("Enter handle (3+ chars) and password (4+ chars)");
+  const env = await encryptVaultEnvelope(collectWebSnapshot(h, d), h, p);
+  localStorage.setItem(LS_VAULT_PREFIX + h, env);
+  saveUserProfile({ isGuest: false, handle: h, displayName: d });
+  alert(`Encrypted AES-256-GCM vault created for @${h}!`); acctModal.classList.remove("open");
+};
+document.getElementById("acctUnlockEncBtn").onclick = async () => {
+  const h = document.getElementById("acctHandleInp").value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g, "");
+  const p = document.getElementById("acctPassInp").value;
+  const raw = localStorage.getItem(LS_VAULT_PREFIX + h);
+  if (!raw) return alert(`No local vault found for @${h}. Restore from Gist or paste .dotvault!`);
+  try { applyWebSnapshot(await decryptVaultEnvelope(raw, p), h); alert("Vault unlocked!"); acctModal.classList.remove("open"); }
+  catch (_) { alert("Wrong password or corrupted vault"); }
+};
+document.getElementById("acctPushGistBtn").onclick = async () => {
+  const h = document.getElementById("acctHandleInp").value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g, "") || "user";
+  const d = document.getElementById("acctDispInp").value.trim() || userProfile.displayName;
+  const p = document.getElementById("acctPassInp").value, tok = document.getElementById("acctGistTokenInp").value.trim();
+  if (p.length < 4 || tok.length < 12) return alert("Enter encryption password + GitHub PAT (gist scope)");
+  const env = await encryptVaultEnvelope(collectWebSnapshot(h, d), h, p);
+  const gid = document.getElementById("acctGistIdInp").value.trim().split("/").pop() || userProfile.gistId || "";
+  const resp = await fetch(gid ? `https://api.github.com/gists/${gid}` : "https://api.github.com/gists", {
+    method: gid ? "PATCH" : "POST",
+    headers: { Authorization: `Bearer ${tok}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+    body: JSON.stringify({ description: "DotMelo Zero-Knowledge Encrypted Vault", public: false, files: { "dotmelo-vault.dotvault": { content: env } } })
+  });
+  if (!resp.ok) return alert(`Gist upload failed (${resp.status})`);
+  const data = await resp.json(); saveUserProfile({ gistId: data.id, isGuest: false, handle: h, displayName: d });
+  document.getElementById("acctGistIdInp").value = data.id;
+  alert(`Encrypted vault synced to Private Gist: ${data.id}`);
+};
+document.getElementById("acctPullGistBtn").onclick = async () => {
+  const gid = document.getElementById("acctGistIdInp").value.trim().split("/").pop();
+  const p = document.getElementById("acctPassInp").value, tok = document.getElementById("acctGistTokenInp").value.trim();
+  if (!gid || p.length < 4) return alert("Enter Gist ID and decryption password");
+  const hdrs = { Accept: "application/vnd.github+json" }; if (tok) hdrs.Authorization = `Bearer ${tok}`;
+  const resp = await fetch(`https://api.github.com/gists/${gid}`, { headers: hdrs });
+  if (!resp.ok) return alert(`Could not fetch Gist (${resp.status})`);
+  const data = await resp.json(), content = data.files?.["dotmelo-vault.dotvault"]?.content;
+  if (!content) return alert("dotmelo-vault.dotvault not found in Gist");
+  try {
+    const snap = await decryptVaultEnvelope(content, p);
+    localStorage.setItem(LS_VAULT_PREFIX + (snap.handle || "user"), content);
+    saveUserProfile({ gistId: gid }); applyWebSnapshot(snap, snap.handle);
+    alert("Restored & decrypted Gist vault!"); acctModal.classList.remove("open");
+  } catch (_) { alert("Decryption failed — check password"); }
+};
+document.getElementById("acctExportVaultBtn").onclick = async () => {
+  const h = document.getElementById("acctHandleInp").value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g, "") || "user";
+  const d = document.getElementById("acctDispInp").value.trim() || userProfile.displayName;
+  const p = document.getElementById("acctPassInp").value;
+  if (p.length < 4) return alert("Enter password (4+ chars) to encrypt .dotvault");
+  const env = await encryptVaultEnvelope(collectWebSnapshot(h, d), h, p);
+  await navigator.clipboard?.writeText(env).catch(() => {});
+  alert("Encrypted .dotvault copied to clipboard! Paste in DotMelo Android app to sync.");
+};
+document.getElementById("acctImportVaultBtn").onclick = async () => {
+  const p = document.getElementById("acctPassInp").value;
+  if (p.length < 4) return alert("Enter decryption password first");
+  const txt = prompt("Paste encrypted .dotvault JSON from Android:");
+  if (!txt) return;
+  try {
+    const snap = await decryptVaultEnvelope(txt.trim(), p);
+    localStorage.setItem(LS_VAULT_PREFIX + (snap.handle || "user"), txt.trim());
+    applyWebSnapshot(snap, snap.handle); alert("Decrypted & synced Android vault!"); acctModal.classList.remove("open");
+  } catch (_) { alert("Wrong password or invalid .dotvault JSON"); }
+};
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { closeLightbox(); shareModal.classList.remove("open"); return; }

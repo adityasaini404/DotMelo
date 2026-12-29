@@ -113,8 +113,19 @@ object MusicPlayerController {
         }
     }
 
+    @Volatile
+    private var lastPositionSampleElapsedMs: Long = 0L
+
     private val _state = MutableStateFlow(MusicPlaybackState())
     val state: StateFlow<MusicPlaybackState> = _state.asStateFlow()
+
+    fun exactLivePositionMs(): Long {
+        val st = _state.value
+        if (!st.isPlaying || lastPositionSampleElapsedMs <= 0L) return st.positionMs
+        val deltaMs = (android.os.SystemClock.elapsedRealtime() - lastPositionSampleElapsedMs).coerceIn(0L, 1_500L)
+        val raw = st.positionMs + (deltaMs * st.playbackSpeed).toLong()
+        return if (st.durationMs > 0L) raw.coerceIn(0L, st.durationMs) else raw.coerceAtLeast(0L)
+    }
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -130,6 +141,7 @@ object MusicPlayerController {
                 val dur = p.duration.takeIf { it > 0 }
                     ?: ((_state.value.currentTrack?.durationSec ?: 0) * 1000L)
                 val pos = p.currentPosition.coerceAtLeast(0L)
+                lastPositionSampleElapsedMs = android.os.SystemClock.elapsedRealtime()
                 _state.value = _state.value.copy(
                     positionMs = pos,
                     bufferedPositionMs = p.bufferedPosition.coerceAtLeast(0L),
@@ -172,17 +184,22 @@ object MusicPlayerController {
         appContext = app
         YouTubeNewPipeSource.initContext(app)
         if (!initializedPrefs) {
-            initializedPrefs = true
-            val p = app.getSharedPreferences(PREFS_MUSIC, Context.MODE_PRIVATE)
-            likedTracks.clear()
-            likedTracks.addAll(deserializeTracks(p.getString(KEY_LIKED, null)))
-            recentTracks.clear()
-            recentTracks.addAll(deserializeTracks(p.getString(KEY_RECENT, null)))
-            _state.value = _state.value.copy(
-                likedIds = likedTracks.map { it.id }.toSet(),
-                selectedQuality = MusicThemeManager.getAudioQuality(app)
-            )
+            reloadFromPrefs(app)
         }
+    }
+
+    fun reloadFromPrefs(context: Context) {
+        val app = context.applicationContext
+        initializedPrefs = true
+        val p = app.getSharedPreferences(PREFS_MUSIC, Context.MODE_PRIVATE)
+        likedTracks.clear()
+        likedTracks.addAll(deserializeTracks(p.getString(KEY_LIKED, null)))
+        recentTracks.clear()
+        recentTracks.addAll(deserializeTracks(p.getString(KEY_RECENT, null)))
+        _state.value = _state.value.copy(
+            likedIds = likedTracks.map { it.id }.toSet(),
+            selectedQuality = MusicThemeManager.getAudioQuality(app)
+        )
     }
 
     @OptIn(UnstableApi::class)
@@ -711,7 +728,7 @@ object MusicPlayerController {
                     val q = _state.value.queue.map { if (it.id == resolved.id) resolved else it }
                     _state.value = _state.value.copy(currentTrack = resolved, queue = q)
                     playResolvedUri(context, resolved, url, resumePositionMs = resumePositionMs, gen = gen)
-                    PartyRoomManager.onHostPlaybackChanged(force = false)
+                    PartyRoomManager.onHostPlaybackChanged(force = true)
                 }
             }
         }
@@ -746,6 +763,8 @@ object MusicPlayerController {
             if (resumePositionMs > 0L) {
                 p.seekTo(resumePositionMs)
             }
+            lastPositionSampleElapsedMs = android.os.SystemClock.elapsedRealtime()
+            _state.value = _state.value.copy(positionMs = resumePositionMs.coerceAtLeast(0L))
             if (isVideoHandoffPaused) {
                 p.playWhenReady = false
             } else {
@@ -935,10 +954,47 @@ object MusicPlayerController {
             val p = player ?: return@post
             val safe = positionMs.coerceAtLeast(0L)
             p.seekTo(safe)
+            lastPositionSampleElapsedMs = android.os.SystemClock.elapsedRealtime()
             _state.value = _state.value.copy(positionMs = safe)
             appContext?.let { notifyServiceUpdate(it) }
             PartyRoomManager.onHostPlaybackChanged(force = true)
         }
+    }
+
+    /**
+     * Sub-200ms Party drift lock: imperceptibly nudges playback speed for small 180-750ms skew
+     * and seeks immediately only on larger jumps so cross-device playback stays locked cleanly.
+     */
+    fun applyPartyDriftCorrection(context: Context, targetPosMs: Long): Long {
+        val p = player
+        val curPos = p?.currentPosition ?: exactLivePositionMs()
+        val driftMs = targetPosMs - curPos
+        val absDrift = kotlin.math.abs(driftMs)
+        val baseSpeed = _state.value.playbackSpeed
+        val pitch = MusicThemeManager.getPlaybackPitch(context)
+        mainHandler.post {
+            val ep = player ?: return@post
+            val liveCur = ep.currentPosition
+            val liveDrift = targetPosMs - liveCur
+            val liveAbs = kotlin.math.abs(liveDrift)
+            when {
+                liveAbs <= 180L -> {
+                    ep.setPlaybackParameters(PlaybackParameters(baseSpeed, pitch))
+                }
+                liveAbs in 181L..750L && ep.isPlaying -> {
+                    val nudge = if (liveDrift > 0L) 1.045f else 0.955f
+                    ep.setPlaybackParameters(PlaybackParameters((baseSpeed * nudge).coerceIn(0.85f, 1.25f), pitch))
+                }
+                else -> {
+                    ep.setPlaybackParameters(PlaybackParameters(baseSpeed, pitch))
+                    val safe = targetPosMs.coerceAtLeast(0L)
+                    ep.seekTo(safe)
+                    lastPositionSampleElapsedMs = android.os.SystemClock.elapsedRealtime()
+                    _state.value = _state.value.copy(positionMs = safe)
+                }
+            }
+        }
+        return absDrift
     }
 
     fun applyPartySyncState(
@@ -1017,6 +1073,7 @@ object MusicPlayerController {
                 return@post
             }
             p.seekTo(targetPosMs.coerceAtLeast(0L))
+            lastPositionSampleElapsedMs = android.os.SystemClock.elapsedRealtime()
             if (shouldPlay) {
                 requestMusicAudioFocus(context)
                 p.volume = if (isVoiceDucked) 0.24f else 1f
@@ -1111,6 +1168,7 @@ object MusicPlayerController {
         }
         persistTracks(context.applicationContext, KEY_LIKED, likedTracks)
         _state.value = _state.value.copy(likedIds = likedTracks.map { it.id }.toSet())
+        UserVaultManager.saveUnlockedAccountVaultNow(context.applicationContext)
     }
 
     fun isLiked(trackId: String): Boolean = _state.value.likedIds.contains(trackId)

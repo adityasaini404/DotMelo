@@ -40,6 +40,11 @@ object MusicLibraryStore {
     @Synchronized
     fun ensureLoaded(context: Context) {
         if (loaded) return
+        reloadFromPrefs(context)
+    }
+
+    @Synchronized
+    fun reloadFromPrefs(context: Context) {
         loaded = true
         val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _playlists.value = parsePlaylists(p.getString(KEY_PLAYLISTS, null))

@@ -339,8 +339,26 @@ object MusicThemeManager {
             "material_you", "liquid_glass", "nothing_os" -> layoutId
             else -> "nothing_os"
         }
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_HOME_LAYOUT, clean).apply()
+        val edit = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_HOME_LAYOUT, clean)
+        when (clean) {
+            "material_you" -> {
+                edit.putString(KEY_SEEKBAR_STYLE, "m3_wavy")
+                edit.putString(KEY_PLAYER_STYLE, "material_you")
+                edit.putString(KEY_BOTTOM_STYLE, "dynamic_pill")
+            }
+            "liquid_glass" -> {
+                edit.putString(KEY_SEEKBAR_STYLE, "apple_bar")
+                edit.putString(KEY_PLAYER_STYLE, "ember_glass")
+                edit.putString(KEY_BOTTOM_STYLE, "liquid_glass")
+            }
+            else -> {
+                edit.putString(KEY_SEEKBAR_STYLE, "nothing_dots")
+                edit.putString(KEY_PLAYER_STYLE, "nothing_dots")
+                edit.putString(KEY_BOTTOM_STYLE, "minimal")
+            }
+        }
+        edit.apply()
     }
 
     fun getMusicLanguages(ctx: Context): Set<String> {
