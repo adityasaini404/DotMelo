@@ -1,6 +1,9 @@
-const CACHE_NAME = "dotmelo-player-pwa-v1.1.1";
-const PLAYER_SHELL = [
-  "./player.html",
+const CACHE_NAME = "dotmelo-spa-v1.2.0";
+const APP_SHELL = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./app.js",
   "./icon.png",
   "./icon-192.png",
   "./manifest.webmanifest"
@@ -8,7 +11,7 @@ const PLAYER_SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PLAYER_SHELL)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -27,10 +30,6 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Never hijack main website navigation inside Service Worker cache
-  if (!url.pathname.endsWith("/player.html") && !url.pathname.endsWith("manifest.webmanifest") && !url.pathname.endsWith(".png")) {
-    return;
-  }
   event.respondWith(
     fetch(req)
       .then((res) => {

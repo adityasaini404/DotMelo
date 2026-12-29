@@ -398,7 +398,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
                         android:letterSpacing="0.08"
-                        android:text="DOTWAVE // CONSOLE"
+                        android:text="DOTMELO // CONSOLE"
                         android:textColor="#D71921"
                         android:textSize="9.5sp"
                         android:textStyle="bold" />

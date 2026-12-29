@@ -1150,7 +1150,7 @@ object MusicRepository {
                 ?.ifBlank { artObj.optString("150x150", "") }
                 .orEmpty()
             if (id.isNotBlank() && title.isNotBlank()) {
-                val stream = "$AUDIUS_BASE/v1/tracks/$id/stream?app_name=NexPlay"
+                val stream = "$AUDIUS_BASE/v1/tracks/$id/stream?app_name=DotMelo"
                 out.add(
                     MusicTrack(
                         id = "au_$id",

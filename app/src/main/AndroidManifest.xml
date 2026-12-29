@@ -44,7 +44,7 @@
                 <data
                     android:scheme="https"
                     android:host="adityasaini404.github.io"
-                    android:pathPrefix="/DotMelo/player.html" />
+                    android:pathPrefix="/DotMelo" />
             </intent-filter>
         </activity>
 

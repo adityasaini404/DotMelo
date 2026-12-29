@@ -1,0 +1,7 @@
+DotMelo v1.2.0 Release Notes:
+- Unified Web Music SPA & installable PWA (Home, Player, Live Party, Synced Lyrics, Library, Showcase & Downloads in one app shell)
+- Universal Android App Links matching both /DotMelo/?party=XXXX and legacy /DotMelo/player.html?party=XXXX
+- Active Party #XXXX indicator live inside MainActivity mini-player subtitle
+- One-tap "Retry Lyrics" recovery button inside MusicPlayerActivity when lyrics lookup stalls
+- Audius streaming attribution fixed (app_name=DotMelo) and DOTMELO // CONSOLE default chrome cleanup
+- Refreshed Multi-Platform Share links targeting the Unified Web SPA and companion desktop server v1.2.0

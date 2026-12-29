@@ -2302,13 +2302,35 @@ class MusicPlayerActivity : AppCompatActivity() {
                 }
                 else -> {
                     val onDarkLyr = (videoBgEnabled && bgVideoFrameRendered) || !theme.isLight || (stageMode == StageMode.LYRICS && !theme.isNothingMono)
-                    binding.mpLyricsContainer.addView(TextView(this@MusicPlayerActivity).apply {
-                        text = "Lyrics available nahi hain is track ke liye"
+                    val retryWrap = LinearLayout(this@MusicPlayerActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        setPadding(0, (48 * dp).toInt(), 0, 0)
+                    }
+                    retryWrap.addView(TextView(this@MusicPlayerActivity).apply {
+                        text = "Lyrics unavailable right now"
                         setTextColor(if (onDarkLyr) Color.parseColor("#B8FFFFFF") else theme.mutedTextColor)
-                        textSize = 15.5f
+                        textSize = 15f
                         gravity = Gravity.CENTER
-                        setPadding(0, (56 * dp).toInt(), 0, 0)
                     })
+                    retryWrap.addView(TextView(this@MusicPlayerActivity).apply {
+                        text = "↻ Retry Lyrics"
+                        textSize = 12.5f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
+                        setTextColor(MusicThemeManager.ctaTextColor(theme))
+                        background = MusicThemeManager.ctaDrawable(theme, 14f, dp)
+                        setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { topMargin = (12 * dp).toInt() }
+                        setOnClickListener {
+                            MusicHaptics.tick(it)
+                            loadedLyricsTrackId = ""
+                            loadLyricsFor(track)
+                        }
+                    })
+                    binding.mpLyricsContainer.addView(retryWrap)
                 }
             }
         }

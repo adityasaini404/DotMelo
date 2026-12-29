@@ -467,8 +467,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 binding.miniPlayerCard.visibility = View.VISIBLE
                 binding.miniTitle.text = tr.title
+                val partyInfo = com.dotmelo.music.music.PartyRoomManager.roomState.value
                 binding.miniArtist.text = when {
                     st.isBuffering -> "Buffering stream..."
+                    partyInfo.active -> "${tr.artist} • Party #${partyInfo.roomCode}"
                     st.videoOptions.isNotEmpty() -> "${tr.artist} • Video"
                     else -> tr.artist
                 }

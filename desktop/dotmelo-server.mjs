@@ -174,13 +174,18 @@ function createServer() {
     }
     const u = new URL(req.url || "/", "http://127.0.0.1");
     const p = u.pathname.toLowerCase();
-    if (p === "/" || p === "/player.html" || p === "/index.html") {
-      return serveStatic(res, path.join(docsDir, "player.html"), "text/html; charset=utf-8");
+    if (p === "/" || p === "/index.html") {
+      return serveStatic(res, path.join(docsDir, "index.html"), "text/html; charset=utf-8");
     }
+    if (p === "/player.html") return serveStatic(res, path.join(docsDir, "player.html"), "text/html; charset=utf-8");
+    if (p === "/styles.css") return serveStatic(res, path.join(docsDir, "styles.css"), "text/css; charset=utf-8");
+    if (p === "/app.js") return serveStatic(res, path.join(docsDir, "app.js"), "application/javascript; charset=utf-8");
+    if (p === "/sw.js") return serveStatic(res, path.join(docsDir, "sw.js"), "application/javascript; charset=utf-8");
+    if (p === "/social-preview.png") return serveStatic(res, path.join(docsDir, "social-preview.png"), "image/png");
     if (p === "/icon.png") return serveStatic(res, path.join(docsDir, "icon.png"), "image/png");
     if (p === "/icon-192.png") return serveStatic(res, path.join(docsDir, "icon-192.png"), "image/png");
     if (p === "/manifest.webmanifest") return serveStatic(res, path.join(docsDir, "manifest.webmanifest"), "application/manifest+json");
-    if (p === "/api/ping") return sendJson(res, { ok: true, platform: "node-desktop", version: "1.1.0" });
+    if (p === "/api/ping") return sendJson(res, { ok: true, platform: "node-desktop", version: "1.2.0" });
     if (p === "/api/search") return sendJson(res, await searchCatalog(u.searchParams.get("q") || "Trending Hindi Songs"));
     if (p === "/api/resolve") {
       const q = `${u.searchParams.get("title") || ""} ${u.searchParams.get("artist") || ""}`.trim();
@@ -231,7 +236,11 @@ server.listen(isSelfTest ? 0 : DEFAULT_PORT, "127.0.0.1", async () => {
       const pingJson = await pingRes.json();
       const htmlRes = await fetch(base);
       const htmlText = await htmlRes.text();
-      if (!pingJson.ok || !htmlText.includes("DOTMELO")) throw new Error("Self-test check failed");
+      const jsRes = await fetch(`${base}app.js`);
+      const cssRes = await fetch(`${base}styles.css`);
+      if (!pingJson.ok || pingJson.version !== "1.2.0" || !htmlText.includes("DOTMELO") || !jsRes.ok || !cssRes.ok) {
+        throw new Error("Self-test check failed");
+      }
       console.log("DOTMELO_NODE_SELF_TEST_OK", JSON.stringify(pingJson));
       server.close(() => process.exit(0));
     } catch (e) {

@@ -1,25 +1,17 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-family="dotmatrix" data-route="home">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DotMelo — Open-Source Dot-Matrix Music, HD Video &amp; Listening Party</title>
-  <meta name="description" content="DotMelo is a free, ad-free, open-source Android &amp; Web music studio featuring Nothing OS dot-matrix UI, 1080p HD Video Reels, 4-digit Listening Party with Voice Chat &amp; Host Song Approval, and 5-source synced lyrics." />
-  <meta name="keywords" content="DotMelo, Android music player, open source music app, Nothing OS music player, ad free music APK, listening party music app, web music player" />
-  <link rel="canonical" href="https://adityasaini404.github.io/DotMelo/" />
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DotMelo v1.2.0 — Open-Source Music SPA, HD Video &amp; Live Party Studio</title>
+  <meta name="description" content="DotMelo is an open-source, zero-ad Music SPA &amp; Android app with Nothing OS Dot-Matrix UI, 1080p HD Video Reels, Synced Playlist Listening Parties, WebRTC Live Audio &amp; Synced Lyrics." />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="DotMelo" />
-  <meta property="og:title" content="DotMelo — Pure Dot-Matrix Music &amp; Party Studio" />
-  <meta property="og:description" content="Open-source Android APK + installable Web Music Player with 1080p HD Reels, Voice Listening Parties, Shuffle Auto-Radio &amp; 5-provider synced lyrics." />
-  <meta property="og:url" content="https://adityasaini404.github.io/DotMelo/" />
+  <meta property="og:title" content="DotMelo v1.2.0 — Pure Dot-Matrix Music &amp; Live Party App" />
+  <meta property="og:description" content="Stream full tracks in browser or install the Android APK &amp; PWA app with Synced Playlists, Live Audio Parties &amp; Synced Lyrics." />
   <meta property="og:image" content="https://adityasaini404.github.io/DotMelo/social-preview.png" />
 
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="DotMelo — Open-Source Android &amp; Web Music Studio" />
-  <meta name="twitter:description" content="Zero ads. Multi-ABI Android APK &amp; installable Web Music Player with live Listening Parties." />
-  <meta name="twitter:image" content="https://adityasaini404.github.io/DotMelo/social-preview.png" />
-
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#D71921" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,393 +20,471 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="navbar">
-    <div class="container nav-inner">
-      <a class="brand" href="index.html">
+  <div class="app-shell">
+    <!-- DESKTOP APP RAIL -->
+    <aside class="sidebar" aria-label="Primary App Navigation">
+      <a class="brand" href="#home" data-route="home">
         <img src="icon.png" alt="DotMelo" />
         <span class="mono">DOTMELO</span>
-        <span class="brand-tag mono">v1.1.0</span>
+        <span class="brand-ver mono">v1.2.0</span>
       </a>
-      <nav class="nav-links">
-        <a href="player.html" class="nav-highlight">▶ Web Music App</a>
-        <a href="#ecosystem">Party &amp; Studio</a>
-        <a href="#screenshots">Screens</a>
-        <a href="#icons">Themes &amp; Icons</a>
-        <a href="#download">Downloads</a>
-      </nav>
-      <div class="nav-actions">
-        <button id="themeToggle" class="pill-btn mono" type="button">○ LIGHT</button>
-        <a class="pill-btn" data-gh-download-primary href="https://github.com/adityasaini404/DotMelo/releases/latest">⬇ APK</a>
-        <a class="pill-btn primary" href="player.html">▶ Open Player</a>
+      <button class="side-nav-btn active" data-route="home" type="button"><span>🏠</span><span>Home &amp; Music</span></button>
+      <button class="side-nav-btn" data-route="player" type="button"><span>▶</span><span>Now Playing</span></button>
+      <button class="side-nav-btn" data-route="party" type="button"><span>🎉</span><span>Party Studio</span><span id="sidePartyBadge" class="side-badge hidden">0</span></button>
+      <button class="side-nav-btn" data-route="lyrics" type="button"><span>📝</span><span>Synced Lyrics</span></button>
+      <button class="side-nav-btn" data-route="library" type="button"><span>📚</span><span>Your Library</span></button>
+      <button class="side-nav-btn" data-route="showcase" type="button"><span>✨</span><span>Features &amp; Screens</span></button>
+      <button class="side-nav-btn" data-route="downloads" type="button"><span>⬇</span><span>Download APK</span><span class="side-badge">v1.2</span></button>
+
+      <div class="side-footer">
+        <button id="sideInstallBtn" class="btn primary" style="justify-content:center;" type="button">⊕ Install App</button>
+        <a class="btn" style="justify-content:center;" href="https://github.com/adityasaini404/DotMelo" target="_blank" rel="noopener">★ GitHub Repo</a>
       </div>
-    </div>
-  </header>
+    </aside>
 
-  <main>
-    <!-- Hero Showcase -->
-    <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="hero-kicker-row">
-            <span class="status-badge mono">
-              <span class="status-dot"></span>
-              100% OPEN SOURCE • GPL-3.0 • ZERO ADS
-            </span>
-          </div>
-
-          <h1>Sound in Pure <span>Dot-Matrix</span>.<br />Phone, Web &amp; Party.</h1>
-          <p class="hero-sub">
-            Stream full-length music from YouTube Music, JioSaavn 320 kbps &amp; Audius with a crisp Nothing OS dot-matrix aesthetic, Auto-Cam 1080p Reels, 8D Spatial DSP, and real-time <strong>4-digit Listening Parties</strong> across Android &amp; Browser.
-          </p>
-
-          <!-- Primary Attached Actions -->
-          <div class="cta-row">
-            <a class="cta-main" href="player.html">
-              <span>▶ Launch Web Music App</span>
-              <span class="mono cta-chip">PIN &amp; INSTALLABLE</span>
-            </a>
-            <a class="cta-sec" data-gh-download-primary href="https://github.com/adityasaini404/DotMelo/releases/latest">
-              <span>⬇ Download Android APK</span>
-              <span id="heroVersionTag" class="mono" style="opacity:0.8;">v1.1.0</span>
-            </a>
-            <a class="cta-sec" data-gh-repo href="https://github.com/adityasaini404/DotMelo" target="_blank" rel="noopener">
-              <span>★ GitHub Source</span>
-            </a>
-          </div>
-
-          <!-- Interactive Quick Party Join Card -->
-          <div class="party-quick-card">
-            <div class="party-quick-top">
-              <span class="mono party-badge">● LIVE PARTY SYNC</span>
-              <span class="party-note">Host approves suggestions + Live Voice Chat while song plays</span>
-            </div>
-            <div class="party-input-row">
-              <input id="heroPartyCodeInput" class="mono" type="text" maxlength="4" inputmode="numeric" placeholder="Enter 4-digit room code (e.g. 4829)" />
-              <button id="heroJoinPartyBtn" class="pill-btn primary" type="button">Join Room Live ↗</button>
-            </div>
-          </div>
-
-          <!-- Animated Dot-Matrix Spectrum Console Strip -->
-          <div class="dot-console-preview">
-            <div class="dot-bars" id="dotEqBars" aria-hidden="true"></div>
-            <div class="mono dot-console-meta">
-              <span>320 KBPS • R8 MULTI-ABI</span>
-              <span>NO TRACKERS • ANDROID 6–16+</span>
-            </div>
-          </div>
+    <!-- MAIN WORKSPACE -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <button id="smartBackBtn" class="btn" type="button">← Back</button>
+        <span class="mobile-brand"><img src="icon.png" alt="DotMelo" /><span class="mono">DOTMELO</span></span>
+        <span id="topRoutePill" class="top-route-pill">HOME</span>
+        <div class="pill-row">
+          <select id="familySelect" class="btn" aria-label="Theme Family">
+            <option value="dotmatrix">DotMatrix</option>
+            <option value="material">Material UI</option>
+            <option value="glass">Liquid Glass</option>
+          </select>
+          <button id="themeBtn" class="btn mono" type="button">○ LIGHT</button>
+          <button id="installPwaBtn" class="btn primary hide-xs" type="button">⊕ Install App</button>
+          <button id="shareBtn" class="btn" type="button">↗ Share</button>
         </div>
+      </header>
 
-        <!-- Interactive Live Phone Stage -->
-        <div class="phone-stage">
-          <div class="phone-bezel">
-            <div class="phone-notch"></div>
-            <img id="heroPhoneShot" src="screenshots/home.jpg" alt="DotMelo Android Screenshot" />
-          </div>
-          <div class="phone-tabs">
-            <button class="phone-tab-btn active" data-shot="screenshots/home.jpg" data-label="Home Console" type="button">Home</button>
-            <button class="phone-tab-btn" data-shot="screenshots/player.jpg" data-label="Dot-Matrix Player" type="button">Player</button>
-            <button class="phone-tab-btn" data-shot="screenshots/reels.jpg" data-label="1080p HD Reels" type="button">Reels</button>
-            <button class="phone-tab-btn" data-shot="screenshots/lyrics.jpg" data-label="Synced Lyrics" type="button">Lyrics</button>
-            <button class="phone-tab-btn" data-shot="screenshots/artist.jpg" data-label="Artist Profile" type="button">Artist</button>
-          </div>
+      <div id="androidAppBanner" class="app-banner hidden">
+        <div>
+          <strong id="bannerPartyTitle">DotMelo Listening Party Invite</strong>
+          <p style="font-size:0.8rem;color:var(--muted);">Open inside DotMelo Android App or stay live in the Web SPA!</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a id="openAndroidAppLink" class="btn primary" href="#">▶ Open in Android App</a>
+          <button id="stayWebBtn" class="btn" type="button">Stay in Web App</button>
         </div>
       </div>
-    </section>
 
-    <!-- Dual Clean Separation Notice (Main Site in Browser + Dedicated Installable Player Page) -->
-    <section id="ecosystem" class="section">
-      <div class="container">
-        <div class="section-head">
-          <span class="section-kicker mono">TWO ATTACHED EXPERIENCES • ZERO CONFUSION</span>
-          <h2>Browser Hub + Installable Music Player</h2>
-          <p>This showcase site stays in your regular browser for clean downloads and updates — while the dedicated <strong>Web Music App</strong> links seamlessly and installs alone onto your desktop taskbar or phone home screen.</p>
+      <div id="syncUnlockBar" class="sync-unlock-bar hidden">
+        <div>
+          <strong id="syncUnlockTitle">▶ Tap to Sync Live Audio with Party</strong>
+          <p style="font-size:0.78rem;opacity:0.92;">Tap once so your browser starts playing at the Host's exact timestamp!</p>
         </div>
-
-        <div class="eco-grid">
-          <article class="eco-card">
-            <div class="eco-head">
-              <span class="mono eco-tag">01 / BROWSER PORTAL</span>
-              <span class="badge-chip mono">ALWAYS NORMAL BROWSER</span>
-            </div>
-            <h3>DotMelo Showcase &amp; Releases</h3>
-            <p>Explore screenshots, inspect R8-shrunk SHA-256 verified APK builds, preview app themes, or enter any friend's 4-digit Party code — without forcing standalone app windows on the main site.</p>
-            <a class="pill-btn" href="#download">Jump to APK Downloads ↓</a>
-          </article>
-
-          <article class="eco-card featured">
-            <div class="eco-head">
-              <span class="mono eco-tag" style="color:var(--accent);">02 / DEDICATED MUSIC APP</span>
-              <span class="badge-chip mono">PIN &amp; INSTALL PLAYER ONLY</span>
-            </div>
-            <h3>DotMelo Web &amp; Party Studio</h3>
-            <p>Auto-loads trending tracks, continuous Auto-Radio, Shuffle &amp; Repeat, Library (Liked/History/Queue), 5-style Vibes/EQ, synced LRCLIB lyrics, Full HD video, and Voice Listening Parties — pin or install directly from inside the Player page.</p>
-            <a class="pill-btn primary" href="player.html">▶ Open &amp; Install Web Player ↗</a>
-          </article>
-        </div>
-
-        <div class="bento-grid" style="margin-top:18px;">
-          <article class="bento-card">
-            <div class="bento-icon">🎛️</div>
-            <h3>Host-Approved Party &amp; Voice Chat</h3>
-            <p>Start a 4-digit room across Android &amp; Web. Friends search and suggest songs by name; the Host taps <strong>Approve &amp; Play</strong>. Host can unlock <strong>Voice Chat</strong> while music softens cleanly instead of pausing.</p>
-          </article>
-          <article class="bento-card">
-            <div class="bento-icon">🔀</div>
-            <h3>Auto-Radio &amp; Smart Shuffle</h3>
-            <p>Instant home Shuffle Mix pill, playlist Shuffle, Repeat Off/All/One, and language-strict Hindi/Regional endless queues that fetch matching songs automatically.</p>
-          </article>
-          <article class="bento-card">
-            <div class="bento-icon">🎬</div>
-            <h3>Auto-Cam 1080p HD Reels</h3>
-            <p>Vertical swipeable HD music video reels with black-bar auto crop, live playback position handoff into Fullscreen Landscape PiP, and instant lyrics overlay.</p>
-          </article>
-          <article class="bento-card">
-            <div class="bento-icon">🔊</div>
-            <h3>Audio Lab 2.0 &amp; SponsorBlock</h3>
-            <p>Real-time PCM16 8D Spatial Stereo Widener, 5-band Equalizer presets, Sub-Bass Boost, Speed/Pitch vibes (Slowed/Nightcore), and SponsorBlock non-music skip.</p>
-          </article>
-          <article class="bento-card">
-            <div class="bento-icon">📝</div>
-            <h3>5-Source Synced Lyrics</h3>
-            <p>LRCLIB, SimpMusic, BetterLyrics TTML, YouLyPlus &amp; JioSaavn synced word/line views in fullscreen distraction-free studio typography.</p>
-          </article>
-          <article class="bento-card">
-            <div class="bento-icon">🧬</div>
-            <h3>Artist Profiles &amp; Song DNA</h3>
-            <p>Verified artist heroes with Wikipedia biographies, top tracks, albums, similar artists, offline vault downloads, and on-device listening stats.</p>
-          </article>
-        </div>
+        <span class="btn" style="background:#ffffff;color:#0b0d14;border:none;">▶ Sync Now</span>
       </div>
-    </section>
 
-    <!-- Screenshots Carousel Grid -->
-    <section id="screenshots" class="section">
-      <div class="container">
-        <div class="section-head">
-          <span class="section-kicker mono">ACTUAL ANDROID CAPTURE</span>
-          <h2>Crafted Pixel by Dot-Pixel</h2>
-          <p>Tap any screen to view full-resolution capture across dark &amp; light Dot-Matrix, Material You, and Liquid Glass surfaces.</p>
-        </div>
-        <div class="shots-gallery">
-          <figure class="shot-card" data-full-shot="screenshots/home.jpg" data-caption="Home Console, Quick Dial &amp; Shuffle">
-            <img src="screenshots/home.jpg" loading="lazy" alt="DotMelo Home Console" />
-            <figcaption><strong>Home Console</strong><span>Quick Dial + Spotify Carousel</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/player.jpg" data-caption="Dot-Matrix Artwork Player">
-            <img src="screenshots/player.jpg" loading="lazy" alt="DotMelo Player" />
-            <figcaption><strong>Dot-Matrix Player</strong><span>Live Visualizer &amp; 320kbps DSP</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/reels.jpg" data-caption="1080p HD Video Reels">
-            <img src="screenshots/reels.jpg" loading="lazy" alt="DotMelo 1080p Video Reels" />
-            <figcaption><strong>1080p HD Reels</strong><span>Auto-Cam Framing &amp; Synced Lyrics</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/lyrics.jpg" data-caption="Multi-Script Synced Lyrics">
-            <img src="screenshots/lyrics.jpg" loading="lazy" alt="DotMelo Lyrics" />
-            <figcaption><strong>Synced Lyrics</strong><span>Devanagari &amp; Romanized Display</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/artist.jpg" data-caption="Artist Profile Page">
-            <img src="screenshots/artist.jpg" loading="lazy" alt="DotMelo Artist Page" />
-            <figcaption><strong>Artist Profiles</strong><span>Bio, Top Tracks &amp; Mix</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/player-backdrop.jpg" data-caption="Full-Bleed Artwork Backdrop">
-            <img src="screenshots/player-backdrop.jpg" loading="lazy" alt="DotMelo Backdrop Mode" />
-            <figcaption><strong>Backdrop Mode</strong><span>Dynamic Glow &amp; Sleep Timer</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/library.jpg" data-caption="Library &amp; Wrapped Recap">
-            <img src="screenshots/library.jpg" loading="lazy" alt="DotMelo Library" />
-            <figcaption><strong>Library &amp; Stats</strong><span>Playlists &amp; Private Recap</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/downloads.jpg" data-caption="Offline Vault &amp; Local MP3">
-            <img src="screenshots/downloads.jpg" loading="lazy" alt="DotMelo Offline Vault" />
-            <figcaption><strong>Offline Vault</strong><span>Offline Audio + Local FLAC/MP3</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/app-icons.jpg" data-caption="6 Vivid App Icons">
-            <img src="screenshots/app-icons.jpg" loading="lazy" alt="DotMelo Launcher Icons" />
-            <figcaption><strong>6 App Icons</strong><span>Switch Icon Style Anytime</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/custom-theme.jpg" data-caption="Custom Theme Studio">
-            <img src="screenshots/custom-theme.jpg" loading="lazy" alt="Custom Theme Studio" />
-            <figcaption><strong>Custom Themes</strong><span>Live Accent &amp; Surface Picker</span></figcaption>
-          </figure>
-          <figure class="shot-card" data-full-shot="screenshots/settings.jpg" data-caption="Music Settings &amp; Languages">
-            <img src="screenshots/settings.jpg" loading="lazy" alt="DotMelo Settings" />
-            <figcaption><strong>Settings Hub</strong><span>Layouts, Seekbars &amp; Languages</span></figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6 Vivid App Icons Interactive Accent Switcher -->
-    <section id="icons" class="section">
-      <div class="container">
-        <div class="icons-showcase">
-          <div>
-            <span class="section-kicker mono">LIVE ACCENT ENGINE</span>
-            <h2 style="font-size:1.95rem;margin-bottom:10px;">6 Adaptive Launcher Icons &amp; Live Accent Swatches</h2>
-            <p style="color:var(--muted);margin-bottom:18px;">
-              Tap any DotMelo icon below to preview its live accent palette directly on this website — inside the Android app, switching icons updates your actual launcher badge dynamically.
-            </p>
-            <div class="code-card" style="padding:14px 16px;">
-              <div class="mono" style="font-size:0.78rem;color:#9ca3af;">
-                Themes Included (Dark + Light Each):<br />
-                • <strong style="color:#fff;">Nothing Dot-Matrix</strong> &nbsp;• <strong style="color:#60a5fa;">Material UI</strong> &nbsp;• <strong style="color:#38bdf8;">Liquid Glass</strong>
+      <div class="spa-content">
+        <!-- VIEW 1: HOME & LIVE DISCOVERY CATALOG -->
+        <section id="viewHome" class="spa-view">
+          <div class="hero-banner">
+            <div>
+              <span class="badge">DOTMELO v1.2.0 • UNIFIED MUSIC SPA &amp; ANDROID</span>
+              <h1>Pure <span>Dot-Matrix</span> Music &amp; Party Studio.</h1>
+              <p>Stream full official tracks, switch into synced HD Video, invite friends to 4-digit Live Audio Parties, or install the Ad-Free Android APK.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <button class="btn primary" data-route="party" type="button">🎉 Open Party Studio</button>
+                <button class="btn" data-route="downloads" type="button">⬇ Android APK v1.2.0</button>
+                <button class="btn" data-route="showcase" type="button">✨ Screens &amp; Features</button>
               </div>
+              <div class="hero-party-bar">
+                <span class="mono" style="font-size:0.71rem;color:var(--accent);font-weight:700;">PARTY</span>
+                <input id="heroPartyInput" class="mono" type="text" maxlength="4" inputmode="numeric" placeholder="4-digit code (e.g. 4829)" />
+                <button id="heroJoinBtn" class="btn primary" style="padding:6px 13px;" type="button">Join Live ↗</button>
+              </div>
+            </div>
+            <div class="hero-right-preview">
+              <img src="screenshots/home.jpg" alt="DotMelo Android" data-route="showcase" />
+              <span class="mono" style="font-size:0.71rem;color:var(--muted);">Tap to tour App Screens</span>
             </div>
           </div>
 
-          <div class="icons-grid">
-            <button class="app-icon-tile active" data-accent="#D71921" type="button">
-              <div class="icon-glyph icon-dark">
-                <svg viewBox="0 0 64 64" width="44" height="44"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#D71921"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg>
-              </div>
-              <small>Nothing Dark</small>
-            </button>
-            <button class="app-icon-tile" data-accent="#D71921" type="button">
-              <div class="icon-glyph icon-red">
-                <svg viewBox="0 0 64 64" width="44" height="44"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#111"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg>
-              </div>
-              <small>Crimson Red</small>
-            </button>
-            <button class="app-icon-tile" data-accent="#111827" type="button">
-              <div class="icon-glyph icon-light">
-                <svg viewBox="0 0 64 64" width="44" height="44"><circle cx="24" cy="22" r="3" fill="#111"/><circle cx="32" cy="22" r="3" fill="#111"/><circle cx="24" cy="30" r="3" fill="#111"/><circle cx="32" cy="30" r="3" fill="#111"/><circle cx="40" cy="30" r="3" fill="#D71921"/><circle cx="24" cy="38" r="3" fill="#111"/><circle cx="32" cy="38" r="3" fill="#111"/></svg>
-              </div>
-              <small>Nothing Light</small>
-            </button>
-            <button class="app-icon-tile" data-accent="#2563EB" type="button">
-              <div class="icon-glyph icon-blue">
-                <svg viewBox="0 0 64 64" width="44" height="44"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#FACC15"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg>
-              </div>
-              <small>Sapphire Blue</small>
-            </button>
-            <button class="app-icon-tile" data-accent="#10B981" type="button">
-              <div class="icon-glyph icon-green">
-                <svg viewBox="0 0 64 64" width="44" height="44"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#0B0B0D"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg>
-              </div>
-              <small>Neon Emerald</small>
-            </button>
-            <button class="app-icon-tile" data-accent="#9333EA" type="button">
-              <div class="icon-glyph icon-violet">
-                <svg viewBox="0 0 64 64" width="44" height="44"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#FACC15"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg>
-              </div>
-              <small>Royal Violet</small>
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Download & Build Section -->
-    <section id="download" class="section">
-      <div class="container">
-        <div class="download-box">
-          <div>
-            <span class="section-kicker mono">DIRECT OPEN-SOURCE RELEASES</span>
-            <h2 style="font-size:1.95rem;">Get DotMelo on Android, Laptop &amp; Web</h2>
-            <div class="release-pills mono">
-              <span id="releaseVersionPill" class="release-pill">Release: v1.1.0</span>
-              <span id="releaseSizePill" class="release-pill">R8 Shrunk • Signed Splits</span>
-              <span class="release-pill">Android 6.0+ (SDK 23–37)</span>
+          <div class="card">
+            <div class="search-bar">
+              <input id="searchInput" type="search" placeholder="Search full Hindi, Punjabi, English songs or artists..." />
+              <button id="searchBtn" class="btn primary" type="button">Search</button>
             </div>
+
+            <div id="moodChips" class="lang-chips">
+              <button class="chip active" data-q="Trending Hindi Songs" type="button">Trending</button>
+              <button class="chip" data-q="Arijit Singh Hits" type="button">For You</button>
+              <button class="chip" data-q="Latest Bollywood Hindi Hits" type="button">Hindi</button>
+              <button class="chip" data-q="Top Punjabi Songs" type="button">Punjabi</button>
+              <button class="chip" data-q="Top English Pop Songs" type="button">English</button>
+              <button class="chip" data-q="Trending Bhojpuri Songs" type="button">Bhojpuri</button>
+              <button class="chip" data-q="Haryanvi Hit Songs" type="button">Haryanvi</button>
+              <button class="chip" data-q="Tamil Hit Songs" type="button">Tamil</button>
+              <button class="chip" data-q="Telugu Hit Songs" type="button">Telugu</button>
+              <button class="chip" data-q="Marathi Hits" type="button">Marathi</button>
+              <button class="chip" data-q="Bengali Songs" type="button">Bengali</button>
+              <button class="chip" data-q="Lofi Chill India" type="button">Lofi</button>
+            </div>
+
+            <div class="catalog-toolbar">
+              <div>
+                <strong id="listHeading">Trending Full Catalog</strong>
+                <span id="catalogMeta" class="mono" style="font-size:0.71rem;color:var(--muted);margin-left:8px;">Loading...</span>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button id="shuffleAllBtn" class="btn" type="button">⇄ Shuffle Mix</button>
+                <button id="autoRadioBtn" class="btn active-toggle" type="button">∞ Auto-Radio: ON</button>
+              </div>
+            </div>
+
+            <div id="trackList" class="track-grid">
+              <div class="skeleton-row"></div><div class="skeleton-row"></div>
+              <div class="skeleton-row"></div><div class="skeleton-row"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: NOW PLAYING & VIDEO STAGE -->
+        <section id="viewPlayer" class="spa-view">
+          <div class="card stage-card">
+            <span id="stageSourceBadge" class="badge" style="margin-bottom:10px;display:inline-block;">AUTO RADIO</span>
+            <div id="stageArtBox" class="stage-art-box">
+              <img id="heroArt" src="icon.png" alt="Now Playing Artwork" />
+            </div>
+            <div id="videoStage" class="video-stage"></div>
+            <div id="ytHiddenHost" class="yt-audio-hidden"><div id="ytPlayerMount"></div></div>
+
+            <h2 id="heroTitle" style="font-size:1.3rem;">Welcome to DotMelo SPA</h2>
+            <p id="heroArtist" style="font-size:0.86rem;color:var(--muted);margin-top:3px;">Pick any track from Home or join a Party</p>
+
+            <div id="vizStrip" class="viz-strip" aria-hidden="true"></div>
+
+            <div class="seek-row" style="max-width:560px;margin:10px auto;">
+              <span id="mCurTime">0:00</span>
+              <input id="mSeekRange" type="range" min="0" max="1000" value="0" />
+              <span id="mTotTime">0:00</span>
+            </div>
+
+            <div class="ctrl-btns">
+              <button id="mShuffleBtn" class="btn" type="button">⇄ Shuffle</button>
+              <button id="mPrevBtn" class="btn" type="button">⏮</button>
+              <button id="mPlayBtn" class="btn primary" style="padding:11px 26px;font-size:1rem;" type="button">▶ Play</button>
+              <button id="mNextBtn" class="btn" type="button">⏭</button>
+              <button id="mRepeatBtn" class="btn" type="button">🔁 Off</button>
+            </div>
+
+            <div class="ctrl-btns">
+              <button id="toggleVideoBtn" class="btn" type="button">▶ Video Mode</button>
+              <button id="stageLikeBtn" class="btn" type="button">♡ Like</button>
+              <button id="mVibeBtn" class="btn mono" type="button">Vibe: Studio 1.0x</button>
+              <button class="btn" data-route="lyrics" type="button">📝 Lyrics</button>
+              <button id="suggestHeroBtn" class="btn hidden" type="button">♪ Suggest to Party</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: PARTY STUDIO (EMBEDDED PLAYER + FULL PLAYLIST SYNC + WEBRTC LIVE AUDIO + COMPACT CHAT) -->
+        <section id="viewParty" class="spa-view">
+          <div class="card party-studio-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div>
+                <h2 style="font-size:1.2rem;">✦ Listening Party Studio</h2>
+                <p style="font-size:0.78rem;color:var(--muted);">Sync entire playlists, talk via Live Audio &amp; chat together across Android &amp; Browser.</p>
+              </div>
+              <span id="partyStatusBadge" class="badge">OFFLINE</span>
+            </div>
+
+            <div id="partySetup" style="margin-top:12px;">
+              <div class="party-row">
+                <input id="nickInput" type="text" placeholder="Your nickname (e.g. Aditya)" maxlength="18" />
+                <button id="hostPartyBtn" class="btn primary" type="button">Host 4-Digit Party</button>
+              </div>
+              <div class="party-row">
+                <input id="codeInput" class="mono" type="text" placeholder="Enter 4-digit room code (e.g. 4829)" maxlength="4" inputmode="numeric" />
+                <button id="joinPartyBtn" class="btn" type="button">Join Room</button>
+              </div>
+            </div>
+
+            <div id="partyActive" class="hidden">
+              <div class="party-strip-top">
+                <strong id="partyCodeDisplay" class="mono" style="color:var(--accent);font-size:1rem;">#4829</strong>
+                <span id="partyMembersText" style="font-size:0.76rem;color:var(--muted);">1 online</span>
+                <button id="copyInviteBtn" class="btn" style="padding:5px 10px;font-size:0.72rem;margin-left:auto;" type="button">↗ Copy Invite</button>
+                <button id="leavePartyBtn" class="btn danger" style="padding:5px 10px;font-size:0.72rem;" type="button">Leave</button>
+              </div>
+
+              <!-- Embedded Live Player inside Party -->
+              <div class="party-mini-player">
+                <div class="party-mini-top">
+                  <img id="pPlayerArt" src="icon.png" alt="Party Song" />
+                  <div class="track-meta" style="flex:1;min-width:0;">
+                    <span id="pPlayerStatus" class="mono" style="font-size:0.66rem;color:var(--accent);font-weight:700;">● LIVE SYNCED PLAYER</span>
+                    <strong id="pPlayerTitle" style="font-size:0.96rem;">Pick any track to play</strong>
+                    <span id="pPlayerArtist" style="font-size:0.76rem;color:var(--muted);">Full playlist syncs automatically</span>
+                  </div>
+                  <button id="pResyncBtn" class="btn primary hidden" style="padding:6px 11px;font-size:0.73rem;" type="button">↻ Sync</button>
+                </div>
+                <div class="seek-row" style="margin-top:8px;">
+                  <span id="pCurTime">0:00</span>
+                  <input id="pSeekRange" type="range" min="0" max="1000" value="0" />
+                  <span id="pTotTime">0:00</span>
+                </div>
+                <div id="pHostCtrls" class="ctrl-btns" style="margin-top:7px;">
+                  <button id="pShuffleBtn" class="btn" style="padding:5px 11px;font-size:0.74rem;" type="button">⇄ Shuffle</button>
+                  <button id="pPrevBtn" class="btn" style="padding:5px 11px;font-size:0.82rem;" type="button">⏮</button>
+                  <button id="pPlayBtn" class="btn primary" style="padding:6px 16px;font-size:0.8rem;" type="button">▶ Play</button>
+                  <button id="pNextBtn" class="btn" style="padding:5px 11px;font-size:0.82rem;" type="button">⏭</button>
+                </div>
+              </div>
+
+              <!-- Host-Controlled Live WebRTC Audio Bar -->
+              <div class="party-live-audio">
+                <span id="liveAudioLabel" style="font-size:0.75rem;font-weight:600;flex:1;min-width:140px;">🔒 Live Audio OFF (Chat Ready)</span>
+                <button id="hostLiveAudioBtn" class="btn hidden" style="padding:4px 10px;font-size:0.72rem;" type="button">Audio: OFF</button>
+                <button id="liveAudioMuteBtn" class="btn hidden" style="padding:4px 10px;font-size:0.72rem;" type="button">🎙️ Mute</button>
+                <button id="liveAudioJoinBtn" class="btn primary hidden" style="padding:4px 11px;font-size:0.72rem;" type="button">🎙️ Join Audio</button>
+              </div>
+              <div id="rtcRemoteAudios" class="hidden"></div>
+
+              <!-- Party Sub-Tabs -->
+              <div class="party-subtabs">
+                <button class="ptab active" data-ptab="chat" type="button">💬 Chat</button>
+                <button class="ptab" data-ptab="playlist" type="button">🎶 Queue (<span id="pQueueCount">0</span>)</button>
+                <button class="ptab" data-ptab="suggest" type="button">🔍 Suggest</button>
+                <button class="ptab" id="pReqTabBtn" data-ptab="requests" type="button">⏳ Ask (<span id="pReqCount">0</span>)</button>
+              </div>
+
+              <div id="pPanelChat" class="party-panel">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+                  <span class="mono" style="font-size:0.68rem;color:var(--muted);">COMPACT LIVE CHAT</span>
+                  <button id="clearChatBtn" class="btn" style="padding:3px 9px;font-size:0.69rem;" type="button">🧹 Clear</button>
+                </div>
+                <div class="react-bar">
+                  <button class="react-btn" data-emoji="🔥" type="button">🔥</button>
+                  <button class="react-btn" data-emoji="❤️" type="button">❤️</button>
+                  <button class="react-btn" data-emoji="🔁" type="button">🔁</button>
+                  <button class="react-btn" data-emoji="🕺" type="button">🕺</button>
+                  <button class="react-btn" data-emoji="👏" type="button">👏</button>
+                  <button class="react-btn" data-emoji="Drop!" type="button">Drop!</button>
+                </div>
+                <div id="partyFeed" class="feed-box"><div class="chat-system">Connected! Say hi to the room.</div></div>
+                <form id="chatForm" class="party-row" onsubmit="return false;">
+                  <input id="chatInput" type="text" placeholder="Type compact message..." maxlength="140" autocomplete="off" />
+                  <button id="sendChatBtn" class="btn primary" type="submit">Send</button>
+                </form>
+              </div>
+
+              <div id="pPanelPlaylist" class="party-panel hidden">
+                <div id="partyPlaylistBox" style="max-height:260px;overflow-y:auto;"></div>
+              </div>
+
+              <div id="pPanelSuggest" class="party-panel hidden">
+                <div class="party-row" style="margin-top:0;">
+                  <input id="partySongQuery" type="search" placeholder="Search song name to suggest..." />
+                  <button id="partySongSearchBtn" class="btn primary" type="button">Search</button>
+                </div>
+                <div id="partySearchResults" style="max-height:240px;overflow-y:auto;margin-top:8px;"></div>
+              </div>
+
+              <div id="pPanelRequests" class="party-panel hidden">
+                <div id="pendingList" style="max-height:250px;overflow-y:auto;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: SYNCED LYRICS STUDIO -->
+        <section id="viewLyrics" class="spa-view">
+          <div class="card lyrics-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <div>
+                <strong>Synced Lyrics Studio</strong>
+                <p id="lyricsTrackMeta" style="font-size:0.78rem;color:var(--muted);">Play any track to sync lyrics</p>
+              </div>
+              <span class="badge">LRCLIB</span>
+            </div>
+            <div id="lyricsBox" class="lyrics-box">
+              <p class="lyric-line active">Pick any track to view full synced lyrics.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: LIBRARY (LIKED, HISTORY, QUEUE) -->
+        <section id="viewLibrary" class="spa-view">
+          <div class="card">
+            <div class="subview-tabs">
+              <button class="vtab active" data-libtab="liked" type="button">❤️ Liked (<span id="likedCount">0</span>)</button>
+              <button class="vtab" data-libtab="recent" type="button">🕒 History</button>
+              <button class="vtab" data-libtab="queue" type="button">📜 Queue (<span id="queueCount">0</span>)</button>
+              <div style="margin-left:auto;display:flex;gap:6px;">
+                <button class="btn" data-route="showcase" type="button">✨ Features</button>
+                <button class="btn primary" data-route="downloads" type="button">⬇ APK</button>
+              </div>
+            </div>
+            <div id="libraryList" class="track-grid"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: FEATURES, REAL SCREENSHOTS & 6 APP ICONS -->
+        <section id="viewShowcase" class="spa-view">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="subview-tabs">
+              <button class="btn" data-route="library" type="button">📚 Library</button>
+              <button class="btn primary" data-route="downloads" type="button">⬇ Get Android v1.2.0 APK</button>
+            </div>
+            <h2 style="font-size:1.35rem;margin-bottom:6px;">DotMelo v1.2.0 App Architecture</h2>
+            <p style="font-size:0.86rem;color:var(--muted);margin-bottom:14px;">Fusing Nothing OS dot-matrix craft with Material 3 Expressive dynamics, Auto-Cam 1080p Reels, WebRTC Parties &amp; Audio Lab 2.0 DSP.</p>
+
+            <div class="bento-grid">
+              <article class="bento-card"><div>🎛️</div><h3>Listening Party Studio</h3><p>4-digit rooms sync entire playlists across Android &amp; Web SPA with Host song approvals and WebRTC Live Audio.</p></article>
+              <article class="bento-card"><div>🎬</div><h3>1080p Auto-Cam Reels</h3><p>Swipeable vertical HD music video reels with black-bar auto-crop, PiP handoff &amp; synced lyrics.</p></article>
+              <article class="bento-card"><div>🔊</div><h3>8D Spatial Audio Lab</h3><p>Real-time Media3 Stereo Widener DSP, 5-band Equalizer, Bass Boost, Crossfade &amp; SponsorBlock skip.</p></article>
+            </div>
+
+            <h3 style="font-size:1.05rem;margin-bottom:9px;">Real App Screenshots (Tap to Zoom)</h3>
+            <div class="shots-gallery">
+              <figure class="shot-card" data-full-shot="screenshots/home.jpg" data-caption="Home Console &amp; Shuffle"><img src="screenshots/home.jpg" loading="lazy" alt="Home"/><figcaption><strong>Home Console</strong><span>Quick Dial &amp; Shuffle</span></figcaption></figure>
+              <figure class="shot-card" data-full-shot="screenshots/player.jpg" data-caption="Dot-Matrix Player"><img src="screenshots/player.jpg" loading="lazy" alt="Player"/><figcaption><strong>Dot-Matrix Player</strong><span>Live Visualizer &amp; DSP</span></figcaption></figure>
+              <figure class="shot-card" data-full-shot="screenshots/reels.jpg" data-caption="1080p HD Video Reels"><img src="screenshots/reels.jpg" loading="lazy" alt="Reels"/><figcaption><strong>1080p HD Reels</strong><span>Auto-Cam Framing</span></figcaption></figure>
+              <figure class="shot-card" data-full-shot="screenshots/lyrics.jpg" data-caption="Multi-Source Synced Lyrics"><img src="screenshots/lyrics.jpg" loading="lazy" alt="Lyrics"/><figcaption><strong>Synced Lyrics</strong><span>Full Studio View</span></figcaption></figure>
+              <figure class="shot-card" data-full-shot="screenshots/artist.jpg" data-caption="Artist Profile Page"><img src="screenshots/artist.jpg" loading="lazy" alt="Artist"/><figcaption><strong>Artist Profiles</strong><span>Bio &amp; Top Songs</span></figcaption></figure>
+              <figure class="shot-card" data-full-shot="screenshots/app-icons.jpg" data-caption="6 Adaptive App Icons"><img src="screenshots/app-icons.jpg" loading="lazy" alt="Icons"/><figcaption><strong>6 App Icons</strong><span>Live Switcher</span></figcaption></figure>
+              <figure class="shot-card" data-full-shot="screenshots/custom-theme.jpg" data-caption="Custom Theme Studio"><img src="screenshots/custom-theme.jpg" loading="lazy" alt="Themes"/><figcaption><strong>Custom Themes</strong><span>Surfaces &amp; Accents</span></figcaption></figure>
+              <figure class="shot-card" data-full-shot="screenshots/settings.jpg" data-caption="Music Settings Hub"><img src="screenshots/settings.jpg" loading="lazy" alt="Settings"/><figcaption><strong>Settings</strong><span>Layouts &amp; Languages</span></figcaption></figure>
+            </div>
+
+            <h3 style="font-size:1.05rem;margin-bottom:9px;">6 Interactive Dot-Matrix Launcher Icons</h3>
+            <div class="icons-grid">
+              <button class="app-icon-tile active" data-accent="#D71921" type="button"><div class="icon-glyph icon-dark"><svg viewBox="0 0 64 64" width="40" height="40"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#D71921"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg></div><small>Nothing Dark</small></button>
+              <button class="app-icon-tile" data-accent="#D71921" type="button"><div class="icon-glyph icon-red"><svg viewBox="0 0 64 64" width="40" height="40"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#111"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg></div><small>Crimson</small></button>
+              <button class="app-icon-tile" data-accent="#111827" type="button"><div class="icon-glyph icon-light"><svg viewBox="0 0 64 64" width="40" height="40"><circle cx="24" cy="22" r="3" fill="#111"/><circle cx="32" cy="22" r="3" fill="#111"/><circle cx="24" cy="30" r="3" fill="#111"/><circle cx="32" cy="30" r="3" fill="#111"/><circle cx="40" cy="30" r="3" fill="#D71921"/><circle cx="24" cy="38" r="3" fill="#111"/><circle cx="32" cy="38" r="3" fill="#111"/></svg></div><small>Light</small></button>
+              <button class="app-icon-tile" data-accent="#2563EB" type="button"><div class="icon-glyph icon-blue"><svg viewBox="0 0 64 64" width="40" height="40"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#FACC15"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg></div><small>Sapphire</small></button>
+              <button class="app-icon-tile" data-accent="#10B981" type="button"><div class="icon-glyph icon-green"><svg viewBox="0 0 64 64" width="40" height="40"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#0B0B0D"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg></div><small>Emerald</small></button>
+              <button class="app-icon-tile" data-accent="#9333EA" type="button"><div class="icon-glyph icon-violet"><svg viewBox="0 0 64 64" width="40" height="40"><circle cx="24" cy="22" r="3" fill="#fff"/><circle cx="32" cy="22" r="3" fill="#fff"/><circle cx="24" cy="30" r="3" fill="#fff"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="40" cy="30" r="3" fill="#FACC15"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="32" cy="38" r="3" fill="#fff"/></svg></div><small>Violet</small></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 7: DOWNLOADS (MULTI-ABI APKS + DESKTOP) -->
+        <section id="viewDownloads" class="spa-view">
+          <div class="card">
+            <div class="subview-tabs">
+              <button class="btn" data-route="library" type="button">📚 Library</button>
+              <button class="btn" data-route="showcase" type="button">✨ Features &amp; Screens</button>
+            </div>
+            <span id="releaseVersionPill" class="badge">Release: v1.2.0</span>
+            <h2 style="font-size:1.55rem;margin-top:8px;">Download DotMelo Android APK &amp; Desktop Web App</h2>
+            <p id="releaseSizePill" style="font-size:0.84rem;color:var(--muted);margin-top:3px;">Signed R8 Multi-ABI APKs • Zero Trackers • Android 6.0 – 16+</p>
 
             <div id="abiDownloadGrid" class="abi-grid">
-              <a class="abi-card recommended" data-abi="arm64-v8a" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-arm64-v8a.apk">
-                <div class="abi-top">
-                  <strong class="mono">arm64-v8a</strong>
-                  <span class="abi-badge mono">RECOMMENDED</span>
-                </div>
-                <small>Modern 64-bit phones (2018+) — Smallest APK</small>
+              <a class="abi-card recommended" data-abi="arm64-v8a" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-v1.2.0-arm64-v8a.apk">
+                <div class="abi-top"><strong class="mono">arm64-v8a</strong><span class="abi-badge mono">RECOMMENDED</span></div>
+                <small>Modern 64-bit Android phones (2018+)</small>
                 <span class="abi-size mono" data-abi-size>Direct APK ⬇</span>
               </a>
-
-              <a class="abi-card" data-abi="universal" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-universal.apk">
-                <div class="abi-top">
-                  <strong class="mono">universal</strong>
-                  <span class="abi-badge subtle mono">ALL DEVICES</span>
-                </div>
-                <small>Fits any Android phone or tablet</small>
+              <a class="abi-card" data-abi="universal" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-v1.2.0-universal.apk">
+                <div class="abi-top"><strong class="mono">universal</strong><span class="abi-badge mono" style="background:var(--surface);color:var(--text);">ALL PHONES</span></div>
+                <small>Works on every Android phone &amp; tablet</small>
                 <span class="abi-size mono" data-abi-size>Direct APK ⬇</span>
               </a>
-
-              <a class="abi-card" data-abi="armeabi-v7a" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-armeabi-v7a.apk">
+              <a class="abi-card" data-abi="armeabi-v7a" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-v1.2.0-armeabi-v7a.apk">
                 <div class="abi-top"><strong class="mono">armeabi-v7a</strong></div>
-                <small>32-bit Android phones</small>
+                <small>Older 32-bit Android phones</small>
                 <span class="abi-size mono" data-abi-size>Direct APK ⬇</span>
               </a>
-
-              <a class="abi-card" data-abi="x86_64" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-v1.1.0-x86_64.apk">
+              <a class="abi-card" data-abi="x86_64" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-v1.2.0-x86_64.apk">
                 <div class="abi-top"><strong class="mono">x86_64</strong></div>
-                <small>ChromeOS, WSA &amp; x86 emulators</small>
+                <small>ChromeOS, WSA &amp; Emulators</small>
                 <span class="abi-size mono" data-abi-size>Direct APK ⬇</span>
               </a>
-
-              <a class="abi-card recommended" href="player.html">
-                <div class="abi-top">
-                  <strong class="mono">Web &amp; Laptop Music App</strong>
-                  <span class="abi-badge mono">PIN / INSTALLABLE</span>
-                </div>
-                <small>Open Player Studio in-browser &amp; pin/install as a standalone Laptop/Phone app (zero Smart App Control blocks)</small>
-                <span class="abi-size mono">Launch Player ▶</span>
-              </a>
-
-              <a class="abi-card" data-abi="laptop-app.html" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.1.0/DotMelo-Laptop-App.html">
-                <div class="abi-top">
-                  <strong class="mono">Laptop Launcher (.html)</strong>
-                  <span class="abi-badge subtle mono">PORTABLE</span>
-                </div>
-                <small>Offline-friendly HTML launcher for Windows 11, Mac &amp; Linux</small>
+              <button class="abi-card recommended" style="text-align:left;cursor:pointer;" id="dlInstallPwaCard" type="button">
+                <div class="abi-top"><strong class="mono">Install DotMelo SPA App</strong><span class="abi-badge mono">PIN TO DESKTOP</span></div>
+                <small>Works cleanly on Windows 11, Mac, Linux &amp; iOS — zero Smart App Control blocks</small>
+                <span class="abi-size mono">⊕ Install / Pin App</span>
+              </button>
+              <a class="abi-card" data-abi="laptop-app.html" href="https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-Laptop-App.html">
+                <div class="abi-top"><strong class="mono">DotMelo-Laptop-App.html</strong></div>
+                <small>Portable HTML Launcher for PC &amp; Mac</small>
                 <span class="abi-size mono" data-abi-size>Direct HTML ⬇</span>
               </a>
             </div>
 
-            <div class="cta-row" style="margin-top:16px;margin-bottom:10px;">
-              <a class="cta-main" style="padding:11px 19px;font-size:0.88rem;" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D" target="_blank" rel="noopener">
-                <span>↻ Auto-Update via Obtainium</span>
-              </a>
-              <a class="cta-sec" style="padding:11px 16px;font-size:0.86rem;" data-gh-release href="https://github.com/adityasaini404/DotMelo/releases/latest" target="_blank" rel="noopener">
-                <span>Releases &amp; SHA-256 ↗</span>
-              </a>
-              <button id="copyRepoUrlBtn" class="pill-btn mono" type="button">Copy Repo URL</button>
-              <button id="shareAppBtn" class="pill-btn mono" type="button">Share ↗</button>
+            <div style="display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px;">
+              <a class="btn primary" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D" target="_blank" rel="noopener">↻ Auto-Update via Obtainium</a>
+              <a class="btn" href="https://github.com/adityasaini404/DotMelo/releases/latest" target="_blank" rel="noopener">All Releases &amp; SHA-256 ↗</a>
+              <button id="copyBuildBtn" class="btn mono" type="button">Copy Source Build Command</button>
             </div>
-          </div>
 
-          <div class="code-card">
-            <div class="code-header mono">
-              <span>BUILD SIGNED MULTI-ABI APKS FROM SOURCE</span>
-              <button id="copyBuildBtn" class="copy-btn" type="button">Copy</button>
-            </div>
-            <pre class="mono"><code id="cloneCommand">git clone https://github.com/adityasaini404/DotMelo.git
-cd DotMelo
-cp local.properties.template local.properties
-./gradlew :app:assembleRelease</code></pre>
+            <div class="code-card mono">git clone https://github.com/adityasaini404/DotMelo.git &amp;&amp; cd DotMelo &amp;&amp; ./gradlew :app:assembleRelease</div>
           </div>
-        </div>
+        </section>
       </div>
-    </section>
-  </main>
+    </div>
+  </div>
 
-  <footer class="footer">
-    <div class="container footer-inner">
-      <div class="mono">DotMelo • GPL-3.0 Open Source Music Studio</div>
-      <div class="footer-links">
-        <a href="player.html">Web Music Player</a>
-        <a data-gh-repo href="https://github.com/adityasaini404/DotMelo" target="_blank" rel="noopener">GitHub Repository</a>
-        <a data-gh-release href="https://github.com/adityasaini404/DotMelo/releases" target="_blank" rel="noopener">Releases</a>
-        <a data-gh-issues href="https://github.com/adityasaini404/DotMelo/issues" target="_blank" rel="noopener">Report Issue</a>
+  <!-- PERSISTENT BOTTOM PLAYER DOCK -->
+  <footer class="player-dock">
+    <div id="dockTrackTrigger" class="dock-track">
+      <img id="dockArt" src="icon.png" alt="Track Art" />
+      <div class="track-meta">
+        <strong id="dockTitle">Loading Trending Mix...</strong>
+        <span id="dockArtist">DotMelo Web SPA Studio</span>
       </div>
+    </div>
+    <div class="dock-controls">
+      <div class="ctrl-btns" style="margin-top:0;">
+        <button id="shuffleBtn" class="btn" type="button">⇄</button>
+        <button id="prevBtn" class="btn" type="button">⏮</button>
+        <button id="playBtn" class="btn primary" style="padding:8px 16px;" type="button">▶ Play</button>
+        <button id="nextBtn" class="btn" type="button">⏭</button>
+        <button id="repeatBtn" class="btn" type="button">🔁 Off</button>
+        <button id="speedBtn" class="btn mono" type="button">1.0x</button>
+      </div>
+      <div class="seek-row">
+        <span id="curTime">0:00</span>
+        <input id="seekRange" type="range" min="0" max="1000" value="0" />
+        <span id="totTime">0:00</span>
+      </div>
+    </div>
+    <div class="dock-vol">
+      <span>🔊</span>
+      <input id="volRange" type="range" min="0" max="1" step="0.02" value="0.95" />
     </div>
   </footer>
 
-  <!-- Fullscreen Lightbox -->
+  <!-- NATIVE-STYLE MOBILE BOTTOM NAV -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button class="mob-tab active" data-route="home" type="button"><span class="ico">🏠</span><span>Home</span></button>
+    <button class="mob-tab" data-route="player" type="button"><span class="ico">▶</span><span>Player</span></button>
+    <button class="mob-tab" data-route="party" type="button"><span class="ico">🎉</span><span>Party</span><span id="mobilePartyBadge" class="tab-badge hidden">0</span></button>
+    <button class="mob-tab" data-route="lyrics" type="button"><span class="ico">📝</span><span>Lyrics</span></button>
+    <button class="mob-tab" data-route="downloads" type="button"><span class="ico">⬇</span><span>APK</span></button>
+  </nav>
+
+  <!-- Share Modal -->
+  <div id="shareModal" class="modal-backdrop">
+    <div class="card modal-card">
+      <h3 style="margin-bottom:6px;">Share DotMelo v1.2.0</h3>
+      <p style="font-size:0.83rem;color:var(--muted);margin-bottom:13px;">Unified SPA Website &amp; Party links automatically launch inside DotMelo Android App if installed:</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn" style="justify-content:space-between;" data-copy-link="https://adityasaini404.github.io/DotMelo/" type="button"><span>🌐 Official DotMelo SPA App</span><span class="badge">Copy</span></button>
+        <button class="btn" style="justify-content:space-between;" data-copy-link="https://github.com/adityasaini404/DotMelo/releases/latest" type="button"><span>🤖 Android Multi-ABI APK (v1.2.0)</span><span class="badge">Copy</span></button>
+        <button class="btn" id="copyCurrentPartyLinkBtn" style="justify-content:space-between;" data-copy-link="https://adityasaini404.github.io/DotMelo/#party" type="button"><span>🎉 Current Party Invite Link</span><span class="badge">Copy</span></button>
+        <button id="closeShareBtn" class="btn primary" style="justify-content:center;margin-top:6px;" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screenshot Lightbox -->
   <div id="shotLightbox" class="lightbox" aria-hidden="true">
     <div class="lightbox-card">
-      <button id="lightboxClose" class="lightbox-close" type="button" aria-label="Close">✕</button>
+      <button id="lightboxClose" class="lightbox-close" type="button">✕</button>
       <img id="lightboxImg" src="" alt="" />
       <p id="lightboxCaption" class="mono"></p>
     </div>
   </div>
 
+  <audio id="audioEl" preload="auto" playsinline></audio>
+  <script src="https://www.youtube.com/iframe_api"></script>
   <script src="app.js"></script>
 </body>
 </html>

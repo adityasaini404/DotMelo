@@ -1497,7 +1497,7 @@ object DotWaveDialogs {
             setPadding(0, (3 * dp).toInt(), 0, (4 * dp).toInt())
         })
         card.addView(TextView(ctx).apply {
-            text = "Share DotMelo with friends for Android phones, Windows laptops (.exe), or play instantly on any browser (Mac / Linux / iOS / PC)."
+            text = "Share DotMelo for Android phones or launch the unified Web & Party SPA on any Laptop / iPhone / Browser."
             textSize = 12f
             setTextColor(theme.mutedTextColor)
             setPadding(0, 0, 0, (14 * dp).toInt())
@@ -1510,28 +1510,28 @@ object DotWaveDialogs {
                 "Android App (v${com.dotmelo.music.BuildConfig.VERSION_NAME} APK)",
                 "Ad-free Music, 1080p Reels & Listening Party",
                 "https://github.com/adityasaini404/DotMelo/releases/latest",
-                "Download DotMelo for Android (Ad-Free 320kbps + HD Reels + Party Mode):\nhttps://github.com/adityasaini404/DotMelo/releases/latest\nOfficial Site: https://adityasaini404.github.io/DotMelo/"
+                "Download DotMelo v${com.dotmelo.music.BuildConfig.VERSION_NAME} for Android (320kbps + HD Reels + Party Mode):\nhttps://github.com/adityasaini404/DotMelo/releases/latest\nOfficial Web App: https://adityasaini404.github.io/DotMelo/"
             ),
             PlatformItem(
-                "PC",
-                "Laptop Desktop App (Win 11 / Mac / Linux)",
-                "Zero Windows Smart App Control blocks — Install via Edge/Chrome PWA",
-                "https://adityasaini404.github.io/DotMelo/player.html",
-                "Install DotMelo Laptop App (Works on Windows 11, Mac & Linux with Party Sync):\nhttps://adityasaini404.github.io/DotMelo/player.html"
+                "APP",
+                "Laptop Desktop Web App (Win / Mac / Linux)",
+                "Zero Windows Smart App Control blocks — Installable SPA",
+                "https://adityasaini404.github.io/DotMelo/#discover",
+                "Install DotMelo SPA App on Windows 11, Mac & Linux with Live Party Sync:\nhttps://adityasaini404.github.io/DotMelo/#discover"
             ),
             PlatformItem(
-                "WEB",
-                "Web Browser App (PC / Mac / Any Device)",
-                "Stream songs & join 4-digit Party rooms live online",
-                "https://adityasaini404.github.io/DotMelo/player.html",
-                "Open DotMelo Web Player & Join Live Listening Party on any Laptop/Browser:\nhttps://adityasaini404.github.io/DotMelo/player.html"
+                "PTY",
+                "Live Party Studio (Web & Mobile)",
+                "Stream music, join Live Audio & chat in real time",
+                "https://adityasaini404.github.io/DotMelo/#party",
+                "Open DotMelo Web App & Listening Party Studio:\nhttps://adityasaini404.github.io/DotMelo/#party"
             ),
             PlatformItem(
                 "ALL",
-                "Official DotMelo Portal (All Platforms)",
-                "Share complete website + APK + EXE + Web links",
+                "Official DotMelo Portal (All Devices)",
+                "Share complete Web SPA + APK Downloads Hub",
                 "https://adityasaini404.github.io/DotMelo/",
-                "Check out DotMelo — Free Open-Source Music, HD Reels & Party Sync for Android, Windows & Web:\nhttps://adityasaini404.github.io/DotMelo/"
+                "Check out DotMelo — Open-Source Music, HD Reels & Party Studio for Android & Web:\nhttps://adityasaini404.github.io/DotMelo/"
             )
         )
 

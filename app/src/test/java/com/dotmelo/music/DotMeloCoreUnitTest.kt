@@ -18,12 +18,12 @@ class DotMeloCoreUnitTest {
     @Test
     fun testUpdateSemverComparison() {
         assertTrue(AppUpdateManager.isNewerVersion("v1.0.1", "1.0.0"))
-        assertTrue(AppUpdateManager.isNewerVersion("v1.1.0", "1.0.9"))
+        assertTrue(AppUpdateManager.isNewerVersion("v1.2.0", "1.1.0"))
         assertTrue(AppUpdateManager.isNewerVersion("v2.0.0", "1.9.9"))
-        assertTrue(AppUpdateManager.isNewerVersion("1.2.0-beta", "1.1.9"))
-        assertFalse(AppUpdateManager.isNewerVersion("v1.0.0", "1.0.0"))
-        assertFalse(AppUpdateManager.isNewerVersion("1.0.0", "1.0.1"))
-        assertFalse(AppUpdateManager.isNewerVersion("v1.0.0-rc1", "1.0.0"))
+        assertTrue(AppUpdateManager.isNewerVersion("1.2.1-beta", "1.2.0"))
+        assertFalse(AppUpdateManager.isNewerVersion("v1.2.0", "1.2.0"))
+        assertFalse(AppUpdateManager.isNewerVersion("1.1.0", "1.2.0"))
+        assertFalse(AppUpdateManager.isNewerVersion("v1.2.0-rc1", "1.2.0"))
     }
 
     @Test
@@ -36,7 +36,7 @@ class DotMeloCoreUnitTest {
         }
         assertTrue("Expected distinct party codes", codes.toSet().size > 10)
         assertEquals(
-            "https://adityasaini404.github.io/DotMelo/player.html?party=4829",
+            "https://adityasaini404.github.io/DotMelo/?party=4829",
             PartyRoomManager.shareInviteUrl("4829")
         )
     }
