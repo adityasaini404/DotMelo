@@ -796,6 +796,7 @@ object MusicPlayerController {
         val insertAt = (curIdx + 1).coerceIn(0, q.size)
         q.add(insertAt, track)
         _state.value = cur.copy(queue = q, currentIndex = curIdx)
+        PartyRoomManager.onHostPlaybackChanged(force = true)
     }
 
     fun addToQueue(context: Context, track: MusicTrack) {
@@ -808,6 +809,7 @@ object MusicPlayerController {
         if (q.none { it.id == track.id }) {
             q.add(track)
             _state.value = cur.copy(queue = q)
+            PartyRoomManager.onHostPlaybackChanged(force = true)
         }
     }
 
@@ -819,6 +821,7 @@ object MusicPlayerController {
         q.add(toIndex, item)
         val newCurIdx = cur.currentTrack?.let { ct -> q.indexOfFirst { it.id == ct.id } } ?: cur.currentIndex
         _state.value = cur.copy(queue = q, currentIndex = newCurIdx.coerceAtLeast(0))
+        PartyRoomManager.onHostPlaybackChanged(force = true)
     }
 
     fun removeFromQueue(index: Int) {
@@ -829,12 +832,14 @@ object MusicPlayerController {
         q.removeAt(index)
         val newCurIdx = if (index < cur.currentIndex) cur.currentIndex - 1 else cur.currentIndex
         _state.value = cur.copy(queue = q, currentIndex = newCurIdx.coerceIn(0, q.lastIndex.coerceAtLeast(0)))
+        PartyRoomManager.onHostPlaybackChanged(force = true)
     }
 
     fun clearUpcomingQueue() {
         val cur = _state.value
         val track = cur.currentTrack ?: return
         _state.value = cur.copy(queue = listOf(track), currentIndex = 0)
+        PartyRoomManager.onHostPlaybackChanged(force = true)
     }
 
     fun pauseForVideoHandoff() {
@@ -936,15 +941,51 @@ object MusicPlayerController {
         }
     }
 
-    fun applyPartySyncState(context: Context, track: MusicTrack, targetPosMs: Long, shouldPlay: Boolean) {
+    fun applyPartySyncState(
+        context: Context,
+        track: MusicTrack,
+        targetPosMs: Long,
+        shouldPlay: Boolean,
+        syncedQueue: List<MusicTrack> = emptyList(),
+        syncedIndex: Int = 0
+    ) {
+        val mergedQueue = if (syncedQueue.isNotEmpty()) {
+            val existing = syncedQueue.indexOfFirst { it.id == track.id || it.title.equals(track.title, true) }
+            if (existing >= 0) {
+                syncedQueue.mapIndexed { i, t -> if (i == existing) track else t }
+            } else {
+                val safePos = syncedIndex.coerceIn(0, syncedQueue.size)
+                syncedQueue.toMutableList().apply { add(safePos, track) }
+            }
+        } else {
+            listOf(track)
+        }
+        val playIdx = mergedQueue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         playQueue(
             context = context,
-            tracks = listOf(track),
-            startIndex = 0,
+            tracks = mergedQueue,
+            startIndex = playIdx,
             resumePositionMs = targetPosMs.coerceAtLeast(0L),
             autoPlay = shouldPlay,
             fromPartySync = true
         )
+    }
+
+    fun syncPartyQueueOnly(syncedQueue: List<MusicTrack>) {
+        if (syncedQueue.isEmpty()) return
+        mainHandler.post {
+            val cur = _state.value
+            val active = cur.currentTrack ?: return@post
+            val merged = if (syncedQueue.any { it.id == active.id || it.title.equals(active.title, true) }) {
+                syncedQueue.map { if (it.id == active.id || it.title.equals(active.title, true)) active else it }
+            } else {
+                listOf(active) + syncedQueue
+            }
+            val newIdx = merged.indexOfFirst { it.id == active.id }.coerceAtLeast(0)
+            if (merged.map { it.id } != cur.queue.map { it.id } || newIdx != cur.currentIndex) {
+                _state.value = cur.copy(queue = merged, currentIndex = newIdx)
+            }
+        }
     }
 
     fun applyPartySyncPlayPause(context: Context, shouldPlay: Boolean, targetPosMs: Long) {
@@ -996,7 +1037,7 @@ object MusicPlayerController {
      */
     fun setVoiceDucking(duck: Boolean) {
         isVoiceDucked = duck
-        animateVolumeTo(if (duck) 0.24f else 1f, if (duck) 160L else 280L)
+        animateVolumeTo(if (duck) 0.34f else 1f, if (duck) 160L else 280L)
     }
 
     fun skipNext() {

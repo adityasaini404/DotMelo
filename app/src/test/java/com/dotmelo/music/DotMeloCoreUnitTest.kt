@@ -105,20 +105,17 @@ class DotMeloCoreUnitTest {
     }
 
     @Test
-    fun testPartyVoiceChatHostGateAndDuration() {
-        val idle = PartyRoomState(active = false, isHost = false, voiceEnabled = true)
-        assertFalse(PartyRoomManager.canGuestUseVoiceChat(idle))
+    fun testPartyLiveAudioHostGate() {
+        val idle = PartyRoomState(active = false, isHost = false, liveAudioAllowed = true)
+        assertFalse(PartyRoomManager.canUseLiveAudio(idle))
 
-        val hostLocked = PartyRoomState(active = true, isHost = true, voiceEnabled = false)
-        assertTrue("Host can talk anytime in active party", PartyRoomManager.canGuestUseVoiceChat(hostLocked))
+        val hostLocked = PartyRoomState(active = true, isHost = true, liveAudioAllowed = false)
+        assertTrue("Host can join live audio anytime in active room", PartyRoomManager.canUseLiveAudio(hostLocked))
 
-        val guestLocked = PartyRoomState(active = true, isHost = false, voiceEnabled = false)
-        assertFalse("Guest must be blocked until Host unlocks Voice Chat", PartyRoomManager.canGuestUseVoiceChat(guestLocked))
+        val guestLocked = PartyRoomState(active = true, isHost = false, liveAudioAllowed = false)
+        assertFalse("Guest must wait until Host unlocks Live Audio", PartyRoomManager.canUseLiveAudio(guestLocked))
 
-        val guestUnlocked = PartyRoomState(active = true, isHost = false, voiceEnabled = true)
-        assertTrue("Guest can talk once Host turns Voice Chat ON", PartyRoomManager.canGuestUseVoiceChat(guestUnlocked))
-
-        assertEquals("0:05", PartyRoomManager.formatVoiceDuration(5))
-        assertEquals("0:01", PartyRoomManager.formatVoiceDuration(0))
+        val guestUnlocked = PartyRoomState(active = true, isHost = false, liveAudioAllowed = true)
+        assertTrue("Guest can join Live Audio once Host turns it ON", PartyRoomManager.canUseLiveAudio(guestUnlocked))
     }
 }
