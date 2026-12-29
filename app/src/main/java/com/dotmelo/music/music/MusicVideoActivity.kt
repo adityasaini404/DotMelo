@@ -212,12 +212,22 @@ class MusicVideoActivity : AppCompatActivity() {
     private fun pickInitialOption(list: List<YouTubeNewPipeSource.VideoQualityOption>): YouTubeNewPipeSource.VideoQualityOption {
         val prefHeight = MusicThemeManager.getPreferredVideoQuality(this).toIntOrNull()
         val capHeight = RegionNetworkHelper.getSpeedTier(this).maxVideoHeight
-        return if (prefHeight != null) {
+        val isSlow = capHeight <= 480 || MusicThemeManager.isDataSaverEnabled(this)
+        return (if (prefHeight != null) {
             list.minByOrNull { kotlin.math.abs(it.height - prefHeight) }
+        } else if (isSlow) {
+            list.sortedWith(
+                compareByDescending<YouTubeNewPipeSource.VideoQualityOption> { it.isMuxed }
+                    .thenBy { it.height.coerceAtLeast(240) }
+            ).firstOrNull()
         } else {
-            list.filter { it.height <= capHeight }.maxByOrNull { it.height }
+            list.filter { it.height <= capHeight }
+                .sortedWith(
+                    compareByDescending<YouTubeNewPipeSource.VideoQualityOption> { it.isMuxed }
+                        .thenByDescending { it.height.coerceAtMost(720) }
+                ).firstOrNull()
                 ?: list.maxByOrNull { it.height }
-        } ?: list.first()
+        }) ?: list.first()
     }
 
     private fun resolveAndStartForCurrentTrack(posMs: Long) {
@@ -247,12 +257,12 @@ class MusicVideoActivity : AppCompatActivity() {
             val hdrs = YouTubeNewPipeSource.mediaHeadersForUrl(spec.uri.toString())
             spec.buildUpon().setHttpRequestHeaders(spec.httpRequestHeaders + hdrs).build()
         }
-        val chunked = YouTubeChunkedDataSource.Factory(resolving, 2L * 1024L * 1024L)
+        val chunked = YouTubeChunkedDataSource.Factory(resolving, 4L * 1024L * 1024L)
         val msFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, chunked))
-            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(4))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(5))
         videoMediaSourceFactory = msFactory
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 60_000, 350, 900)
+            .setBufferDurationsMs(18_000, 75_000, 350, 900)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
         val attrs = AudioAttributes.Builder()
@@ -302,6 +312,20 @@ class MusicVideoActivity : AppCompatActivity() {
 
             override fun onRenderedFirstFrame() {
                 handler.postDelayed(letterboxScanRunnable, 350L)
+                val manualPref = MusicThemeManager.getPreferredVideoQuality(this@MusicVideoActivity).toIntOrNull()
+                val cur = selectedOption
+                if (manualPref == null && cur != null && cur.height in 1..480 && !MusicThemeManager.isDataSaverEnabled(this@MusicVideoActivity)) {
+                    val hdOpt = options.filter { it.height >= 720 && it.videoUrl !in triedVideoUrls }.maxByOrNull { it.height }
+                    if (hdOpt != null) {
+                        handler.postDelayed({
+                            if (!isFinishing && !isDestroyed && player != null && selectedOption?.height in 1..480) {
+                                val pos = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                                triedVideoUrls.add(cur.videoUrl)
+                                startPlayback(hdOpt, pos)
+                            }
+                        }, 2800L)
+                    }
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {

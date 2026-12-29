@@ -154,15 +154,17 @@ class MusicHeroAdapter(
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
-        val item = items[position]
+        if (items.isEmpty()) return
+        val realPos = ((position % items.size) + items.size) % items.size
+        val item = items[realPos]
         val ctx = holder.itemView.context
         val theme = MusicThemeManager.current(ctx)
         val dp = ctx.resources.displayMetrics.density
 
         holder.b.heroCard.radius = when (theme.uiArchitecture) {
-            "nothing_dots" -> 16f * dp
-            "material_you" -> 26f * dp
-            else -> 24f * dp
+            "nothing_dots" -> 18f * dp
+            "material_you" -> 28f * dp
+            else -> 26f * dp
         }
         holder.b.heroCard.strokeColor = when {
             theme.isNothingMono -> theme.strokeColor
@@ -208,11 +210,13 @@ class MusicHeroAdapter(
         holder.b.heroArt.loadHdArtwork(item.imageUrl, R.drawable.ic_music, theme.accentColor)
         holder.b.root.setOnClickListener {
             MusicHaptics.tick(it)
-            onClick(item, position)
+            onClick(item, realPos)
         }
     }
 
-    override fun getItemCount(): Int = items.size
+    override fun getItemCount(): Int = if (items.size <= 1) items.size else 2000
+
+    fun realCount(): Int = items.size
 
     fun update(newItems: List<MusicTrack>) {
         if (items.size == newItems.size && items.indices.all { items[it].id == newItems[it].id }) {

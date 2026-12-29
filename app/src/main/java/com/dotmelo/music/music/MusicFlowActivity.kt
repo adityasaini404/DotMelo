@@ -211,7 +211,7 @@ class MusicFlowActivity : AppCompatActivity() {
             }
         }
         flowTitlePill = TextView(this).apply {
-            text = "Reels"
+            text = "DotPulse"
             setTextColor(Color.WHITE)
             textSize = 18.5f
             setTypeface(null, Typeface.BOLD)
@@ -223,15 +223,31 @@ class MusicFlowActivity : AppCompatActivity() {
             ).apply { marginStart = (12 * dp).toInt() }
         }
         muteTopBtn = ImageButton(this).apply {
-            setImageResource(if (isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up)
+            setImageResource(if (videoEnabled) R.drawable.ic_video_cam else R.drawable.ic_music)
+            contentDescription = "Toggle Video or Artwork"
             imageTintList = ColorStateList.valueOf(Color.WHITE)
             background = MusicThemeManager.pillDrawable(Color.parseColor("#66000000"), Color.parseColor("#33FFFFFF"), 20f, dp)
             setPadding((9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt())
             setOnClickListener {
-                MusicHaptics.tick(it)
+                MusicHaptics.confirm(it)
                 animateTapBounce(it)
-                toggleMute()
+                videoEnabled = !videoEnabled
+                val st = MusicPlayerController.state.value
+                if (videoEnabled) {
+                    triedVideoUrls.clear()
+                    activeVideoTrackId = ""
+                    val tr = st.currentTrack
+                    if (tr != null) {
+                        MusicPlayerController.ensureVideoOptions(this@MusicFlowActivity, forceRefresh = false)
+                        syncVideoForCurrentTrack(tr.id, st.videoOptions, st.isPlaying)
+                    }
+                    Toast.makeText(this@MusicFlowActivity, "Video Mode", Toast.LENGTH_SHORT).show()
+                } else {
+                    stopReelVideo()
+                    Toast.makeText(this@MusicFlowActivity, "Artwork Mode", Toast.LENGTH_SHORT).show()
+                }
+                updateTopModeUi(st)
             }
         }
         topOverlay.addView(backBtn)
@@ -471,18 +487,28 @@ class MusicFlowActivity : AppCompatActivity() {
         val available = options.filterNot { it.videoUrl in triedVideoUrls }.ifEmpty { options }
         val prefHeight = MusicThemeManager.getPreferredVideoQuality(this).toIntOrNull()
         val capHeight = RegionNetworkHelper.getSpeedTier(this).maxVideoHeight
-        val pick = if (prefHeight != null) {
+        val isSlowNet = capHeight <= 480 || MusicThemeManager.isDataSaverEnabled(this)
+        val pick = (if (prefHeight != null) {
             available.minByOrNull { kotlin.math.abs(it.height - prefHeight) }
+        } else if (isSlowNet) {
+            // Fast start on lower quality muxed stream first to avoid stalls/buffering
+            available
+                .sortedWith(
+                    compareByDescending<YouTubeNewPipeSource.VideoQualityOption> { it.isMuxed }
+                        .thenBy { it.height.coerceAtLeast(240) }
+                )
+                .firstOrNull()
         } else {
+            // Prefer muxed HLS / 480p-720p fast starter then auto-upgrade cleanly
             val capped = available.filter { it.height <= capHeight }.ifEmpty { available }
             capped
                 .sortedWith(
                     compareByDescending<YouTubeNewPipeSource.VideoQualityOption> { it.isMuxed }
-                        .thenByDescending { it.height.coerceAtMost(1080) }
+                        .thenByDescending { it.height.coerceAtMost(720) }
                         .thenByDescending { it.height }
                 )
                 .firstOrNull()
-        } ?: return
+        }) ?: available.firstOrNull() ?: return
 
         activeVideoTrackId = trackId
         activeReelVideoUrl = pick.videoUrl
@@ -522,7 +548,7 @@ class MusicFlowActivity : AppCompatActivity() {
                 )
             }
             val loadControl = DefaultLoadControl.Builder()
-                .setBufferDurationsMs(8_000, 24_000, 250, 750)
+                .setBufferDurationsMs(14_000, 42_000, 350, 950)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build()
             ExoPlayer.Builder(this)
@@ -583,7 +609,33 @@ class MusicFlowActivity : AppCompatActivity() {
                                     .start()
                                 h.artGlow.isVisible = false
                             }
-                            updateTopModeUi(MusicPlayerController.state.value)
+                            // Adaptive upgrade: if started on <=480p and higher HD exists, upgrade seamlessly once playing smoothly
+                            val curStUp = MusicPlayerController.state.value
+                            val manualPref = MusicThemeManager.getPreferredVideoQuality(this@MusicFlowActivity).toIntOrNull()
+                            if (manualPref == null && activeQualityHeight in 1..480 && !MusicThemeManager.isDataSaverEnabled(this@MusicFlowActivity)) {
+                                val hdOpt = curStUp.videoOptions
+                                    .filter { it.height >= 720 && it.videoUrl !in triedVideoUrls }
+                                    .maxByOrNull { it.height }
+                                val targetTid = activeVideoTrackId
+                                if (hdOpt != null && targetTid.isNotBlank()) {
+                                    flowHandler.postDelayed({
+                                        if (!isFinishing && videoEnabled && activeVideoTrackId == targetTid &&
+                                            (reelVideoPlayer?.playbackState == Player.STATE_READY) &&
+                                            activeQualityHeight in 1..480
+                                        ) {
+                                            pendingResumeVideoPosMs = maxOf(
+                                                reelVideoPlayer?.currentPosition ?: 0L,
+                                                MusicPlayerController.state.value.positionMs
+                                            )
+                                            pendingSeekSyncedTrackId = ""
+                                            triedVideoUrls.add(activeReelVideoUrl)
+                                            activeVideoTrackId = ""
+                                            syncVideoForCurrentTrack(targetTid, listOf(hdOpt), MusicPlayerController.state.value.isPlaying)
+                                        }
+                                    }, 2600L)
+                                }
+                            }
+                            updateTopModeUi(curStUp)
                             prevPanLuma = null
                             currentSubjectPanX = 0f
                             if (!fullFrameMode) {
@@ -714,12 +766,13 @@ class MusicFlowActivity : AppCompatActivity() {
 
     private fun updateTopModeUi(st: MusicPlaybackState) {
         if (!::muteTopBtn.isInitialized) return
-        muteTopBtn.setImageResource(if (isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up)
+        muteTopBtn.setImageResource(if (videoEnabled) R.drawable.ic_video_cam else R.drawable.ic_music)
         val isAutoNext = MusicThemeManager.isReelsAutoplayNext(this)
         flowTitlePill.text = when {
-            isMuted -> "Reels • Muted"
-            isAutoNext -> "Reels • Auto-Next"
-            else -> "Reels"
+            !videoEnabled -> "DotPulse • Art"
+            activeQualityHeight > 0 && isAutoNext -> "DotPulse • ${activeQualityHeight}p"
+            isAutoNext -> "DotPulse • Auto-Next"
+            else -> "DotPulse"
         }
     }
 
@@ -745,7 +798,7 @@ class MusicFlowActivity : AppCompatActivity() {
             }
         })
         rootSheet.addView(TextView(this).apply {
-            text = "Reel Options"
+            text = "DotPulse Options"
             setTextColor(Color.WHITE)
             textSize = 18.5f
             setTypeface(null, Typeface.BOLD)
@@ -759,9 +812,12 @@ class MusicFlowActivity : AppCompatActivity() {
             setPadding(0, (2 * dp).toInt(), 0, (14 * dp).toInt())
         })
 
-        val scroll = android.widget.ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (420 * dp).toInt())
+        val maxScrollH = (resources.displayMetrics.heightPixels * 0.58f).toInt()
+        val scroll = androidx.core.widget.NestedScrollView(this).apply {
+            isNestedScrollingEnabled = true
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxScrollH)
         }
         val listCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listCol)
@@ -897,8 +953,14 @@ class MusicFlowActivity : AppCompatActivity() {
 
         dialog.setContentView(rootSheet)
         dialog.setOnShowListener {
-            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+                sheet.setBackgroundColor(Color.TRANSPARENT)
+                runCatching {
+                    val beh = com.google.android.material.bottomsheet.BottomSheetBehavior.from(sheet)
+                    beh.skipCollapsed = true
+                    beh.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
         }
         dialog.show()
     }
@@ -947,8 +1009,14 @@ class MusicFlowActivity : AppCompatActivity() {
         }
         dialog.setContentView(rootSheet)
         dialog.setOnShowListener {
-            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+                sheet.setBackgroundColor(Color.TRANSPARENT)
+                runCatching {
+                    val beh = com.google.android.material.bottomsheet.BottomSheetBehavior.from(sheet)
+                    beh.skipCollapsed = true
+                    beh.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
         }
         dialog.show()
     }
@@ -1076,8 +1144,14 @@ class MusicFlowActivity : AppCompatActivity() {
         }
         dialog.setContentView(rootSheet)
         dialog.setOnShowListener {
-            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+                sheet.setBackgroundColor(Color.TRANSPARENT)
+                runCatching {
+                    val beh = com.google.android.material.bottomsheet.BottomSheetBehavior.from(sheet)
+                    beh.skipCollapsed = true
+                    beh.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
         }
         dialog.show()
     }
@@ -1149,8 +1223,14 @@ class MusicFlowActivity : AppCompatActivity() {
         }
         dialog.setContentView(rootSheet)
         dialog.setOnShowListener {
-            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+                sheet.setBackgroundColor(Color.TRANSPARENT)
+                runCatching {
+                    val beh = com.google.android.material.bottomsheet.BottomSheetBehavior.from(sheet)
+                    beh.skipCollapsed = true
+                    beh.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
         }
         dialog.show()
     }
@@ -1251,8 +1331,14 @@ class MusicFlowActivity : AppCompatActivity() {
         }
         dialog.setContentView(rootSheet)
         dialog.setOnShowListener {
-            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+                sheet.setBackgroundColor(Color.TRANSPARENT)
+                runCatching {
+                    val beh = com.google.android.material.bottomsheet.BottomSheetBehavior.from(sheet)
+                    beh.skipCollapsed = true
+                    beh.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
         }
         dialog.show()
     }
@@ -1669,6 +1755,7 @@ class MusicFlowActivity : AppCompatActivity() {
             }
             val (likeWrap, likeIcon) = makeRailBtn(R.drawable.ic_heart_outline, "Like")
             val (commentWrap, _) = makeRailBtn(R.drawable.ic_comment, "Comments")
+            commentWrap.visibility = View.GONE
             val (shareWrap, _) = makeRailBtn(R.drawable.ic_share, "Share")
             val (saveWrap, _) = makeRailBtn(R.drawable.ic_bookmark, "Save")
             val (moreWrap, _) = makeRailBtn(R.drawable.ic_more_vert, "Options")

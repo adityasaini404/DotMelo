@@ -97,9 +97,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     private val heroAutoRunnable = object : Runnable {
         override fun run() {
             if (_binding != null && activeSection == "discover" && !inlineDetailActive && homeCategory != "videos" && !heroUserDragging) {
-                val count = heroAdapter.itemCount
-                if (count > 1) {
-                    val next = (binding.musicHeroPager.currentItem + 1) % count
+                if (heroAdapter.realCount() > 1) {
+                    val next = (binding.musicHeroPager.currentItem + 1) % heroAdapter.itemCount
                     binding.musicHeroPager.setCurrentItem(next, true)
                 }
             }
@@ -793,13 +792,16 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 }
                 false
             }
-            val peekOffsetPx = 12f * resources.displayMetrics.density
+            val peekOffsetPx = 22f * resources.displayMetrics.density
             setPageTransformer { page, position ->
                 val absPos = kotlin.math.abs(position).coerceIn(0f, 1.5f)
-                page.scaleY = 1f - absPos * 0.065f
-                page.scaleX = 1f - absPos * 0.025f
-                page.alpha = 1f - absPos * 0.16f
+                // Circular ring carousel: center card prominent, neighbor slides curve smoothly behind
+                page.scaleY = 1f - absPos * 0.11f
+                page.scaleX = 1f - absPos * 0.055f
+                page.alpha = 1f - absPos * 0.24f
                 page.translationX = -position * peekOffsetPx
+                page.translationZ = -absPos * 8f
+                page.rotationY = (-position * 9f).coerceIn(-12f, 12f)
             }
             registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
                 override fun onPageScrollStateChanged(state: Int) {
@@ -807,7 +809,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                         androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_IDLE -> {
                             heroUserDragging = false
                             heroAutoHandler.removeCallbacks(heroAutoRunnable)
-                            if (activeSection == "discover" && !inlineDetailActive && heroAdapter.itemCount > 1) {
+                            if (activeSection == "discover" && !inlineDetailActive && heroAdapter.realCount() > 1) {
                                 heroAutoHandler.postDelayed(heroAutoRunnable, 5500L)
                             }
                         }
@@ -819,7 +821,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 }
 
                 override fun onPageSelected(position: Int) {
-                    updateHeroDots(position, heroAdapter.itemCount)
+                    val rc = heroAdapter.realCount()
+                    if (rc > 0) updateHeroDots(position % rc, rc)
                 }
             })
         }
@@ -2299,7 +2302,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
 
         fun iconResForSetting(title: String): Int = when {
-            title.contains("Appearance", true) || title.contains("Theme", true) -> R.drawable.ic_palette
+            title.contains("Appearance", true) || title.contains("Theme", true) || title.contains("Seasonal", true) -> R.drawable.ic_palette
             title.contains("Icon", true) -> R.drawable.ic_dotwave_badge
             title.contains("Language", true) -> R.drawable.ic_language
             title.contains("Region", true) -> R.drawable.ic_public
@@ -2548,7 +2551,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
 
         val curBottomStyle = MusicThemeManager.getMusicBottomStyle(ctx)
-        val curBottomLabel = MusicThemeManager.musicBottomStyles.firstOrNull { it.first == curBottomStyle }?.second ?: "Nothing Dots"
+        val curBottomLabel = MusicThemeManager.musicBottomStyles.firstOrNull { it.first == curBottomStyle }?.second ?: "Expressive Pill + Orb"
         addDialogRow("Bottom Bar Style", curBottomLabel) {
             DotWaveDialogs.showSingleChoiceDialog(
                 ctx = ctx,
@@ -2560,6 +2563,24 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             ) { opt ->
                 MusicThemeManager.setMusicBottomStyle(ctx, opt.id)
                 applyMusicThemeEverywhere()
+            }
+        }
+
+        val curSeason = MusicThemeManager.getSeasonalEffect(ctx)
+        val curSeasonLabel = MusicThemeManager.seasonalEffects.firstOrNull { it.first == curSeason }?.second ?: "Off"
+        addDialogRow("Seasonal Animation", curSeasonLabel) {
+            DotWaveDialogs.showSingleChoiceDialog(
+                ctx = ctx,
+                title = "Seasonal & Ambient Effects",
+                subtitle = "Gentle background animation (respects reduced motion)",
+                options = MusicThemeManager.seasonalEffects.map { (id, name) ->
+                    DotWaveDialogs.ChoiceOption(id, name)
+                },
+                selectedId = curSeason
+            ) { opt ->
+                MusicThemeManager.setSeasonalEffect(ctx, opt.id)
+                (activity as? MainActivity)?.applyThemeChrome()
+                setupMusicSettingsUi()
             }
         }
 
@@ -3463,7 +3484,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         setupDownloadsGrid()
         if (visibleTracks.size >= 4) setupQuickDialGrid(visibleTracks)
         heroAdapter.notifyDataSetChanged()
-        updateHeroDots(binding.musicHeroPager.currentItem.coerceIn(0, (heroAdapter.itemCount - 1).coerceAtLeast(0)), heroAdapter.itemCount)
+        val rc = heroAdapter.realCount()
+        if (rc > 0) updateHeroDots(binding.musicHeroPager.currentItem % rc, rc)
         artistAdapter.notifyDataSetChanged()
         collectionAdapter.notifyDataSetChanged()
         videoAdapter.notifyDataSetChanged()
@@ -3498,6 +3520,35 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
         if (selectedMood !in activeMoodList) selectedMood = activeMoodList.first()
         val activeTextCol = MusicThemeManager.ctaTextColor(theme)
+        // Circular Shuffle button placed right beside Trending pill (matching Echo/DotMelo reference)
+        val shufflePill = android.widget.ImageButton(ctx).apply {
+            setImageResource(R.drawable.ic_shuffle)
+            imageTintList = ColorStateList.valueOf(theme.accentColor)
+            contentDescription = "Shuffle Play"
+            background = MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 26 else 40),
+                theme.accentColor,
+                18f,
+                dp
+            )
+            setPadding((9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()).apply {
+                marginEnd = (8 * dp).toInt()
+            }
+            setOnClickListener {
+                MusicHaptics.confirm(it)
+                if (!MusicPlayerController.state.value.shuffleEnabled) {
+                    MusicPlayerController.toggleShuffle()
+                }
+                if (visibleTracks.isNotEmpty()) {
+                    MusicPlayerController.playQueue(ctx, visibleTracks.shuffled(), 0)
+                    NowPlayingSheet.show(ctx, viewLifecycleOwner)
+                } else {
+                    playRandomPlaylistMix()
+                }
+            }
+        }
+        binding.musicChipsRow.addView(shufflePill)
         for (mood in activeMoodList) {
             val active = mood == selectedMood
             val chip = TextView(ctx).apply {
@@ -3950,13 +4001,17 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
         binding.musicEmptyText.isVisible = false
         viewLifecycleOwner.lifecycleScope.launch {
-            val artists = MusicRepository.fetchPopularArtists()
-            if (_binding != null && artists.isNotEmpty()) {
-                cachedArtistsList = artists
-                prioritizeArtistsForTaste()
-            }
             var feed = MusicRepository.fetchHomeFeed(forceRefresh = forceRefresh)
             val ctx = context
+            val seedLang = ctx?.let { MusicThemeManager.getMusicLanguages(it).firstOrNull { l -> l != "all" } }.orEmpty()
+            val dynamicArtists = MusicRepository.fetchPopularArtists(
+                seedTracks = feed.trendingTracks + feed.appleChartsTracks,
+                languageHint = seedLang
+            )
+            if (_binding != null && dynamicArtists.isNotEmpty()) {
+                cachedArtistsList = dynamicArtists
+                prioritizeArtistsForTaste()
+            }
             if (ctx != null) {
                 val langs = MusicThemeManager.getMusicLanguages(ctx).filter { it != "all" }
                 if (langs.isNotEmpty()) {
@@ -4866,7 +4921,16 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             val heroSlice = rotated.ifEmpty { tracks }.take(6)
             heroTracks = heroSlice
             heroAdapter.update(heroSlice)
-            updateHeroDots(binding.musicHeroPager.currentItem.coerceIn(0, (heroSlice.size - 1).coerceAtLeast(0)), heroSlice.size)
+            if (heroSlice.size > 1) {
+                val cur = binding.musicHeroPager.currentItem
+                if (cur < 50 || cur > 1950) {
+                    val mid = (1000 / heroSlice.size) * heroSlice.size
+                    binding.musicHeroPager.setCurrentItem(mid, false)
+                }
+                updateHeroDots(binding.musicHeroPager.currentItem % heroSlice.size, heroSlice.size)
+            } else {
+                updateHeroDots(0, heroSlice.size)
+            }
             heroAutoHandler.removeCallbacks(heroAutoRunnable)
             if (heroSlice.size > 1 && activeSection == "discover") {
                 heroAutoHandler.postDelayed(heroAutoRunnable, 5500L)

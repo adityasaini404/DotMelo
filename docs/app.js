@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
   'use strict';
 
   /* =========================================================================
@@ -180,7 +180,7 @@
       : chosen;
     document.documentElement.setAttribute('data-theme', resolved);
     const tb = $('themeBtn');
-    if (tb) tb.textContent = resolved === 'light' ? '☾' : '☀';
+    if (tb) tb.textContent = resolved === 'light' ? 'â˜¾' : 'â˜€';
     const sel = $('setAppearanceSelect');
     if (sel && sel.value !== chosen) sel.value = chosen;
   }
@@ -203,9 +203,9 @@
       gDot.style.background = guest.color || hashColor(guest.name);
     }
     if (gLbl) gLbl.textContent = guest.name;
-    if (sSub) sSub.textContent = `${guest.name} • ID #${guest.sessionId.slice(0, 4)}`;
+    if (sSub) sSub.textContent = `${guest.name} â€¢ ID #${guest.sessionId.slice(0, 4)}`;
     if (nInp && !nInp.value.trim()) nInp.value = guest.customized ? guest.name : '';
-    if (greet) greet.textContent = `HELLO, ${guest.name.toUpperCase()} • STUDIO`;
+    if (greet) greet.textContent = `DOTMELO WEB BETA â€¢ ${guest.name.toUpperCase()}`;
   }
 
   function bindSettingsStudio() {
@@ -297,7 +297,7 @@
     });
 
     $('setAboutRow')?.addEventListener('click', () => {
-      toast('DotMelo v1.3 • Open-Source GPL-3.0 • MQTT Cross-Device Party');
+      toast('DotMelo v1.3 â€¢ Open-Source GPL-3.0 â€¢ MQTT Cross-Device Party');
     });
   }
 
@@ -325,7 +325,7 @@
     if (codeWrap) codeWrap.classList.toggle('hidden', opts.mode !== 'join');
     if (codeInp) codeInp.value = opts.prefillCode || '';
     if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
-    if (confirmBtn) confirmBtn.textContent = opts.confirmLabel || 'Continue →';
+    if (confirmBtn) confirmBtn.textContent = opts.confirmLabel || 'Continue â†’';
 
     if (palette) {
       palette.innerHTML = AVATAR_COLORS.map((hex) => `
@@ -388,7 +388,6 @@
   /* ---------- Navigation & Routing ---------- */
   const VIEW_MAP = {
     home: 'viewHome',
-    reels: 'viewReels',
     player: 'viewPlayer',
     party: 'viewParty',
     lyrics: 'viewLyrics',
@@ -618,7 +617,7 @@
             }, 24000);
           }
         } else if (type === 9) {
-          // SUBACK — broker subscription active, safe to announce presence & request history
+          // SUBACK â€” broker subscription active, safe to announce presence & request history
           if (this.connected) this.onStateChange();
         } else if (type === 3) {
           // PUBLISH
@@ -1074,7 +1073,7 @@
       if (ev.type === 'reaction' && !isSelf) {
         if (ev.id && this.seenIds.has(ev.id)) return;
         if (ev.id) this.seenIds.add(ev.id);
-        this.appendSystem(`${ev.sender || 'Guest'} reacted ${ev.kind || '🔥'}`);
+        this.appendSystem(`${ev.sender || 'Guest'} reacted ${ev.kind || 'ðŸ”¥'}`);
         return;
       }
 
@@ -1111,7 +1110,7 @@
         if (typeof st.queueIdx === 'number') state.queueIndex = st.queueIdx;
       }
 
-      const incoming = st.track;
+      const incoming = st.track ? normalizeRemoteTrack(st.track) : null;
       const elapsedSec = st.isPlaying && st.sentAtMs
         ? Math.max(0, (Date.now() - st.sentAtMs) / 1000)
         : 0;
@@ -1177,7 +1176,7 @@
       const badge = $('partyStatusBadge');
       const rtt = $('pSyncRttPill');
       if (badge) {
-        badge.textContent = !hasRoom ? 'OFFLINE' : (count > 0 ? `LIVE • ${count}x MQTT` : 'RECONNECTING...');
+        badge.textContent = !hasRoom ? 'OFFLINE' : (count > 0 ? `LIVE â€¢ ${count}x MQTT` : 'RECONNECTING...');
       }
       if (rtt) {
         rtt.classList.toggle('hidden', !hasRoom);
@@ -1194,7 +1193,7 @@
       const count = this.code ? Math.max(1, list.length) : 0;
 
       if ($('partyMembersText')) {
-        $('partyMembersText').textContent = `${count} listening • You: ${guest.name}`;
+        $('partyMembersText').textContent = `${count} listening â€¢ You: ${guest.name}`;
       }
       const sb = $('sidePartyBadge');
       const mb = $('mobilePartyBadge');
@@ -1205,7 +1204,7 @@
       if (strip) {
         strip.innerHTML = list.map((p) => {
           const youTag = p.sessionId === guest.sessionId ? ' (You)' : '';
-          const hostTag = p.isHost ? ' ★' : '';
+          const hostTag = p.isHost ? ' â˜…' : '';
           return `<span class="participant-chip ${p.isHost ? 'host' : ''}">${escapeHtml(labelOf(p) + youTag + hostTag)}</span>`;
         }).join('');
       }
@@ -1228,17 +1227,17 @@
         let statusGlyph = '';
         let statusClass = '';
         if (mine) {
-          if (m.deliveryState === 'failed') { statusGlyph = ' ⚠ Tap Retry'; statusClass = 'failed'; }
-          else if (m.deliveryState === 'delivered') { statusGlyph = ' ✓✓'; statusClass = 'delivered'; }
-          else if (m.deliveryState === 'sending') { statusGlyph = ' ⏳'; }
-          else { statusGlyph = ' ✓'; }
+          if (m.deliveryState === 'failed') { statusGlyph = ' âš  Tap Retry'; statusClass = 'failed'; }
+          else if (m.deliveryState === 'delivered') { statusGlyph = ' âœ“âœ“'; statusClass = 'delivered'; }
+          else if (m.deliveryState === 'sending') { statusGlyph = ' â³'; }
+          else { statusGlyph = ' âœ“'; }
         }
         const replyHtml = m.rt ? `<div class="chat-reply-quote"><strong>${escapeHtml(m.rs || 'Reply')}</strong>${escapeHtml(m.rt)}</div>` : '';
         const songHtml = m.track ? `
           <div class="chat-song-card" style="margin-top:6px;">
-            <strong style="font-size:0.82rem;">♪ ${escapeHtml(m.track.title)}</strong>
+            <strong style="font-size:0.82rem;">â™ª ${escapeHtml(m.track.title)}</strong>
             <span style="font-size:0.72rem;color:var(--muted);">${escapeHtml(m.track.artist)}</span>
-            <button class="btn primary" data-chat-play-id="${escapeHtml(m.track.id)}" style="padding:4px 10px;font-size:0.72rem;" type="button">▶ Suggest / Play</button>
+            <button class="btn primary" data-chat-play-id="${escapeHtml(m.track.id)}" style="padding:4px 10px;font-size:0.72rem;" type="button">â–¶ Suggest / Play</button>
           </div>` : '';
 
         return `
@@ -1292,7 +1291,7 @@
       if ($('pPlayerTitle')) $('pPlayerTitle').textContent = t?.title || 'Room Ready';
       if ($('pPlayerArtist')) $('pPlayerArtist').textContent = t?.artist || 'Waiting for music...';
       if ($('pPlayerStatus')) $('pPlayerStatus').textContent = state.isPlaying ? 'NOW PLAYING' : 'PAUSED';
-      if ($('pPlayBtn')) $('pPlayBtn').textContent = state.isPlaying ? '⏸ Pause' : '▶ Play';
+      if ($('pPlayBtn')) $('pPlayBtn').textContent = state.isPlaying ? 'â¸ Pause' : 'â–¶ Play';
     },
 
     renderQueue() {
@@ -1307,7 +1306,7 @@
         <div class="pending-item">
           <img src="${escapeHtml(t.imageUrl || 'icon.png')}" width="40" height="40" style="border-radius:8px;object-fit:cover;" alt="" />
           <div class="pending-item-meta">
-            <strong>${i === state.queueIndex ? '▶ ' : ''}${escapeHtml(t.title)}</strong>
+            <strong>${i === state.queueIndex ? 'â–¶ ' : ''}${escapeHtml(t.title)}</strong>
             <span>${escapeHtml(t.artist)}</span>
           </div>
           ${this.isHost ? `<button class="btn" data-q-play="${i}" type="button">Play</button>` : ''}
@@ -1357,7 +1356,7 @@
     showHostAlert(req) {
       if (!req || !this.isHost) return;
       const b = $('pHostAlertBanner');
-      if ($('pHostAlertText')) $('pHostAlertText').textContent = `🎵 ${req.sender}: ${req.track.title}`;
+      if ($('pHostAlertText')) $('pHostAlertText').textContent = `ðŸŽµ ${req.sender}: ${req.track.title}`;
       b?.classList.remove('hidden');
     }
   };
@@ -1484,15 +1483,15 @@
     const cache = loadJson(LS.CACHE, {});
     const cached = cache[cacheKey];
     if (cached && Array.isArray(cached.items) && (Date.now() - cached.ts < 600000)) {
-      applyCatalogResults(cached.items, `${cached.items.length} tracks • Cached`);
+      applyCatalogResults(cached.items, `${cached.items.length} tracks â€¢ Cached`);
       return cached.items;
     }
 
-    const [pxRes, vidRes, itRes, audRes] = await Promise.allSettled([
+    const [pxRes, audRes, itRes, vidRes] = await Promise.allSettled([
       fetchProxyCatalog(cleanQ),
-      fetchItunesVideos(cleanQ, 10),
-      fetchItunesSongs(cleanQ, 18),
-      fetchAudius(cleanQ, 10)
+      fetchAudius(cleanQ, 18),
+      fetchItunesSongs(cleanQ, 12),
+      fetchItunesVideos(cleanQ, 8)
     ]);
 
     const merged = [];
@@ -1508,14 +1507,16 @@
       }
     };
 
+    // Prioritize FULL-LENGTH sources first (Desktop Proxy 320k & Audius Full Audio) before 30s iTunes previews
     if (pxRes.status === 'fulfilled') pushUnique(pxRes.value);
-    if (vidRes.status === 'fulfilled') pushUnique(vidRes.value);
-    if (itRes.status === 'fulfilled') pushUnique(itRes.value);
     if (audRes.status === 'fulfilled') pushUnique(audRes.value);
+    if (itRes.status === 'fulfilled') pushUnique(itRes.value.map((x) => Object.assign({}, x, { source: '30s PREVIEW' })));
+    if (vidRes.status === 'fulfilled') pushUnique(vidRes.value.map((x) => Object.assign({}, x, { source: '30s HD VIDEO' })));
 
     cache[cacheKey] = { ts: Date.now(), items: merged };
     saveJson(LS.CACHE, cache);
-    applyCatalogResults(merged, `${merged.length} tracks live`);
+    const fullCount = merged.filter((m) => m.source !== '30s PREVIEW' && m.source !== '30s HD VIDEO').length;
+    applyCatalogResults(merged, fullCount > 0 ? `${fullCount} full + ${merged.length - fullCount} previews` : `${merged.length} previews (run Desktop Proxy for full 320k)`);
     return merged;
   }
 
@@ -1529,6 +1530,23 @@
     }
   }
 
+  function normalizeRemoteTrack(raw) {
+    const stream = raw.streamUrl || raw.streamUrl320 || raw.audioUrl || raw.url || '';
+    const dur = Number(raw.durationSec || raw.dur || 0);
+    return {
+      id: String(raw.id || `rm_${Date.now()}`),
+      title: raw.title || 'Track',
+      artist: raw.artist || 'Artist',
+      album: raw.album || '',
+      durationSec: dur,
+      imageUrl: raw.imageUrl || raw.img || 'icon.png',
+      audioUrl: stream,
+      videoUrl: raw.videoUrl || '',
+      ytId: raw.ytId || raw.videoId || (String(raw.yt || '').match(/[A-Za-z0-9_-]{11}/)?.[0] || ''),
+      source: stream && stream.includes('saavncdn') ? '320K PARTY SYNC' : (raw.stag || raw.source || 'PARTY SYNC')
+    };
+  }
+
   function renderTrackList() {
     const listEl = $('trackList');
     if (!listEl) return;
@@ -1539,17 +1557,17 @@
     listEl.innerHTML = state.tracks.map((t, i) => {
       const isLiked = state.liked.some((x) => x.id === t.id);
       const isActive = state.activeTrack && state.activeTrack.id === t.id;
-      const vidTag = t.videoUrl || t.ytId ? ' • HD VIDEO' : '';
+      const badgeTag = t.source ? ` â€¢ ${t.source}` : '';
       return `
         <div class="track-item ${isActive ? 'active' : ''}" data-track-idx="${i}">
           <img src="${escapeHtml(t.imageUrl || 'icon.png')}" loading="lazy" alt="" />
           <div class="track-meta">
             <strong>${escapeHtml(t.title)}</strong>
-            <span>${escapeHtml(t.artist)}${vidTag}</span>
+            <span>${escapeHtml(t.artist)}${escapeHtml(badgeTag)}</span>
           </div>
           <div class="track-actions">
             ${party.code ? `<button class="suggest-chip-btn" data-suggest-idx="${i}" type="button">+ Party</button>` : ''}
-            <button class="mini-icon-btn ${isLiked ? 'liked' : ''}" data-like-idx="${i}" type="button">${isLiked ? '♥' : '♡'}</button>
+            <button class="mini-icon-btn ${isLiked ? 'liked' : ''}" data-like-idx="${i}" type="button">${isLiked ? 'â™¥' : 'â™¡'}</button>
           </div>
         </div>`;
     }).join('');
@@ -1595,12 +1613,12 @@
       <div class="carousel-slide" data-slide-idx="${i}">
         <img src="${escapeHtml(t.imageUrl)}" loading="${i === 0 ? 'eager' : 'lazy'}" alt="${escapeHtml(t.title)}" />
         <div class="carousel-scrim"></div>
-        <span class="carousel-tag">${t.videoUrl || t.ytId ? 'HD VIDEO • FEATURED' : escapeHtml(t.source || 'FEATURED')}</span>
+        <span class="carousel-tag">${t.videoUrl || t.ytId ? 'HD VIDEO â€¢ FEATURED' : escapeHtml(t.source || 'FEATURED')}</span>
         <div class="carousel-caption">
           <strong>${escapeHtml(t.title)}</strong>
           <span>${escapeHtml(t.artist)}</span>
         </div>
-        <button class="carousel-play-fab" data-slide-play="${i}" type="button" aria-label="Play ${escapeHtml(t.title)}">▶</button>
+        <button class="carousel-play-fab" data-slide-play="${i}" type="button" aria-label="Play ${escapeHtml(t.title)}">â–¶</button>
       </div>`).join('');
 
     dotsEl.innerHTML = slides.map((_, i) => `
@@ -1633,6 +1651,9 @@
     state.carouselIdx = ((idx % n) + n) % n;
     const trackEl = $('heroCarouselTrack');
     if (trackEl) trackEl.style.transform = `translate3d(-${state.carouselIdx * 100}%, 0, 0)`;
+    trackEl?.querySelectorAll('.carousel-slide').forEach((sl, i) => {
+      sl.classList.toggle('is-active-slide', i === state.carouselIdx);
+    });
     $('carouselDots')?.querySelectorAll('.carousel-dot').forEach((d, i) => {
       d.classList.toggle('active', i === state.carouselIdx);
     });
@@ -1716,7 +1737,7 @@
     if (!state.activeTrack) return;
     if (!state.ytErrorFallbackTried) {
       state.ytErrorFallbackTried = true;
-      toast(`Video embed restricted (${errCode}) — switching to direct HD stream...`);
+      toast(`Video embed restricted (${errCode}) â€” switching to direct HD stream...`);
       const recovered = await tryLoadDirectVideoForTrack(state.activeTrack);
       if (recovered) return;
     }
@@ -1733,10 +1754,14 @@
   }
 
   function getActiveMediaDuration() {
-    if (state.usingDirectVideo && $('webVideoEl') && Number.isFinite($('webVideoEl').duration)) return $('webVideoEl').duration;
-    if (state.videoMode && !state.usingDirectVideo && ytPlayer?.getDuration) return ytPlayer.getDuration() || 0;
-    if (audioEl && Number.isFinite(audioEl.duration)) return audioEl.duration;
-    return state.activeTrack?.durationSec || 0;
+    const vEl = $('webVideoEl');
+    if (state.usingDirectVideo && vEl && Number.isFinite(vEl.duration) && vEl.duration > 0) return vEl.duration;
+    if (state.videoMode && !state.usingDirectVideo && ytPlayer?.getDuration) {
+      const yd = ytPlayer.getDuration();
+      if (yd > 0) return yd;
+    }
+    if (audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 0) return audioEl.duration;
+    return Number(state.activeTrack?.durationSec || 0);
   }
 
   function seekActiveMedia(sec) {
@@ -1878,7 +1903,7 @@
     $('videoStage')?.classList.toggle('open', state.videoMode);
     $('videoMuteBtn')?.classList.toggle('hidden', !state.videoMode);
     $('videoFullscreenBtn')?.classList.toggle('hidden', !state.videoMode);
-    $('toggleVideoBtn').textContent = state.videoMode ? '🎵 Audio Mode' : '▶ Video Mode';
+    $('toggleVideoBtn').textContent = state.videoMode ? 'ðŸŽµ Audio Mode' : 'â–¶ Video Mode';
 
     if (!state.videoMode) {
       const tPos = getActiveMediaCurrentTime();
@@ -1963,13 +1988,13 @@
     if ($('dockTitle')) $('dockTitle').textContent = t.title;
     if ($('dockArtist')) $('dockArtist').textContent = t.artist;
     const isLiked = state.liked.some((x) => x.id === t.id);
-    if ($('stageLikeBtn')) $('stageLikeBtn').textContent = isLiked ? '♥ Liked' : '♡ Like';
+    if ($('stageLikeBtn')) $('stageLikeBtn').textContent = isLiked ? 'â™¥ Liked' : 'â™¡ Like';
     if ($('totTime')) $('totTime').textContent = formatTime(t.durationSec);
     if ($('mTotTime')) $('mTotTime').textContent = formatTime(t.durationSec);
   }
 
   function syncPlayButtonsUi() {
-    const lbl = state.isPlaying ? '⏸ Pause' : '▶ Play';
+    const lbl = state.isPlaying ? 'â¸ Pause' : 'â–¶ Play';
     if ($('playBtn')) $('playBtn').textContent = lbl;
     if ($('mPlayBtn')) $('mPlayBtn').textContent = lbl;
     if ($('pPlayBtn')) $('pPlayBtn').textContent = lbl;
@@ -2064,251 +2089,11 @@
     syncPlayButtonsUi();
   }
 
-  function pauseAllReels() {
-    $('reelsFeedContainer')?.querySelectorAll('video, audio').forEach((m) => {
-      try { m.pause(); } catch (_) {}
-    });
-  }
-
-  function syncReelsMuteState() {
-    const btn = $('reelsMuteBtn');
-    if (btn) btn.textContent = settings.reelsMuted ? '🔇 Muted' : '🔊 Sound';
-    $('reelsFeedContainer')?.querySelectorAll('video, audio').forEach((m) => {
-      m.muted = !!settings.reelsMuted;
-      m.playbackRate = state.reelsSpeed;
-    });
-  }
-
-  async function ensureReelsFeed() {
-    const feed = $('reelsFeedContainer');
-    if (!feed) return;
-    if (state.reelsTracks.length) return;
-
-    feed.innerHTML = '<div class="skeleton-row" style="height:480px;"></div>';
-    let items = [];
-    try {
-      items = await fetchItunesVideos('Arijit Singh Diljit Bollywood', 12);
-    } catch (_) {}
-    if (!items.length && state.tracks.length) items = state.tracks.slice(0, 12);
-    if (!items.length) items = await searchCatalog('Bollywood Trending', 'Reels Mix');
-    state.reelsTracks = items;
-    renderReelsFeed();
-  }
-
-  function renderReelsFeed() {
-    const feed = $('reelsFeedContainer');
-    if (!feed) return;
-    syncReelsMuteState();
-
-    if (!state.reelsTracks.length) {
-      feed.innerHTML = '<div class="chat-system">No Reels available right now. Check connection.</div>';
-      return;
-    }
-
-    feed.innerHTML = state.reelsTracks.map((t, idx) => {
-      const isLiked = state.liked.some((x) => x.id === t.id);
-      const isSaved = state.savedIds.has(t.id);
-      const cCount = (state.commentsByTrack[t.id] || []).length;
-      return `
-        <article class="reel-slide" data-reel-idx="${idx}">
-          <img class="reel-backdrop-img" src="${escapeHtml(t.imageUrl || 'icon.png')}" alt="" />
-          <img class="reel-center-art" src="${escapeHtml(t.imageUrl || 'icon.png')}" alt="${escapeHtml(t.title)}" />
-          <video class="hidden" playsinline webkit-playsinline preload="metadata" ${state.reelsLoopCurrent ? 'loop' : ''}></video>
-          <audio class="hidden" preload="none"></audio>
-          <div class="reel-scrim"></div>
-          <div class="reel-spinner-pill hidden">Loading...</div>
-          <div class="reel-bottom-meta">
-            <strong>${escapeHtml(t.title)}</strong>
-            <span>${escapeHtml(t.artist)} • ${escapeHtml(t.source || 'HD REEL')}</span>
-          </div>
-          <div class="reel-side-rail">
-            <div class="reel-rail-item">
-              <button class="reel-rail-btn ${isLiked ? 'liked' : ''}" data-reel-like="${idx}" type="button" title="Like">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-              </button>
-              <span class="reel-rail-lbl">${isLiked ? 'Liked' : 'Like'}</span>
-            </div>
-            <div class="reel-rail-item">
-              <button class="reel-rail-btn" data-reel-comment="${idx}" type="button" title="Comments">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1zm-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1z"/></svg>
-              </button>
-              <span class="reel-rail-lbl">${cCount}</span>
-            </div>
-            <div class="reel-rail-item">
-              <button class="reel-rail-btn" data-reel-share="${idx}" type="button" title="Share">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>
-              </button>
-              <span class="reel-rail-lbl">Share</span>
-            </div>
-            <div class="reel-rail-item">
-              <button class="reel-rail-btn ${isSaved ? 'liked' : ''}" data-reel-save="${idx}" type="button" title="Save">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
-              </button>
-              <span class="reel-rail-lbl">${isSaved ? 'Saved' : 'Save'}</span>
-            </div>
-            <div class="reel-rail-item">
-              <button class="reel-rail-btn" data-reel-opts="${idx}" type="button" title="More Options">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
-              </button>
-              <span class="reel-rail-lbl">More</span>
-            </div>
-          </div>
-        </article>`;
-    }).join('');
-
-    bindReelEvents(feed);
-  }
-
-  function bindReelEvents(feed) {
-    feed.querySelectorAll('.reel-slide').forEach((slide) => {
-      slide.addEventListener('click', (e) => {
-        if (e.target.closest('.reel-side-rail')) return;
-        const vid = slide.querySelector('video');
-        const aud = slide.querySelector('audio');
-        const target = (!vid.classList.contains('hidden') && vid.src) ? vid : aud;
-        if (!target || !target.src) return;
-        if (target.paused) target.play().catch(() => {});
-        else target.pause();
-      });
-    });
-
-    feed.querySelectorAll('[data-reel-like]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-reel-like'));
-        const t = state.reelsTracks[idx];
-        if (!t) return;
-        const nowLiked = toggleLike(t);
-        btn.classList.toggle('liked', nowLiked);
-        btn.nextElementSibling.textContent = nowLiked ? 'Liked' : 'Like';
-      });
-    });
-
-    feed.querySelectorAll('[data-reel-save]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-reel-save'));
-        const t = state.reelsTracks[idx];
-        if (!t) return;
-        if (state.savedIds.has(t.id)) state.savedIds.delete(t.id);
-        else {
-          state.savedIds.add(t.id);
-          if (!state.liked.some((x) => x.id === t.id)) toggleLike(t);
-        }
-        saveJson(LS.SAVED, Array.from(state.savedIds));
-        const saved = state.savedIds.has(t.id);
-        btn.classList.toggle('liked', saved);
-        btn.nextElementSibling.textContent = saved ? 'Saved' : 'Save';
-        toast(saved ? `Saved "${t.title}" to Library` : 'Removed from Saved');
-      });
-    });
-
-    feed.querySelectorAll('[data-reel-share]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-reel-share'));
-        openShareModal(state.reelsTracks[idx]);
-      });
-    });
-
-    feed.querySelectorAll('[data-reel-comment]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-reel-comment'));
-        openReelCommentsModal(state.reelsTracks[idx], btn);
-      });
-    });
-
-    feed.querySelectorAll('[data-reel-opts]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-reel-opts'));
-        openReelOptionsModal(idx);
-      });
-    });
-
-    if (reelObserver) reelObserver.disconnect();
-    reelObserver = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const idx = Number(entry.target.getAttribute('data-reel-idx'));
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
-          activateReelSlide(idx);
-        }
-      }
-    }, { root: feed, threshold: [0.65] });
-
-    feed.querySelectorAll('.reel-slide').forEach((s) => reelObserver.observe(s));
-  }
-
-  async function activateReelSlide(idx) {
-    const feed = $('reelsFeedContainer');
-    if (!feed || state.route !== 'reels') return;
-    state.activeReelIdx = idx;
-    const slides = feed.querySelectorAll('.reel-slide');
-    slides.forEach((s, i) => {
-      if (i !== idx) {
-        try { s.querySelector('video')?.pause(); } catch (_) {}
-        try { s.querySelector('audio')?.pause(); } catch (_) {}
-      }
-    });
-
-    const slide = slides[idx];
-    const track = state.reelsTracks[idx];
-    if (!slide || !track) return;
-
-    const vid = slide.querySelector('video');
-    const aud = slide.querySelector('audio');
-    const centerArt = slide.querySelector('.reel-center-art');
-    const spin = slide.querySelector('.reel-spinner-pill');
-
-    spin?.classList.remove('hidden');
-    let vUrl = track.videoUrl;
-    let isAdaptive = false;
-    if (!vUrl && track.ytId && PROXY) {
-      const resV = await resolveDirectVideoUrl(track);
-      if (resV?.videoUrl) {
-        vUrl = resV.videoUrl;
-        isAdaptive = !!resV.isAdaptiveOnly;
-      }
-    }
-
-    if (vUrl && vid && !isAdaptive) {
-      if (vid.src !== vUrl) vid.src = vUrl;
-      vid.muted = !!settings.reelsMuted;
-      vid.playbackRate = state.reelsSpeed;
-      vid.loop = !!state.reelsLoopCurrent;
-      vid.oncanplay = () => {
-        spin?.classList.add('hidden');
-        vid.classList.remove('hidden');
-        centerArt?.classList.add('hidden');
-      };
-      vid.onended = () => onReelEnded(idx);
-      vid.play().catch(() => { spin?.classList.add('hidden'); });
-    } else if (track.audioUrl && aud) {
-      vid?.classList.add('hidden');
-      centerArt?.classList.remove('hidden');
-      if (aud.src !== track.audioUrl) aud.src = track.audioUrl;
-      aud.muted = !!settings.reelsMuted;
-      aud.playbackRate = state.reelsSpeed;
-      aud.loop = !!state.reelsLoopCurrent;
-      aud.oncanplay = () => spin?.classList.add('hidden');
-      aud.onended = () => onReelEnded(idx);
-      aud.play().catch(() => spin?.classList.add('hidden'));
-    } else {
-      spin?.classList.add('hidden');
-    }
-
-    // Intelligent Preload of Next Reel
-    const nextTrack = state.reelsTracks[idx + 1];
-    if (nextTrack && nextTrack.videoUrl && slides[idx + 1]) {
-      const nv = slides[idx + 1].querySelector('video');
-      if (nv && !nv.src) nv.src = nextTrack.videoUrl;
-    }
-  }
-
-  function onReelEnded(idx) {
-    const feed = $('reelsFeedContainer');
-    if (!feed || state.reelsLoopCurrent || !settings.reelsAutoNext) return;
-    const slides = feed.querySelectorAll('.reel-slide');
-    if (idx + 1 < slides.length) {
-      slides[idx + 1].scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
+  function pauseAllReels() {}
+  function syncReelsMuteState() {}
+  async function ensureReelsFeed() {}
+  function renderReelsFeed() {}
+  function onReelEnded() {}
 
   function openReelOptionsModal(idx) {
     const track = state.reelsTracks[idx];
@@ -2327,9 +2112,9 @@
     };
 
     col.innerHTML = '';
-    btn('📤 Share Reel...', () => { modal.classList.remove('open'); openShareModal(track); });
-    btn('🔗 Copy Track Link', () => { copyText(buildShareLink(track)); toast('Link copied!', 'ok'); });
-    btn(`🎞 Quality: ${settings.videoQuality.toUpperCase()} (Tap to cycle)`, () => {
+    btn('ðŸ“¤ Share Reel...', () => { modal.classList.remove('open'); openShareModal(track); });
+    btn('ðŸ”— Copy Track Link', () => { copyText(buildShareLink(track)); toast('Link copied!', 'ok'); });
+    btn(`ðŸŽž Quality: ${settings.videoQuality.toUpperCase()} (Tap to cycle)`, () => {
       const order = ['auto', '1080', '720', '480', '360'];
       settings.videoQuality = order[(order.indexOf(settings.videoQuality) + 1) % order.length];
       saveJson(LS.SETTINGS, settings);
@@ -2337,40 +2122,40 @@
       modal.classList.remove('open');
       toast(`Video Quality: ${settings.videoQuality}`);
     });
-    btn(`⚡ Playback Speed: ${state.reelsSpeed}x`, () => {
+    btn(`âš¡ Playback Speed: ${state.reelsSpeed}x`, () => {
       const sOrder = [1.0, 1.25, 1.5, 0.75];
       state.reelsSpeed = sOrder[(sOrder.indexOf(state.reelsSpeed) + 1) % sOrder.length];
       syncReelsMuteState();
       modal.classList.remove('open');
       toast(`Reel Speed: ${state.reelsSpeed}x`);
     });
-    btn(settings.reelsMuted ? '🔊 Unmute Reels' : '🔇 Mute Reels', () => {
+    btn(settings.reelsMuted ? 'ðŸ”Š Unmute Reels' : 'ðŸ”‡ Mute Reels', () => {
       settings.reelsMuted = !settings.reelsMuted;
       saveJson(LS.SETTINGS, settings);
       if ($('setReelsMuted')) $('setReelsMuted').checked = settings.reelsMuted;
       syncReelsMuteState();
       modal.classList.remove('open');
     });
-    btn(`⏭ Auto-Play Next: ${settings.reelsAutoNext ? 'ON' : 'OFF'}`, () => {
+    btn(`â­ Auto-Play Next: ${settings.reelsAutoNext ? 'ON' : 'OFF'}`, () => {
       settings.reelsAutoNext = !settings.reelsAutoNext;
       saveJson(LS.SETTINGS, settings);
       if ($('setReelsAutoNext')) $('setReelsAutoNext').checked = settings.reelsAutoNext;
       modal.classList.remove('open');
       toast(`Auto-Play Next: ${settings.reelsAutoNext ? 'ON' : 'OFF'}`);
     });
-    btn(`🔁 Loop Current Reel: ${state.reelsLoopCurrent ? 'ON' : 'OFF'}`, () => {
+    btn(`ðŸ” Loop Current Reel: ${state.reelsLoopCurrent ? 'ON' : 'OFF'}`, () => {
       state.reelsLoopCurrent = !state.reelsLoopCurrent;
       renderReelsFeed();
       modal.classList.remove('open');
       toast(`Loop Reel: ${state.reelsLoopCurrent ? 'ON' : 'OFF'}`);
     });
-    btn('🎵 Open in Full Player Stage', () => {
+    btn('ðŸŽµ Open in Full Player Stage', () => {
       modal.classList.remove('open');
       pauseAllReels();
       playTrack(track, { queue: state.reelsTracks, index: idx });
       navigate('player');
     });
-    btn('⚑ Report / Skip Track', () => {
+    btn('âš‘ Report / Skip Track', () => {
       state.reelsTracks.splice(idx, 1);
       modal.classList.remove('open');
       renderReelsFeed();
@@ -2451,7 +2236,7 @@
       : `Listen to "${targetTrack?.title || 'DotMelo'}" on DotMelo: ${url}`;
 
     if ($('shareModalTitle')) $('shareModalTitle').textContent = targetTrack ? `Share "${targetTrack.title}"` : 'Share DotMelo';
-    if ($('shareModalSub')) $('shareModalSub').textContent = party.code ? `Active Party Room ${party.code} • Choose where to share:` : 'Share link cleanly across apps or copy URL:';
+    if ($('shareModalSub')) $('shareModalSub').textContent = party.code ? `Active Party Room ${party.code} â€¢ Choose where to share:` : 'Share link cleanly across apps or copy URL:';
 
     col.innerHTML = '';
     const addShareBtn = (label, primary, handler) => {
@@ -2465,26 +2250,26 @@
     };
 
     if (party.code && targetTrack) {
-      addShareBtn(`🎉 Send to Party Room ${party.code}`, true, () => {
+      addShareBtn(`ðŸŽ‰ Send to Party Room ${party.code}`, true, () => {
         party.suggestTrack(targetTrack);
         modal.classList.remove('open');
       });
     }
-    addShareBtn('🔗 Copy Invite / Track Link', !party.code, async () => {
+    addShareBtn('ðŸ”— Copy Invite / Track Link', !party.code, async () => {
       await copyText(url);
       modal.classList.remove('open');
       toast('Link copied to clipboard!', 'ok');
     });
-    addShareBtn('💬 Share to WhatsApp', false, () => {
+    addShareBtn('ðŸ’¬ Share to WhatsApp', false, () => {
       window.open(`https://wa.me/?text=${encodeURIComponent(shareMsg)}`, '_blank', 'noopener');
       modal.classList.remove('open');
     });
-    addShareBtn('✈ Share to Telegram', false, () => {
+    addShareBtn('âœˆ Share to Telegram', false, () => {
       window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(shareMsg)}`, '_blank', 'noopener');
       modal.classList.remove('open');
     });
     if (navigator.share) {
-      addShareBtn('📱 System Native Share Sheet', false, async () => {
+      addShareBtn('ðŸ“± System Native Share Sheet', false, async () => {
         try { await navigator.share({ title: 'DotMelo', text: shareMsg, url }); } catch (_) {}
         modal.classList.remove('open');
       });
@@ -2495,7 +2280,7 @@
   /* ---------- Synced Lyrics (LRCLIB) ---------- */
   async function fetchAndRenderLyrics(track) {
     state.lyricsLines = [];
-    if ($('lyricsTrackMeta')) $('lyricsTrackMeta').textContent = `${track.title} — ${track.artist}`;
+    if ($('lyricsTrackMeta')) $('lyricsTrackMeta').textContent = `${track.title} â€” ${track.artist}`;
     const box = $('lyricsBox');
     if (box) box.innerHTML = '<p class="lyric-line active">Fetching synced lyrics...</p>';
 
@@ -2509,7 +2294,7 @@
         state.lyricsLines = best.syncedLyrics.split('\n').map((ln) => {
           const m = ln.match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);
           if (!m) return null;
-          return { sec: Number(m[1]) * 60 + Number(m[2]), text: m[3].trim() || '♪' };
+          return { sec: Number(m[1]) * 60 + Number(m[2]), text: m[3].trim() || 'â™ª' };
         }).filter(Boolean);
       } else if (best?.plainLyrics) {
         state.lyricsLines = best.plainLyrics.split('\n').filter(Boolean).map((text, idx) => ({ sec: idx * 4, text }));
@@ -2554,7 +2339,7 @@
     else state.liked.unshift(track);
     saveJson(LS.LIKED, state.liked);
     if (state.activeTrack?.id === track.id && $('stageLikeBtn')) {
-      $('stageLikeBtn').textContent = idx < 0 ? '♥ Liked' : '♡ Like';
+      $('stageLikeBtn').textContent = idx < 0 ? 'â™¥ Liked' : 'â™¡ Like';
     }
     if ($('likedCount')) $('likedCount').textContent = String(state.liked.length);
     return idx < 0;
@@ -2586,7 +2371,7 @@
           <strong>${escapeHtml(t.title)}</strong>
           <span>${escapeHtml(t.artist)}</span>
         </div>
-        <button class="btn" type="button">▶ Play</button>
+        <button class="btn" type="button">â–¶ Play</button>
       </div>`).join('');
     box.querySelectorAll('[data-lib-idx]').forEach((row) => {
       row.addEventListener('click', () => {
@@ -2610,7 +2395,7 @@
         if (match?.browser_download_url) {
           card.href = match.browser_download_url;
           const sz = card.querySelector('[data-abi-size]');
-          if (sz && match.size) sz.textContent = `${(match.size / 1048576).toFixed(1)} MB ⬇`;
+          if (sz && match.size) sz.textContent = `${(match.size / 1048576).toFixed(1)} MB â¬‡`;
         }
       });
     } catch (_) {}
@@ -2673,11 +2458,19 @@
       playTrack(state.tracks[Math.floor(Math.random() * state.tracks.length)], { queue: state.tracks });
       navigate('player');
     });
+    $('shuffleChipBtn')?.addEventListener('click', () => {
+      if (!state.tracks.length) return;
+      state.shuffle = true;
+      playTrack(state.tracks[Math.floor(Math.random() * state.tracks.length)], { queue: state.tracks });
+      navigate('player');
+    });
+    // Keep Auto-Radio toggle live too
     $('autoRadioBtn')?.addEventListener('click', () => {
       state.repeat = false;
       $('autoRadioBtn')?.classList.toggle('active-toggle');
       toast('Continuous Auto-Radio toggled');
     });
+    // Home catalog defaults to Audius full audio + optional Desktop Proxy 320k
 
     // Player Controls & Seek
     const togglePlay = () => setPlayingState(!state.isPlaying);
@@ -2694,7 +2487,7 @@
     const toggleShuf = () => { state.shuffle = !state.shuffle; toast(`Shuffle: ${state.shuffle ? 'ON' : 'OFF'}`); };
     const toggleRep = () => {
       state.repeat = !state.repeat;
-      if ($('mRepeatBtn')) $('mRepeatBtn').textContent = state.repeat ? '🔂 One' : '🔁 Off';
+      if ($('mRepeatBtn')) $('mRepeatBtn').textContent = state.repeat ? 'ðŸ”‚ One' : 'ðŸ” Off';
       toast(`Repeat: ${state.repeat ? 'One' : 'Off'}`);
     };
     const cycleVibe = () => {
@@ -2732,7 +2525,7 @@
       state.videoMuted = !state.videoMuted;
       if (state.pairedAdaptiveAudio && audioEl) audioEl.muted = state.videoMuted;
       else if ($('webVideoEl')) $('webVideoEl').muted = state.videoMuted;
-      if ($('videoMuteBtn')) $('videoMuteBtn').textContent = state.videoMuted ? '🔇 Unmute' : '🔊 Mute';
+      if ($('videoMuteBtn')) $('videoMuteBtn').textContent = state.videoMuted ? 'ðŸ”‡ Unmute' : 'ðŸ”Š Mute';
     });
     $('videoFullscreenBtn')?.addEventListener('click', () => {
       const stg = $('videoStage');
@@ -2751,13 +2544,7 @@
       viz.innerHTML = Array.from({ length: 18 }, (_, i) => `<span class="viz-bar" style="height:${6 + (i % 5) * 3}px;animation-delay:${(i * 0.06).toFixed(2)}s;"></span>`).join('');
     }
 
-    // Reels Header & Option Modals
-    $('reelsMuteBtn')?.addEventListener('click', () => {
-      settings.reelsMuted = !settings.reelsMuted;
-      saveJson(LS.SETTINGS, settings);
-      if ($('setReelsMuted')) $('setReelsMuted').checked = settings.reelsMuted;
-      syncReelsMuteState();
-    });
+    // Modals & Share (Reels removed on Web BETA)
     $('closeReelOptsBtn')?.addEventListener('click', () => $('reelOptionsModal')?.classList.remove('open'));
     $('closeShareBtn')?.addEventListener('click', () => $('shareModal')?.classList.remove('open'));
     $('shareBtn')?.addEventListener('click', () => openShareModal(state.activeTrack));
@@ -2780,7 +2567,7 @@
         renderGuestUi();
         party.connectRoom(code, true);
       } else if (!guest.customized) {
-        openGuestModal({ mode: 'host', title: 'Host Listening Party', confirmLabel: 'Start Room →', onConfirm: () => party.connectRoom(code, true) });
+        openGuestModal({ mode: 'host', title: 'Host Listening Party', confirmLabel: 'Start Room â†’', onConfirm: () => party.connectRoom(code, true) });
       } else {
         party.connectRoom(code, true);
       }
@@ -2801,7 +2588,7 @@
         mode: 'join',
         title: /^\d{4}$/.test(clean) ? `Join Party ${clean}` : 'Join Listening Party',
         prefillCode: clean,
-        confirmLabel: 'Join Room →',
+        confirmLabel: 'Join Room â†’',
         onConfirm: (_, validCode) => party.connectRoom(validCode, false)
       });
     };
@@ -2810,7 +2597,7 @@
     $('hostPartyBtn')?.addEventListener('click', startHostFlow);
     $('heroJoinBtn')?.addEventListener('click', () => startJoinFlow($('heroPartyInput')?.value));
     $('joinPartyBtn')?.addEventListener('click', () => startJoinFlow($('codeInput')?.value));
-    $('pChangeNameBtn')?.addEventListener('click', () => openGuestModal({ mode: 'rename', title: 'Edit Display Name', confirmLabel: 'Save →' }));
+    $('pChangeNameBtn')?.addEventListener('click', () => openGuestModal({ mode: 'rename', title: 'Edit Display Name', confirmLabel: 'Save â†’' }));
     $('leavePartyBtn')?.addEventListener('click', () => party.leave(false));
     $('copyInviteBtn')?.addEventListener('click', async () => {
       const url = buildShareLink();
@@ -2978,7 +2765,7 @@
         mode: 'join',
         title: `Join Party Room ${inviteCode}`,
         prefillCode: inviteCode,
-        confirmLabel: 'Join Party →',
+        confirmLabel: 'Join Party â†’',
         onConfirm: (_, validCode) => party.connectRoom(validCode, false)
       });
     }

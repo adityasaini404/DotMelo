@@ -275,4 +275,22 @@ class DotMeloCoreUnitTest {
         assertEquals("Aditya #f9e8", PartyRoomManager.formatDisambiguatedParticipantLabel(guestDup, all))
         assertEquals("Priya", PartyRoomManager.formatDisambiguatedParticipantLabel(unique, all))
     }
+
+    @Test
+    fun testBhojpuriStrictQueueExcludesBhaktiUnlessDevotionalSeed() {
+        val pop1 = MusicTrack("b1", "Lollipop Lagelu", "Pawan Singh", "Bhojpuri Hits", 200, "", "", "", "", "", "", "")
+        val pop2 = MusicTrack("b2", "Nathuniya", "Khesari Lal Yadav", "Bhojpuri Party", 210, "", "", "", "", "", "", "")
+        val pop3 = MusicTrack("b3", "Devra Nihare", "Pawan Singh", "Bhojpuri Song", 190, "", "", "", "", "", "", "")
+        val bhakti = MusicTrack("d1", "Jai Maa Durga Bhajan", "Pawan Singh", "Devi Geet Bhakti", 240, "", "", "", "", "", "", "")
+        val mixed = listOf(pop1, bhakti, pop2, pop3)
+
+        val cleanPop = MusicRepository.filterTracksForStrictLanguage("bhojpuri", mixed, allowDevotional = false)
+        assertEquals(3, cleanPop.size)
+        assertFalse(cleanPop.any { it.id == "d1" })
+
+        val withBhakti = MusicRepository.filterTracksForStrictLanguage("bhojpuri", mixed, allowDevotional = true)
+        assertEquals(4, withBhakti.size)
+        assertTrue(MusicRepository.isDevotionalTrack(bhakti))
+        assertFalse(MusicRepository.isDevotionalTrack(pop1))
+    }
 }

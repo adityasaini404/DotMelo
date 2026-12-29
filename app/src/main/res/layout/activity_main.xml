@@ -205,6 +205,17 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <com.dotmelo.music.ui.SeasonalEffectView
+        android:id="@+id/seasonalOverlay"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:elevation="6dp"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"
         android:layout_width="0dp"
@@ -229,6 +240,22 @@
         app:menu="@menu/bottom_nav_music_menu"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/orbSearchBtn"
+        app:layout_goneMarginEnd="14dp" />
+
+    <ImageButton
+        android:id="@+id/orbSearchBtn"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="9dp"
+        android:background="@drawable/bg_bottom_nav"
+        android:contentDescription="Search"
+        android:elevation="20dp"
+        android:padding="15dp"
+        android:src="@drawable/ic_search_magnifier"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

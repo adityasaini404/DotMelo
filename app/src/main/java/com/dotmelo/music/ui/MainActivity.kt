@@ -141,6 +141,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupBottomNav() {
+        binding.orbSearchBtn.setOnClickListener {
+            MusicHaptics.confirm(it)
+            it.animate().scaleX(0.86f).scaleY(0.86f).setDuration(90L).withEndAction {
+                it.animate().scaleX(1f).scaleY(1f).setDuration(190L)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(2.0f)).start()
+            }.start()
+            switchToMusicMode("search")
+        }
         binding.bottomNav.setOnItemSelectedListener { item ->
             if (suppressNavListener) return@setOnItemSelectedListener true
             MusicHaptics.tick(binding.bottomNav)
@@ -168,6 +176,14 @@ class MainActivity : AppCompatActivity() {
         tabView.scaleY = 1f
         tabView.alpha = 1f
         when (style) {
+            "echo_orb" -> {
+                tabView.scaleX = 0.82f
+                tabView.scaleY = 0.90f
+                tabView.animate().scaleX(1.06f).scaleY(1.04f).setDuration(130L).withEndAction {
+                    tabView.animate().scaleX(1f).scaleY(1f).setDuration(190L)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.0f)).start()
+                }.start()
+            }
             "minimal" -> {
                 tabView.scaleX = 0.84f
                 tabView.scaleY = 0.84f
@@ -263,6 +279,22 @@ class MainActivity : AppCompatActivity() {
         binding.fragmentContainer.setBackgroundColor(Color.TRANSPARENT)
 
         val effectiveBottom = MusicThemeManager.getMusicBottomStyle(this)
+        binding.seasonalOverlay.setEffect(MusicThemeManager.getSeasonalEffect(this), mt.isLight)
+        val isEchoOrb = effectiveBottom == "echo_orb"
+        binding.orbSearchBtn.visibility = if (isEchoOrb) View.VISIBLE else View.GONE
+        binding.orbSearchBtn.imageTintList = ColorStateList.valueOf(mt.primaryTextColor)
+        binding.orbSearchBtn.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (mt.isLight) Color.parseColor("#F5FFFFFF") else ColorUtils.setAlphaComponent(mt.elevatedColor, 240))
+            setStroke((1.1f * density).toInt().coerceAtLeast(1), if (mt.isLight) Color.parseColor("#DCDCE6") else ColorUtils.setAlphaComponent(Color.WHITE, 45))
+        }
+        binding.bottomNav.menu.findItem(R.id.nav_music_search)?.isVisible = !isEchoOrb
+        val orbLp = binding.orbSearchBtn.layoutParams as? ViewGroup.MarginLayoutParams
+        if (orbLp != null) {
+            orbLp.bottomMargin = lastNavBottomInset + (8 * density).toInt()
+            binding.orbSearchBtn.layoutParams = orbLp
+        }
+
         binding.bottomNav.labelVisibilityMode = com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_SELECTED
         binding.bottomNav.itemPaddingTop = (6 * density).toInt()
         binding.bottomNav.itemPaddingBottom = (6 * density).toInt()
@@ -272,6 +304,13 @@ class MainActivity : AppCompatActivity() {
         val lp = binding.bottomNav.layoutParams as? ViewGroup.MarginLayoutParams
         if (lp != null) {
             when (effectiveBottom) {
+                "echo_orb" -> {
+                    lp.marginStart = (14 * density).toInt()
+                    lp.marginEnd = (10 * density).toInt()
+                    lp.bottomMargin = lastNavBottomInset + (5 * density).toInt()
+                    lp.height = (62 * density).toInt()
+                    binding.bottomNav.setPadding(padH, padV, padH, padV)
+                }
                 "dynamic_pill" -> {
                     lp.marginStart = (22 * density).toInt()
                     lp.marginEnd = (22 * density).toInt()
@@ -302,6 +341,11 @@ class MainActivity : AppCompatActivity() {
         val liquidGlassOn = mt.isGlass || MusicThemeManager.isLiquidGlassEnabled(this)
         val hairlineRim = if (mt.isLight) Color.parseColor("#D4D4DE") else ColorUtils.setAlphaComponent(Color.WHITE, 36)
         binding.bottomNav.background = when {
+            effectiveBottom == "echo_orb" -> GradientDrawable().apply {
+                setColor(if (mt.isLight) Color.parseColor("#F5FFFFFF") else ColorUtils.setAlphaComponent(mt.elevatedColor, 240))
+                cornerRadius = 31f * density
+                setStroke((1.1f * density).toInt().coerceAtLeast(1), if (mt.isLight) Color.parseColor("#DCDCE6") else ColorUtils.setAlphaComponent(Color.WHITE, 45))
+            }
             isMaterialTheme -> GradientDrawable().apply {
                 setColor(mt.surfaceColor)
                 cornerRadius = 26f * density

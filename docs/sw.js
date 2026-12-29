@@ -1,4 +1,4 @@
-const CACHE_NAME = "dotmelo-spa-v2.0.0";
+const CACHE_NAME = "dotmelo-spa-v2.1.0-beta";
 const APP_SHELL = [
   "./",
   "./index.html",

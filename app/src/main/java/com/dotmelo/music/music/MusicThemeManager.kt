@@ -38,7 +38,8 @@ object MusicThemeManager {
     private const val KEY_HAPTICS = "music_haptics_enabled"
     private const val KEY_EQ_PRESET = "music_dsp_eq_preset"        // 0..5
     private const val KEY_BASS_BOOST = "music_dsp_bass_boost"      // 0..1000
-    private const val KEY_BOTTOM_STYLE = "music_bottom_nav_style"  // signature | liquid_glass | aurora_pill | dynamic_pill | edge_dock | minimal
+    private const val KEY_BOTTOM_STYLE = "music_bottom_nav_style"  // echo_orb | signature | liquid_glass | aurora_pill | dynamic_pill | edge_dock | minimal | neo_split | monolith_bar
+    private const val KEY_SEASONAL_EFFECT = "music_seasonal_effect" // off | snow | bubbles | autumn | petals | rain | fireflies
     private const val KEY_DYNAMIC_ART = "music_dynamic_artwork"
     private const val KEY_VIDEO_QUALITY = "music_video_quality"      // auto | 1080 | 720 | 480 | 360
     private const val KEY_WIFI_ONLY_DL = "music_wifi_only_dl"
@@ -93,7 +94,18 @@ object MusicThemeManager {
         Color.parseColor("#C8F526") to "Lime"
     )
 
+    val seasonalEffects = listOf(
+        "off" to "Off",
+        "snow" to "Winter Snow",
+        "bubbles" to "Floating Bubbles",
+        "autumn" to "Autumn Leaves",
+        "petals" to "Spring Petals",
+        "rain" to "Monsoon Rain",
+        "fireflies" to "Dot Fireflies"
+    )
+
     val musicBottomStyles = listOf(
+        "echo_orb" to "Expressive Pill + Orb",
         "minimal" to "Nothing Dots",
         "signature" to "Glow Dock",
         "liquid_glass" to "Liquid Glass",
@@ -947,11 +959,19 @@ object MusicThemeManager {
     }
 
     fun getMusicBottomStyle(ctx: Context): String =
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_BOTTOM_STYLE, "minimal") ?: "minimal"
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_BOTTOM_STYLE, "echo_orb") ?: "echo_orb"
 
     fun setMusicBottomStyle(ctx: Context, style: String) {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString(KEY_BOTTOM_STYLE, style).apply()
+    }
+
+    fun getSeasonalEffect(ctx: Context): String =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_SEASONAL_EFFECT, "off") ?: "off"
+
+    fun setSeasonalEffect(ctx: Context, effect: String) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_SEASONAL_EFFECT, effect).apply()
     }
 
     fun screenBackgroundDrawable(theme: MusicTheme): Drawable {

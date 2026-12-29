@@ -66,6 +66,7 @@ object MusicPlayerController {
     private val recentTracks = mutableListOf<MusicTrack>()
     private val ytReResolveTriedIds = mutableSetOf<String>()
     private val fallbackTriedIds = mutableSetOf<String>()
+    private val sameStreamRetriedIds = mutableSetOf<String>()
     private val playbackGeneration = AtomicLong(0L)
     private var videoProbeJob: kotlinx.coroutines.Job? = null
     private var prewarmJob: kotlinx.coroutines.Job? = null
@@ -214,17 +215,17 @@ object MusicPlayerController {
                 .setHttpRequestHeaders(dataSpec.httpRequestHeaders + headers)
                 .build()
         }
-        val chunkedHttp = YouTubeChunkedDataSource.Factory(resolvingHttp, 393_216L)
+        val chunkedHttp = YouTubeChunkedDataSource.Factory(resolvingHttp, 2L * 1024L * 1024L)
         val cachedFactory = PlayerMediaCache.wrapDataSourceFactory(app, DefaultDataSource.Factory(app, chunkedHttp))
         val mediaSourceFactory = DefaultMediaSourceFactory(cachedFactory)
-            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(4))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                60_000,   // min buffer 60s so mobile speed drops never stall playback
-                180_000,  // max buffer 3m for uninterrupted YouTube & JioSaavn playback
-                1_200,    // smooth start threshold
-                2_500     // stable rebuffer threshold (no rapid stutter loop)
+                30_000,   // min buffer 30s — avoids idle NAT drops at ~60s on mobile networks
+                120_000,  // max buffer 2m for uninterrupted YouTube & JioSaavn playback
+                800,      // snappy playback start
+                1_500     // quick recovery after brief network dip
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
@@ -298,6 +299,16 @@ object MusicPlayerController {
                     }
                     if (track.streamUrl96.isNotBlank() && currentUri == track.streamUrl160 && currentUri != track.streamUrl96) {
                         playResolvedUri(app, track, track.streamUrl96, resumePositionMs = resumeMs, gen = currentGen)
+                        return
+                    }
+                    // 1b) Transient socket/NAT drop recovery (e.g. ~1m mobile stall): retry exact URL once at resumeMs
+                    if (currentUri.isNotBlank() && sameStreamRetriedIds.add("${track.id}:$currentUri")) {
+                        _state.value = _state.value.copy(isBuffering = true, errorMessage = null)
+                        mainHandler.postDelayed({
+                            if (playbackGeneration.get() == currentGen && _state.value.currentTrack?.id == track.id) {
+                                playResolvedUri(app, track, currentUri, resumePositionMs = resumeMs, gen = currentGen)
+                            }
+                        }, 350L)
                         return
                     }
 
@@ -419,6 +430,7 @@ object MusicPlayerController {
         isVideoHandoffPaused = !autoPlay
         ytReResolveTriedIds.remove(track.id)
         fallbackTriedIds.remove(track.id)
+        sameStreamRetriedIds.removeAll { it.startsWith("${track.id}:") }
         recordRecent(app, track)
         saveLastSession(app, effectiveQueue, finalIdx, resumePositionMs)
         _state.value = _state.value.copy(
@@ -477,7 +489,11 @@ object MusicPlayerController {
                 (catalogRadio + ytRadio).distinctBy { it.id }
             )
             val langLocked = if (!seedLang.isNullOrBlank()) {
-                MusicRepository.filterTracksForStrictLanguage(seedLang, userFiltered)
+                MusicRepository.filterTracksForStrictLanguage(
+                    seedLang,
+                    userFiltered,
+                    allowDevotional = MusicRepository.isDevotionalTrack(seed)
+                )
             } else {
                 userFiltered
             }

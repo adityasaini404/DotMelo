@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>DotMelo — Music, HD Video Reels &amp; Listening Party</title>
-  <meta name="description" content="DotMelo is an open-source, zero-ad Music, Reels &amp; Listening Party platform for Android and Desktop with real-time MQTT cross-device sync, HD video, and synced lyrics." />
+  <title>DotMelo Web BETA — Full Music, Synced Lyrics &amp; Listening Party</title>
+  <meta name="description" content="DotMelo Web BETA — Open-source, zero-ad Music &amp; Listening Party web studio with full-length playback, HD video stage, and real-time MQTT cross-device sync." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="DotMelo — Music, HD Video Reels &amp; Listening Party" />
   <meta property="og:description" content="Stream tracks, watch vertical HD Reels, and sync Listening Parties across phone and laptop with instant chat." />
@@ -26,15 +26,11 @@
       <a class="brand" href="#home" data-route="home">
         <img src="icon.png" alt="DotMelo" width="34" height="34" onerror="this.onerror=null;this.src='favicon.svg';" />
         <span>DotMelo</span>
-        <span class="brand-ver mono">v1.3</span>
+        <span class="brand-ver mono">BETA</span>
       </a>
       <button class="side-nav-btn active" data-route="home" type="button">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
         <span>Home</span>
-      </button>
-      <button class="side-nav-btn" data-route="reels" type="button">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4zm-6.75 11.25L10 12.5l-1.25 2.75L6 16.5l2.75 1.25L10 20.5l1.25-2.75L14 16.5l-2.75-1.25z"/></svg>
-        <span>Reels</span>
       </button>
       <button class="side-nav-btn" data-route="player" type="button">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
@@ -74,7 +70,7 @@
         <a class="header-brand" href="#home" data-route="home">
           <img src="icon.png" alt="DotMelo Logo" width="32" height="32" onerror="this.onerror=null;this.src='favicon.svg';" />
           <div class="header-brand-text">
-            <strong>DotMelo</strong>
+            <strong>DotMelo <span class="beta-chip mono">BETA</span></strong>
             <span id="topRoutePill" class="header-sub">Home</span>
           </div>
         </a>
@@ -114,16 +110,16 @@
       </div>
 
       <div class="spa-content">
-        <!-- VIEW 1: HOME, CAROUSEL & LIVE CATALOG -->
+        <!-- VIEW 1: HOME, CIRCULAR CAROUSEL & LIVE CATALOG -->
         <section id="viewHome" class="spa-view">
           <div class="hero-banner">
             <div class="hero-intro">
-              <span id="heroGreetingBadge" class="badge">DOTMELO STUDIO</span>
-              <h1>Music, HD Reels &amp; Synced Parties.</h1>
-              <p>Stream instant tracks, swipe full-screen vertical Reels, and host real-time Listening Parties across phones and laptops.</p>
+              <span id="heroGreetingBadge" class="badge">DOTMELO WEB • BETA</span>
+              <h1>Full Music &amp; Synced Listening Parties.</h1>
+              <p>Stream full-length songs via our desktop proxy or Audius, follow synced lyrics, and sync cross-device Listening Parties live.</p>
               <div class="hero-cta-row">
                 <button id="heroOpenPartyBtn" class="btn primary" type="button">Start Party</button>
-                <button class="btn" data-route="reels" type="button">Watch Reels</button>
+                <button class="btn" data-route="player" type="button">Open Player</button>
                 <button class="btn" data-route="downloads" type="button">Android APK</button>
               </div>
               <div class="hero-party-bar">
@@ -149,6 +145,7 @@
             </div>
 
             <div id="moodChips" class="lang-chips">
+              <button id="shuffleChipBtn" class="shuffle-orb-chip" type="button" title="Shuffle Mix" aria-label="Shuffle Mix">⇄</button>
               <button class="chip active" data-q="Trending Hindi Songs" type="button">Trending</button>
               <button class="chip" data-q="Arijit Singh Hits" type="button">For You</button>
               <button class="chip" data-q="Latest Bollywood Hindi Hits" type="button">Hindi</button>
@@ -179,18 +176,7 @@
           </div>
         </section>
 
-        <!-- VIEW 2: INSTAGRAM-STYLE VERTICAL VIDEO REELS -->
-        <section id="viewReels" class="spa-view">
-          <div class="reels-shell">
-            <div class="reels-topbar-min">
-              <strong>Reels</strong>
-              <button id="reelsMuteBtn" class="btn" style="padding:5px 11px;font-size:0.74rem;" type="button">🔊 Sound</button>
-            </div>
-            <div id="reelsFeedContainer" class="reels-feed-container">
-              <div class="skeleton-row" style="height:480px;"></div>
-            </div>
-          </div>
-        </section>
+        <!-- Reels removed on Web BETA per user request -->
 
         <!-- VIEW 3: NOW PLAYING & DUAL-ENGINE VIDEO STAGE -->
         <section id="viewPlayer" class="spa-view">
@@ -605,9 +591,9 @@
   <!-- NATIVE-STYLE MOBILE BOTTOM NAV -->
   <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Mobile Navigation">
     <button class="mob-tab active" data-route="home" type="button"><span class="ico">🏠</span><span>Home</span></button>
-    <button class="mob-tab" data-route="reels" type="button"><span class="ico">🎬</span><span>Reels</span></button>
     <button class="mob-tab" data-route="player" type="button"><span class="ico">▶</span><span>Player</span></button>
     <button class="mob-tab" data-route="party" type="button"><span class="ico">🎉</span><span>Party</span><span id="mobilePartyBadge" class="tab-badge hidden">0</span></button>
+    <button class="mob-tab" data-route="library" type="button"><span class="ico">📚</span><span>Library</span></button>
     <button class="mob-tab" data-route="settings" type="button"><span class="ico">⚙</span><span>Settings</span></button>
   </nav>
 

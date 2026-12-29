@@ -99,10 +99,34 @@ object MusicRepository {
         "Alan Walker"
     )
 
-    suspend fun fetchPopularArtists(): List<MusicArtist> = withContext(Dispatchers.IO) {
-        if (cachedArtists.isNotEmpty() && cachedArtists.size >= 18) return@withContext cachedArtists
+    suspend fun fetchPopularArtists(seedTracks: List<MusicTrack> = emptyList(), languageHint: String = ""): List<MusicArtist> = withContext(Dispatchers.IO) {
+        val dynamicNames = LinkedHashSet<String>()
+        // 1) Derive artists dynamically from live feed / active tracks first
+        seedTracks.forEach { tr ->
+            tr.artist.split(",", "&", "feat.", "ft.", "|")
+                .map { it.trim() }
+                .filter { it.length in 3..32 && !it.equals("Various Artists", true) && !it.equals("Unknown", true) }
+                .forEach { dynamicNames.add(it) }
+        }
+        // 2) Augment from live trending JioSaavn charts for the user's region/language
+        if (dynamicNames.size < 14) {
+            val langQ = when {
+                languageHint.isNotBlank() && languageHint != "all" -> "Top $languageHint Songs 2026"
+                RegionNetworkHelper.isSouthAsianRegion(YouTubeNewPipeSource.appContext) -> "Top Trending India 2026"
+                else -> "Global Top Hits 2026"
+            }
+            val liveSongs = runCatching { searchTracksInternal(langQ, 28) }.getOrDefault(emptyList())
+            liveSongs.forEach { tr ->
+                tr.artist.split(",", "&", "feat.", "ft.", "|")
+                    .map { it.trim() }
+                    .filter { it.length in 3..32 && !it.equals("Various Artists", true) }
+                    .forEach { dynamicNames.add(it) }
+            }
+        }
+        // 3) Safety fallback only if live network is completely empty
+        val targetNames = dynamicNames.take(18).ifEmpty { featuredArtistNames.take(12) }
         val artists = coroutineScope {
-            featuredArtistNames.map { name ->
+            targetNames.map { name ->
                 async {
                     val primary = runCatching {
                         val url = "$SAAVN_BASE?__call=search.getArtistResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&q=${enc(name)}&n=1&p=1"
@@ -119,7 +143,9 @@ object MusicRepository {
                     if (primary.imageUrl.isNotBlank()) {
                         primary
                     } else {
-                        val fallbackImg = runCatching {
+                        val fallbackImg = seedTracks.firstOrNull {
+                            it.artist.contains(name, true) && it.imageUrl.isNotBlank()
+                        }?.imageUrl ?: runCatching {
                             searchTracksInternal(name, 2).firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
                                 ?: searchAppleCatalogInternal(name, 2).firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
                         }.getOrNull().orEmpty()
@@ -127,8 +153,8 @@ object MusicRepository {
                     }
                 }
             }.map { it.await() }
-        }.filter { it.name.isNotBlank() }
-        if (artists.count { it.imageUrl.isNotBlank() } >= 12) cachedArtists = artists
+        }.filter { it.name.isNotBlank() }.distinctBy { it.name.lowercase() }
+        if (artists.count { it.imageUrl.isNotBlank() } >= 6) cachedArtists = artists
         artists
     }
 
@@ -1321,19 +1347,39 @@ object MusicRepository {
         }
     }
 
-    fun filterTracksForStrictLanguage(langId: String, tracks: List<MusicTrack>): List<MusicTrack> {
+    private val devotionalMarkers = listOf(
+        "bhajan", "bhakti", "aarti", "arti ", "chalisa", "mantra", "katha",
+        "devi geet", "chhath", "chhat ", "kanwar", "bol bam", "har har",
+        "shiv ", "bhole", "mahadev", "hanuman", "krishna", "radha", "shyam",
+        "durga", "mata ", "maa ", "jai ", "stotram", "vandana", "kirtan",
+        "keertan", "prarthana", "satsang", "sunderkand", "navratri", "ganpati",
+        "ganesh", "bappa", "ram bhajan", "shri ram", "sita ram", "kailash",
+        "devotional", "bhakti geet", "bhojpuri bhakti", "sohar", "pachra"
+    )
+
+    fun isDevotionalTrack(track: MusicTrack): Boolean {
+        val hay = " ${track.title} ${track.album} ${track.artist} ".lowercase()
+        return devotionalMarkers.any { hay.contains(it) }
+    }
+
+    fun filterTracksForStrictLanguage(langId: String, tracks: List<MusicTrack>, allowDevotional: Boolean = false): List<MusicTrack> {
         val clean = langId.lowercase().trim()
         if (clean.isBlank() || clean == "all" || tracks.isEmpty()) return tracks
-        val matched = tracks.filter { tr ->
+        val basePool = if (!allowDevotional) {
+            tracks.filterNot { isDevotionalTrack(it) }.ifEmpty { tracks }
+        } else {
+            tracks
+        }
+        val matched = basePool.filter { tr ->
             val inferred = inferTrackLanguage(tr)
             inferred == clean || (inferred == null && "${tr.title} ${tr.artist} ${tr.album}".lowercase().contains(clean))
         }
         if (matched.size >= 3) return matched
-        val noCrossRegional = tracks.filter { tr ->
+        val noCrossRegional = basePool.filter { tr ->
             val inferred = inferTrackLanguage(tr)
             inferred == null || inferred == clean
         }
-        return noCrossRegional.ifEmpty { tracks }
+        return noCrossRegional.ifEmpty { basePool }
     }
 
     fun filterTracksBySelectedLanguages(ctx: android.content.Context, tracks: List<MusicTrack>): List<MusicTrack> {
