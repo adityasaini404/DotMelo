@@ -75,6 +75,8 @@ object YouTubeNewPipeSource {
         private set
     @Volatile
     var webViewUserAgent: String = ""
+    @Volatile
+    var webViewCookies: String = ""
 
     private fun logD(msg: String) {
         try {
@@ -317,18 +319,21 @@ object YouTubeNewPipeSource {
             client == "MWEB" -> mapOf(
                 "User-Agent" to webViewUserAgent.ifBlank { YT_UA },
                 "Origin" to "https://m.youtube.com",
-                "Referer" to "https://m.youtube.com/"
-            )
+                "Referer" to "https://m.youtube.com/",
+                "Cookie" to webViewCookies
+            ).filterValues { it.isNotBlank() }
             client == "WEB" -> mapOf(
                 "User-Agent" to webViewUserAgent.ifBlank { YT_UA },
                 "Origin" to "https://www.youtube.com",
-                "Referer" to "https://www.youtube.com/"
-            )
+                "Referer" to "https://www.youtube.com/",
+                "Cookie" to webViewCookies
+            ).filterValues { it.isNotBlank() }
             else -> mapOf(
                 "User-Agent" to YT_UA,
                 "Origin" to "https://www.youtube.com",
-                "Referer" to "https://www.youtube.com/"
-            )
+                "Referer" to "https://www.youtube.com/",
+                "Cookie" to webViewCookies
+            ).filterValues { it.isNotBlank() }
         }
     }
 
@@ -541,15 +546,19 @@ object YouTubeNewPipeSource {
         var unverifiedFallback: List<VideoQualityOption> = emptyList()
 
         if (vid.isNotBlank()) {
-            // Prefer ANDROID_VR -> IOS (with HLS full-video fallback) -> ANDROID -> VISIONOS
-            var backupHls = ""
-            for (clientName in listOf("ANDROID_VR", "IOS", "ANDROID", "VISIONOS")) {
+            val allowAv1 = runCatching { com.dotmelo.music.utils.DeviceMediaCapabilities.supportsAv1() }.getOrDefault(false)
+            // Merge across IOS (HLS multi-bitrate + progressive) -> ANDROID_VR -> ANDROID -> WEB_EMBEDDED -> VISIONOS
+            val mergedVerified = LinkedHashMap<Int, VideoQualityOption>()
+            for (clientName in listOf("IOS", "ANDROID_VR", "ANDROID", "WEB_EMBEDDED_PLAYER", "VISIONOS")) {
                 val parsed = fetchInnerTubePlayerJson(vid, clientName = clientName) ?: continue
                 val sd = parsed.optJSONObject("streamingData") ?: continue
-                if (clientName == "IOS" && backupHls.isBlank()) {
+                if (clientName == "IOS") {
                     val hlsRaw = sd.optString("hlsManifestUrl").orEmpty().trim()
-                    if (hlsRaw.startsWith("http", true)) backupHls = hlsRaw
+                    if (hlsRaw.startsWith("http", true)) {
+                        mergedVerified.putIfAbsent(720, VideoQualityOption(720, "720p HLS", hlsRaw, "", isMuxed = true))
+                    }
                 }
+                val clientOut = LinkedHashMap<Int, VideoQualityOption>()
                 val adaptive = sd.optJSONArray("adaptiveFormats")
                 val muxed = sd.optJSONArray("formats")
 
@@ -581,7 +590,7 @@ object YouTubeNewPipeSource {
                     }
                 }
 
-                // Prefer H.264 (avc1) adaptive MP4 up to 1080p first, then any video/mp4
+                // Prefer H.264 (avc1) adaptive MP4; skip AV1 unless hardware supports it
                 if (adaptive != null) {
                     for (avcOnly in listOf(true, false)) {
                         for (i in 0 until adaptive.length()) {
@@ -590,38 +599,38 @@ object YouTubeNewPipeSource {
                             val h = f.optInt("height", 0)
                             val u = f.optString("url")
                             val isAvc = mime.contains("avc1", true)
+                            val isAv1 = mime.contains("av01", true)
+                            if (isAv1 && !allowAv1) continue
                             if (mime.contains("video/mp4", true) && h in 360..1080 && u.startsWith("http", true)) {
                                 if (avcOnly && !isAvc) continue
-                                if (!out.containsKey(h)) {
-                                    out[h] = VideoQualityOption(h, "${h}p HD", u, bestAudio, isMuxed = false)
+                                if (!clientOut.containsKey(h)) {
+                                    clientOut[h] = VideoQualityOption(h, "${h}p HD", u, bestAudio, isMuxed = false)
                                 }
                             }
                         }
                     }
                 }
 
-                // Muxed streams as guaranteed fallback (add any missing heights or lower key)
                 if (muxed != null) {
                     for (i in 0 until muxed.length()) {
                         val f = muxed.optJSONObject(i) ?: continue
                         val h = f.optInt("height", 0)
                         val u = f.optString("url")
                         if (h >= 240 && u.startsWith("http", true)) {
-                            if (!out.containsKey(h)) {
-                                out[h] = VideoQualityOption(h, "${h}p", u, "", isMuxed = true)
+                            if (!clientOut.containsKey(h)) {
+                                clientOut[h] = VideoQualityOption(h, "${h}p", u, "", isMuxed = true)
                             } else if (h <= 480) {
-                                // Keep a muxed emergency fallback preset in the list too
-                                out[h - 1] = VideoQualityOption(h, "${h}p Direct", u, "", isMuxed = true)
+                                clientOut[h - 1] = VideoQualityOption(h, "${h}p Direct", u, "", isMuxed = true)
                             }
                         }
                     }
                 }
 
-                if (out.isNotEmpty()) {
-                    val ordered = out.values.sortedByDescending {
+                if (clientOut.isNotEmpty()) {
+                    val ordered = clientOut.values.sortedByDescending {
                         when {
-                            it.height in 360..720 && it.isMuxed -> 3000 + it.height
-                            it.height in 480..720 -> 2000 + it.height
+                            it.height in 480..720 && it.isMuxed -> 3000 + it.height
+                            it.height in 480..1080 -> 2000 + it.height
                             it.isMuxed -> 1000 + it.height
                             else -> it.height
                         }
@@ -633,38 +642,13 @@ object YouTubeNewPipeSource {
                         probeStreamPlayable(cand.videoUrl) &&
                             (cand.isMuxed || cand.audioUrl.isBlank() || probeStreamPlayable(cand.audioUrl))
                     }
-                    val hlsManifest = if (clientName == "IOS") {
-                        sd.optString("hlsManifestUrl").orEmpty().trim().takeIf { it.startsWith("http", true) }
-                    } else null
-                    if (verifiedList.isNotEmpty()) {
-                        out.clear()
-                        verifiedList.forEach { v -> out[v.height] = v }
-                        val hlsAlt = hlsManifest ?: backupHls.takeIf { it.isNotBlank() }
-                        if (!hlsAlt.isNullOrBlank()) {
-                            out.putIfAbsent(719, VideoQualityOption(720, "720p HLS", hlsAlt, "", isMuxed = true))
-                        }
+                    verifiedList.forEach { v -> mergedVerified.putIfAbsent(v.height, v) }
+                    if (mergedVerified.keys.any { it >= 720 } && mergedVerified.size >= 2) {
                         break
                     }
-                    if (!hlsManifest.isNullOrBlank()) {
-                        out.clear()
-                        out[720] = VideoQualityOption(720, "720p HLS", hlsManifest, "", isMuxed = true)
-                        break
-                    }
-                    out.clear()
-                } else if (backupHls.isNotBlank() && clientName == "IOS") {
-                    out[720] = VideoQualityOption(720, "720p HLS", backupHls, "", isMuxed = true)
                 }
             }
-            if (out.isEmpty() && backupHls.isNotBlank()) {
-                out[720] = VideoQualityOption(720, "720p HLS", backupHls, "", isMuxed = true)
-            }
-            if (out.isEmpty()) {
-                val iosJson = fetchInnerTubePlayerJson(vid, clientName = "IOS")
-                val hls = iosJson?.optJSONObject("streamingData")?.optString("hlsManifestUrl").orEmpty().trim()
-                if (hls.startsWith("http", true)) {
-                    out[720] = VideoQualityOption(720, "720p HLS", hls, "", isMuxed = true)
-                }
-            }
+            mergedVerified.values.forEach { v -> out[v.height] = v }
         }
 
         // Fallback to NewPipe StreamInfo if InnerTube didn't return playable video streams
@@ -875,6 +859,10 @@ object YouTubeNewPipeSource {
                         put("deviceModel", "Quest 3")
                         put("androidSdkVersion", 32)
                     }
+                    "WEB_EMBEDDED_PLAYER" -> {
+                        put("clientName", "WEB_EMBEDDED_PLAYER")
+                        put("clientVersion", "1.20250205.00.00")
+                    }
                     else -> {
                         put("clientName", "ANDROID")
                         put("clientVersion", "20.10.38")
@@ -891,7 +879,12 @@ object YouTubeNewPipeSource {
                 put("videoId", videoId)
                 put("contentCheckOk", true)
                 put("racyCheckOk", true)
-                put("context", JSONObject().apply { put("client", clientObj) })
+                put("context", JSONObject().apply {
+                    put("client", clientObj)
+                    if (clientName == "WEB_EMBEDDED_PLAYER") {
+                        put("thirdParty", JSONObject().apply { put("embedUrl", "https://www.youtube.com/") })
+                    }
+                })
             }
             val (ua, idHdr, verHdr) = when (clientName) {
                 "VISIONOS" -> Triple(VISIONOS_UA, "101", "0.1")
@@ -901,6 +894,7 @@ object YouTubeNewPipeSource {
                     "21.03.1"
                 )
                 "ANDROID_VR" -> Triple(ANDROID_VR_UA, "28", "1.65.10")
+                "WEB_EMBEDDED_PLAYER" -> Triple(YT_UA, "56", "1.20250205.00.00")
                 else -> Triple(ANDROID_UA, "3", "20.10.38")
             }
             val reqBuilder = Request.Builder()

@@ -43,6 +43,38 @@ object DeviceMediaCapabilities {
         return bucket
     }
 
+    @Volatile
+    private var cachedAv1: Boolean? = null
+    @Volatile
+    private var cachedVp9: Boolean? = null
+
+    fun supportsAv1(): Boolean {
+        cachedAv1?.let { return it }
+        val res = hasHardwareDecoderFor("video/av01")
+        cachedAv1 = res
+        return res
+    }
+
+    fun supportsVp9(): Boolean {
+        cachedVp9?.let { return it }
+        val res = hasHardwareDecoderFor("video/x-vnd.on2.vp9")
+        cachedVp9 = res
+        return res
+    }
+
+    private fun hasHardwareDecoderFor(mime: String): Boolean {
+        return try {
+            val infos = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+            infos.any { info ->
+                !info.isEncoder &&
+                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !info.isSoftwareOnly) &&
+                    info.supportedTypes.any { it.equals(mime, true) }
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     /**
      * Physical display short-edge cap so 720p/1080p phones don't waste bandwidth or stall on heavy 12GB 4K HDR MKVs in Auto mode.
      */

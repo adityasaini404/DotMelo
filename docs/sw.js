@@ -1,12 +1,14 @@
-const CACHE_NAME = "dotmelo-spa-v1.2.1";
+const CACHE_NAME = "dotmelo-spa-v2.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./player.html",
   "./styles.css",
   "./app.js",
+  "./manifest.webmanifest",
   "./icon.png",
   "./icon-192.png",
-  "./manifest.webmanifest"
+  "./favicon.svg"
 ];
 
 self.addEventListener("install", (event) => {
@@ -26,19 +28,18 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== location.origin) return;
   event.respondWith(
-    fetch(req)
+    fetch(event.request)
       .then((res) => {
         if (res && res.status === 200) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(event.request))
   );
 });

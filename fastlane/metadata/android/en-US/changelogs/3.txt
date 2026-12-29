@@ -1,6 +1,7 @@
 DotMelo v1.2.0 Release Notes:
-- Millisecond Party Sync (compact <3.15KB packets, RTT ping/pong calibration, micro playback-rate lock & bidirectional Web <-> Android suggest)
-- WhatsApp/Telegram-style Party Chat Room with avatars, tail bubbles, tap-to-reply quotes, in-chat song cards & Auto-Accept DJ toggle
-- Dynamic Encrypted Account (PBKDF2 + AES-256-GCM .dotvault & Private GitHub Gist sync) + Guest Mode Display Name & Accent Studio
-- True Material 3 UI overhaul (M3 Wavy mini-player & seekbar, tonal cards/dialogs, active M3 nav pill) + Dynamic HD Hero Logo & grouped Settings Studio
-- Unified Web Music SPA & installable PWA with Universal Android App Links (/DotMelo/?party=XXXX)
+- Real-Time Cross-Device Party Sync via dual MQTT WebSocket brokers (HiveMQ + EMQX) with msg_ack delivery status, presence roster, auto-reconnect, and history restore
+- Frictionless zero-login Guest Party joining with display names & unique session IDs
+- Permanent DotMelo header logo, polished top bar & interactive multi-slide Hero Carousel
+- Instagram-inspired vertical Reels redesign with right side rail, Comments, Share sheet & Reels Options
+- Critical video playback fixes across Android (AV1 capability check, WebView cookies, multi-URL fallback) & Web/Desktop proxy (adaptive H.264/AAC + YT fallback)
+- Upgraded Settings Studio with crisp 24dp/23px icons and live persisted playback/privacy/data preferences

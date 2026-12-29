@@ -100,6 +100,8 @@ object YouTubeWebViewExtractor {
                             val mime = parsed?.getQueryParameter("mime").orEmpty().lowercase()
                             val itag = parsed?.getQueryParameter("itag").orEmpty()
                             val clen = parsed?.getQueryParameter("clen")?.toLongOrNull() ?: 0L
+                            val ck = runCatching { CookieManager.getInstance().getCookie("https://www.youtube.com").orEmpty() }.getOrDefault("")
+                            if (ck.isNotBlank()) YouTubeNewPipeSource.webViewCookies = ck
                             // Ignore tiny <450KB video ad/preview fragments when full stream clen is present
                             if ((mime.contains("video") || itag in setOf("18", "22", "134", "135", "136", "137", "243", "244", "247", "248", "396", "397", "398", "399")) && (clen == 0L || clen >= 450_000L)) {
                                 val h = when (itag) {
@@ -165,6 +167,13 @@ object YouTubeWebViewExtractor {
                             """
                             (function(){
                               try {
+                                var buttons = document.querySelectorAll('button, [role="button"]');
+                                for (var i = 0; i < buttons.length; i++) {
+                                  var txt = (buttons[i].innerText || buttons[i].textContent || '').toLowerCase();
+                                  if (txt.indexOf('accept all') !== -1 || txt.indexOf('reject all') !== -1 || txt.indexOf('i agree') !== -1) {
+                                    buttons[i].click(); break;
+                                  }
+                                }
                                 var skip = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern');
                                 if (skip) skip.click();
                                 var v = document.querySelector('video');
@@ -193,6 +202,8 @@ object YouTubeWebViewExtractor {
 
         mainHandler.post {
             runCatching {
+                val ck = CookieManager.getInstance().getCookie("https://www.youtube.com").orEmpty()
+                if (ck.isNotBlank()) YouTubeNewPipeSource.webViewCookies = ck
                 mainHandler.removeCallbacks(finishRunnable)
                 state.webViewRef?.stopLoading()
                 state.webViewRef?.loadUrl("about:blank")

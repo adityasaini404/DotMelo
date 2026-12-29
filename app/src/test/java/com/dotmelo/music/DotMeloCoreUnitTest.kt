@@ -2,6 +2,8 @@ package com.dotmelo.music
 
 import com.dotmelo.music.music.MusicRepository
 import com.dotmelo.music.music.MusicTrack
+import com.dotmelo.music.music.PartyMqttTransport
+import com.dotmelo.music.music.PartyParticipant
 import com.dotmelo.music.music.PartyRoomManager
 import com.dotmelo.music.music.PartyRoomState
 import com.dotmelo.music.music.PartySongRequest
@@ -9,6 +11,7 @@ import com.dotmelo.music.music.UserVaultManager
 import com.dotmelo.music.music.YouTubeNewPipeSource
 import com.dotmelo.music.utils.AppUpdateManager
 import com.dotmelo.music.utils.RegionNetworkHelper
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -191,5 +194,85 @@ class DotMeloCoreUnitTest {
                 oneWayRttMs = 120L
             )
         )
+    }
+
+    @Test
+    fun testMqttWireCodecAndFragmentation() {
+        val lenSmall = PartyMqttTransport.encodeRemainingLength(64)
+        assertArrayEquals(byteArrayOf(64), lenSmall)
+        val lenMulti = PartyMqttTransport.encodeRemainingLength(321)
+        // 321 = 65 + 2 * 128 => [0xC1, 0x02]
+        assertArrayEquals(byteArrayOf(0xC1.toByte(), 0x02), lenMulti)
+
+        val connect = PartyMqttTransport.buildConnectPacket("dm_test_client", keepAliveSec = 25)
+        assertEquals(0x10.toByte(), connect[0])
+
+        val sub = PartyMqttTransport.buildSubscribePacket(packetId = 7, topicFilter = "dotmelo/party/v2/4812/#", qos = 1)
+        assertEquals(0x82.toByte(), sub[0])
+
+        val json = """{"type":"msg","room":"4812","sender":"Aditya","text":"Hello 🎵"}"""
+        val pub1 = PartyMqttTransport.buildPublishPacket(
+            topic = "dotmelo/party/v2/4812/events",
+            payload = json,
+            retain = true,
+            qos = 1,
+            packetId = 42
+        )
+        val pub2 = PartyMqttTransport.buildPublishPacket(
+            topic = "dotmelo/party/v2/4812/sync",
+            payload = """{"type":"sync_ping","t0":123}""",
+            retain = false,
+            qos = 0
+        )
+
+        // Decode concatenated stream
+        val combined = pub1 + pub2
+        val (pkts, rem) = PartyMqttTransport.decodePackets(combined)
+        assertEquals(2, pkts.size)
+        assertEquals(0, rem.size)
+        assertEquals(3, pkts[0].type)
+        assertEquals(1, pkts[0].qos)
+        assertEquals(42, pkts[0].packetId)
+        assertEquals("dotmelo/party/v2/4812/events", pkts[0].topic)
+        assertEquals(json, pkts[0].payload)
+        assertEquals(3, pkts[1].type)
+        assertEquals(0, pkts[1].qos)
+        assertEquals("dotmelo/party/v2/4812/sync", pkts[1].topic)
+
+        // Decode split across partial frame boundary
+        val splitPoint = 12
+        val partA = combined.copyOfRange(0, splitPoint)
+        val partB = combined.copyOfRange(splitPoint, combined.size)
+        val (pktsA, remA) = PartyMqttTransport.decodePackets(partA)
+        assertEquals(0, pktsA.size)
+        val (pktsB, remB) = PartyMqttTransport.decodePackets(remA + partB)
+        assertEquals(2, pktsB.size)
+        assertEquals(0, remB.size)
+    }
+
+    @Test
+    fun testGuestNameValidationAndSanitization() {
+        assertTrue(UserVaultManager.validateGuestName("   ").isFailure)
+        assertTrue(UserVaultManager.validateGuestName("A").isFailure)
+        assertTrue(UserVaultManager.validateGuestName("system").isFailure)
+        assertTrue(UserVaultManager.validateGuestName("Admin").isFailure)
+
+        val cleaned = UserVaultManager.validateGuestName("  <b>Aditya</b>   Saini  ").getOrNull()
+        assertEquals("bAditya/b Saini", cleaned)
+
+        val longClipped = UserVaultManager.validateGuestName("VeryLongGuestDisplayNameExceedingLimit").getOrNull()
+        assertEquals(22, longClipped?.length)
+    }
+
+    @Test
+    fun testPartyParticipantDisambiguationAndHostTag() {
+        val host = PartyParticipant(sessionId = "a1b2c3d4", name = "Aditya", isHost = true, lastSeenMs = 1L)
+        val guestDup = PartyParticipant(sessionId = "f9e8d7c6", name = "Aditya", isHost = false, lastSeenMs = 2L)
+        val unique = PartyParticipant(sessionId = "11223344", name = "Priya", isHost = false, lastSeenMs = 3L)
+        val all = listOf(host, guestDup, unique)
+
+        assertEquals("Aditya #a1b2 (Host)", PartyRoomManager.formatDisambiguatedParticipantLabel(host, all))
+        assertEquals("Aditya #f9e8", PartyRoomManager.formatDisambiguatedParticipantLabel(guestDup, all))
+        assertEquals("Priya", PartyRoomManager.formatDisambiguatedParticipantLabel(unique, all))
     }
 }

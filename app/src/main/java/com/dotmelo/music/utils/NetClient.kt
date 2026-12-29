@@ -34,6 +34,7 @@ object NetClient {
         "itunes.apple.com", "api.audius.co",
         "lrclib.net", "lyrics-api.boidu.dev", "sponsor.ajay.app",
         "open.spotify.com", "en.wikipedia.org",
+        "broker.hivemq.com", "broker.emqx.io",
         "ntfy.sh", "api.github.com"
     )
 
@@ -243,6 +244,7 @@ object NetClient {
             "music.youtube.com", "c.saavncdn.com", "aac.saavncdn.com",
             "itunes.apple.com", "api.audius.co", "lrclib.net",
             "lyrics-api.boidu.dev", "sponsor.ajay.app",
+            "broker.hivemq.com", "broker.emqx.io",
             "ntfy.sh", "api.github.com"
         )
         for (h in coreHosts) {

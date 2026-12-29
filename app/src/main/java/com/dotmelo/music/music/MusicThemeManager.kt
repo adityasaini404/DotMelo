@@ -74,6 +74,13 @@ object MusicThemeManager {
     private const val KEY_STEREO_WIDTH = "music_dsp_stereo_width"
     private const val KEY_PLAYBACK_PITCH = "music_dsp_pitch"
     private const val KEY_SPONSOR_BLOCK = "music_sponsor_block"
+    private const val KEY_REELS_LOOP = "music_reels_loop"
+    private const val KEY_REELS_MUTED = "music_reels_muted"
+    private const val KEY_REELS_AUTO_NEXT = "music_reels_auto_next"
+    private const val KEY_REELS_SPEED = "music_reels_speed"
+    private const val KEY_DATA_SAVER = "music_data_saver"
+    private const val KEY_PARTY_NOTIFS = "music_party_notifs"
+    private const val KEY_PRIVACY_INCOGNITO = "music_privacy_incognito"
 
     val accentColorSwatches = listOf(
         0 to "Nothing Red",
@@ -864,6 +871,59 @@ object MusicThemeManager {
     fun setSponsorBlockEnabled(ctx: Context, enabled: Boolean) {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_SPONSOR_BLOCK, enabled).apply()
+    }
+
+    fun isReelsLoopEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_REELS_LOOP, true)
+
+    fun setReelsLoopEnabled(ctx: Context, enabled: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_REELS_LOOP, enabled).apply()
+    }
+
+    fun isReelsMuted(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_REELS_MUTED, false)
+
+    fun setReelsMuted(ctx: Context, muted: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_REELS_MUTED, muted).apply()
+    }
+
+    fun isReelsAutoplayNext(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_REELS_AUTO_NEXT, false)
+
+    fun setReelsAutoplayNext(ctx: Context, enabled: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_REELS_AUTO_NEXT, enabled).apply()
+    }
+
+    fun getReelsSpeed(ctx: Context): Float =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getFloat(KEY_REELS_SPEED, 1.0f).coerceIn(0.5f, 2.0f)
+
+    fun setReelsSpeed(ctx: Context, speed: Float) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_REELS_SPEED, speed.coerceIn(0.5f, 2.0f)).apply()
+    }
+
+    fun isDataSaverEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_DATA_SAVER, false)
+
+    fun setDataSaverEnabled(ctx: Context, enabled: Boolean) {
+        val edit = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_DATA_SAVER, enabled)
+        if (enabled) {
+            edit.putString(KEY_QUALITY, "160").putString(KEY_VIDEO_QUALITY, "480").putBoolean(KEY_WIFI_ONLY_DL, true)
+        }
+        edit.apply()
+    }
+
+    fun isPartyNotificationsEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_PARTY_NOTIFS, true)
+
+    fun setPartyNotificationsEnabled(ctx: Context, enabled: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_PARTY_NOTIFS, enabled).apply()
+    }
+
+    fun isIncognitoHistoryPaused(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_PRIVACY_INCOGNITO, false)
+
+    fun setIncognitoHistoryPaused(ctx: Context, paused: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_PRIVACY_INCOGNITO, paused).apply()
     }
 
     fun getActiveMusicApp(ctx: Context): String {

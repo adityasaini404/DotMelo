@@ -1629,116 +1629,52 @@ object DotWaveDialogs {
         finalizeAndShow(dialog, card, ctx)
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun showUserAccountDialog(
         ctx: Context,
         scope: kotlinx.coroutines.CoroutineScope,
         onProfileChanged: () -> Unit
     ) {
+        showGuestDisplayNameDialog(ctx, onProfileChanged = { _ -> onProfileChanged() })
+    }
+
+    /**
+     * Minimal, frictionless Guest Display Name editor (no account/password required).
+     */
+    fun showGuestDisplayNameDialog(
+        ctx: Context,
+        titleText: String = "Your Display Name",
+        subtitleText: String = "Shown in Listening Party chat & participant list.",
+        onProfileChanged: (String) -> Unit
+    ) {
         val theme = MusicThemeManager.current(ctx)
         val dp = ctx.resources.displayMetrics.density
         val (dialog, card) = createStyledDialog(ctx, theme, cancelable = true)
-        var profile = UserVaultManager.ensureInitialized(ctx)
-        var tabMode = if (profile.isGuest) "guest" else "account"
+        val profile = UserVaultManager.ensureInitialized(ctx)
         var chosenColor = profile.avatarColorHex
 
         card.addView(TextView(ctx).apply {
-            text = "DOTMELO IDENTITY & ENCRYPTED VAULT"
-            textSize = 10.5f
-            letterSpacing = 0.08f
-            typeface = Typeface.MONOSPACE
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(theme.accentColor)
-        })
-        card.addView(TextView(ctx).apply {
-            text = if (profile.isGuest) "Welcome, ${profile.displayName}" else "@${profile.handle} • Encrypted Vault"
-            textSize = 18f
+            text = titleText
+            textSize = 18.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(theme.primaryTextColor)
-            setPadding(0, (3 * dp).toInt(), 0, (3 * dp).toInt())
         })
         card.addView(TextView(ctx).apply {
-            text = "AES-256-GCM encrypted backup for Likes, Playlists, Languages & Theme. Switch seamlessly between Guest Name & Encrypted Login."
-            textSize = 11.5f
+            text = subtitleText
+            textSize = 12f
             setTextColor(theme.mutedTextColor)
-            setPadding(0, 0, 0, (12 * dp).toInt())
+            setPadding(0, (3 * dp).toInt(), 0, (12 * dp).toInt())
         })
 
-        // Segmented Toggle: Guest Mode | Encrypted Account
-        val seg = LinearLayout(ctx).apply {
+        val swRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 16f, dp)
-            setPadding((4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = (12 * dp).toInt() }
         }
-        val guestTabBtn = TextView(ctx).apply {
-            text = "Guest Mode"
-            gravity = Gravity.CENTER
-            textSize = 12.5f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val acctTabBtn = TextView(ctx).apply {
-            text = "🔐 Encrypted Login"
-            gravity = Gravity.CENTER
-            textSize = 12.5f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        seg.addView(guestTabBtn)
-        seg.addView(acctTabBtn)
-        card.addView(seg)
-
-        val scroll = ScrollView(ctx).apply {
-            isVerticalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { height = (375 * dp).toInt() }
-        }
-        val contentCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(contentCol)
-        card.addView(scroll)
-
-        fun styleField(et: EditText): EditText = et.apply {
-            textSize = 13.5f
-            setTextColor(theme.primaryTextColor)
-            setHintTextColor(theme.mutedTextColor)
-            setPadding((13 * dp).toInt(), (10 * dp).toInt(), (13 * dp).toInt(), (10 * dp).toInt())
-            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (8 * dp).toInt() }
-        }
-
-        fun renderTab() {
-            profile = UserVaultManager.ensureInitialized(ctx)
-            guestTabBtn.background = if (tabMode == "guest") MusicThemeManager.ctaDrawable(theme, 13f, dp) else null
-            guestTabBtn.setTextColor(if (tabMode == "guest") MusicThemeManager.ctaTextColor(theme) else theme.mutedTextColor)
-            acctTabBtn.background = if (tabMode == "account") MusicThemeManager.ctaDrawable(theme, 13f, dp) else null
-            acctTabBtn.setTextColor(if (tabMode == "account") MusicThemeManager.ctaTextColor(theme) else theme.mutedTextColor)
-            contentCol.removeAllViews()
-
-            // Avatar Color Swatches
-            contentCol.addView(TextView(ctx).apply {
-                text = "AVATAR ACCENT"
-                textSize = 10f
-                letterSpacing = 0.06f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(theme.accentColor)
-                setPadding(0, 0, 0, (6 * dp).toInt())
-            })
-            val swRow = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = (10 * dp).toInt()
-                }
-            }
+        fun renderSwatches() {
+            swRow.removeAllViews()
             UserVaultManager.avatarColors.forEach { (hex, _) ->
                 val sel = chosenColor.equals(hex, true)
                 swRow.addView(TextView(ctx).apply {
@@ -1752,288 +1688,374 @@ object DotWaveDialogs {
                         setColor(Color.parseColor(hex))
                         setStroke((if (sel) 2.5f else 1f).times(dp).toInt().coerceAtLeast(1), if (sel) Color.WHITE else theme.strokeColor)
                     }
-                    layoutParams = LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt()).apply {
+                    layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), (34 * dp).toInt()).apply {
                         marginEnd = (8 * dp).toInt()
                     }
                     setOnClickListener {
                         MusicHaptics.tick(it)
                         chosenColor = hex
-                        renderTab()
+                        renderSwatches()
                     }
                 })
-            }
-            contentCol.addView(swRow)
-
-            if (tabMode == "guest") {
-                val nameEt = styleField(EditText(ctx).apply {
-                    setText(profile.displayName)
-                    hint = "Your Display Name (shown in Home & Party)"
-                    maxLines = 1
-                })
-                contentCol.addView(nameEt)
-                contentCol.addView(TextView(ctx).apply {
-                    text = "Save Guest Profile"
-                    gravity = Gravity.CENTER
-                    textSize = 13.5f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(MusicThemeManager.ctaTextColor(theme))
-                    background = MusicThemeManager.ctaDrawable(theme, 14f, dp)
-                    setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        bottomMargin = (8 * dp).toInt()
-                    }
-                    setOnClickListener {
-                        MusicHaptics.confirm(it)
-                        UserVaultManager.setGuestProfile(ctx, nameEt.text?.toString().orEmpty(), chosenColor)
-                        dialog.dismiss()
-                        onProfileChanged()
-                    }
-                })
-                contentCol.addView(TextView(ctx).apply {
-                    text = "Switch to Encrypted Account →"
-                    gravity = Gravity.CENTER
-                    textSize = 12.5f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(theme.accentColor)
-                    background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.accentColor, 14f, dp)
-                    setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
-                    setOnClickListener {
-                        MusicHaptics.tick(it)
-                        tabMode = "account"
-                        renderTab()
-                    }
-                })
-            } else {
-                val handleEt = styleField(EditText(ctx).apply {
-                    setText(profile.handle)
-                    hint = "Username handle (e.g. aditya)"
-                    maxLines = 1
-                })
-                val dispEt = styleField(EditText(ctx).apply {
-                    setText(profile.displayName)
-                    hint = "Display Name"
-                    maxLines = 1
-                })
-                val passEt = styleField(EditText(ctx).apply {
-                    hint = "Vault Password (min 4 chars — never stored plaintext)"
-                    maxLines = 1
-                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                })
-                contentCol.addView(handleEt)
-                contentCol.addView(dispEt)
-                contentCol.addView(passEt)
-
-                val actRow = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        bottomMargin = (8 * dp).toInt()
-                    }
-                }
-                actRow.addView(TextView(ctx).apply {
-                    text = "Create / Encrypt"
-                    gravity = Gravity.CENTER
-                    textSize = 12.5f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(MusicThemeManager.ctaTextColor(theme))
-                    background = MusicThemeManager.ctaDrawable(theme, 13f, dp)
-                    setPadding(0, (11 * dp).toInt(), 0, (11 * dp).toInt())
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (6 * dp).toInt() }
-                    setOnClickListener {
-                        MusicHaptics.confirm(it)
-                        val res = UserVaultManager.createOrUpdateEncryptedAccount(
-                            ctx,
-                            handleEt.text?.toString().orEmpty(),
-                            dispEt.text?.toString().orEmpty(),
-                            passEt.text?.toString().orEmpty(),
-                            chosenColor
-                        )
-                        if (res.isSuccess) {
-                            android.widget.Toast.makeText(ctx, "Encrypted vault saved locally!", android.widget.Toast.LENGTH_SHORT).show()
-                            dialog.dismiss()
-                            onProfileChanged()
-                        } else {
-                            android.widget.Toast.makeText(ctx, res.exceptionOrNull()?.message ?: "Error", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                })
-                actRow.addView(TextView(ctx).apply {
-                    text = "Login / Unlock"
-                    gravity = Gravity.CENTER
-                    textSize = 12.5f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(theme.primaryTextColor)
-                    background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 13f, dp)
-                    setPadding(0, (11 * dp).toInt(), 0, (11 * dp).toInt())
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    setOnClickListener {
-                        MusicHaptics.confirm(it)
-                        val res = UserVaultManager.loginEncryptedAccount(
-                            ctx,
-                            handleEt.text?.toString().orEmpty(),
-                            passEt.text?.toString().orEmpty()
-                        )
-                        if (res.isSuccess) {
-                            android.widget.Toast.makeText(ctx, "Vault decrypted & synced!", android.widget.Toast.LENGTH_SHORT).show()
-                            dialog.dismiss()
-                            onProfileChanged()
-                        } else {
-                            android.widget.Toast.makeText(ctx, res.exceptionOrNull()?.message ?: "Wrong password", android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    }
-                })
-                contentCol.addView(actRow)
-
-                // Cloud Secret Gist Sync & Portable .dotvault Backup
-                contentCol.addView(TextView(ctx).apply {
-                    text = "CLOUD ENCRYPTED SYNC (PRIVATE GITHUB GIST OR .DOTVAULT)"
-                    textSize = 9.5f
-                    letterSpacing = 0.05f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(theme.accentColor)
-                    setPadding(0, (4 * dp).toInt(), 0, (6 * dp).toInt())
-                })
-                val gistEt = styleField(EditText(ctx).apply {
-                    setText(profile.gistId)
-                    hint = "Gist ID / URL (for Cloud Restore)"
-                    maxLines = 1
-                })
-                val tokenEt = styleField(EditText(ctx).apply {
-                    hint = "GitHub PAT (gist scope, stored encrypted)"
-                    maxLines = 1
-                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                })
-                contentCol.addView(gistEt)
-                contentCol.addView(tokenEt)
-
-                val syncRow = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        bottomMargin = (8 * dp).toInt()
-                    }
-                }
-                syncRow.addView(TextView(ctx).apply {
-                    text = "☁ Backup Gist"
-                    gravity = Gravity.CENTER
-                    textSize = 11.5f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(theme.primaryTextColor)
-                    background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
-                    setPadding(0, (9 * dp).toInt(), 0, (9 * dp).toInt())
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (6 * dp).toInt() }
-                    setOnClickListener {
-                        val pw = passEt.text?.toString().orEmpty()
-                        val tok = tokenEt.text?.toString().orEmpty()
-                        scope.launch {
-                            val r = UserVaultManager.syncEncryptedVaultToPrivateGist(ctx, tok, pw)
-                            android.widget.Toast.makeText(
-                                ctx,
-                                if (r.isSuccess) "Synced encrypted Gist ID: ${r.getOrNull()}" else (r.exceptionOrNull()?.message ?: "Sync failed"),
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                            if (r.isSuccess) onProfileChanged()
-                        }
-                    }
-                })
-                syncRow.addView(TextView(ctx).apply {
-                    text = "⬇ Restore Gist"
-                    gravity = Gravity.CENTER
-                    textSize = 11.5f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(theme.primaryTextColor)
-                    background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
-                    setPadding(0, (9 * dp).toInt(), 0, (9 * dp).toInt())
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    setOnClickListener {
-                        val pw = passEt.text?.toString().orEmpty()
-                        val gid = gistEt.text?.toString().orEmpty()
-                        val tok = tokenEt.text?.toString().orEmpty()
-                        scope.launch {
-                            val r = UserVaultManager.restoreEncryptedVaultFromPrivateGist(ctx, gid, pw, tok)
-                            if (r.isSuccess) {
-                                android.widget.Toast.makeText(ctx, "Restored encrypted account from Gist!", android.widget.Toast.LENGTH_SHORT).show()
-                                dialog.dismiss()
-                                onProfileChanged()
-                            } else {
-                                android.widget.Toast.makeText(ctx, r.exceptionOrNull()?.message ?: "Restore failed", android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }
-                })
-                contentCol.addView(syncRow)
-
-                val copyExpRow = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                        bottomMargin = (6 * dp).toInt()
-                    }
-                }
-                copyExpRow.addView(TextView(ctx).apply {
-                    text = "📋 Copy .dotvault"
-                    gravity = Gravity.CENTER
-                    textSize = 11.5f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(theme.accentColor)
-                    background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.accentColor, 12f, dp)
-                    setPadding(0, (9 * dp).toInt(), 0, (9 * dp).toInt())
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (6 * dp).toInt() }
-                    setOnClickListener {
-                        val exp = UserVaultManager.exportEncryptedVaultJson(ctx, passEt.text?.toString().orEmpty().ifBlank { null })
-                        if (exp.isSuccess) {
-                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("DotMelo Vault", exp.getOrThrow()))
-                            android.widget.Toast.makeText(ctx, "Encrypted .dotvault copied (paste in Web SPA to sync!)", android.widget.Toast.LENGTH_LONG).show()
-                        } else {
-                            android.widget.Toast.makeText(ctx, exp.exceptionOrNull()?.message ?: "Enter password first", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                })
-                copyExpRow.addView(TextView(ctx).apply {
-                    text = "📥 Paste .dotvault"
-                    gravity = Gravity.CENTER
-                    textSize = 11.5f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(theme.primaryTextColor)
-                    background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
-                    setPadding(0, (9 * dp).toInt(), 0, (9 * dp).toInt())
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    setOnClickListener {
-                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        val clipText = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-                        if (clipText.isBlank()) {
-                            android.widget.Toast.makeText(ctx, "Clipboard empty — copy .dotvault JSON first", android.widget.Toast.LENGTH_SHORT).show()
-                        } else {
-                            val imp = UserVaultManager.importEncryptedVaultJson(ctx, clipText, passEt.text?.toString().orEmpty())
-                            if (imp.isSuccess) {
-                                android.widget.Toast.makeText(ctx, "Imported & decrypted .dotvault!", android.widget.Toast.LENGTH_SHORT).show()
-                                dialog.dismiss()
-                                onProfileChanged()
-                            } else {
-                                android.widget.Toast.makeText(ctx, imp.exceptionOrNull()?.message ?: "Decrypt failed", android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }
-                })
-                contentCol.addView(copyExpRow)
             }
         }
+        renderSwatches()
+        card.addView(swRow)
 
-        guestTabBtn.setOnClickListener { MusicHaptics.tick(it); tabMode = "guest"; renderTab() }
-        acctTabBtn.setOnClickListener { MusicHaptics.tick(it); tabMode = "account"; renderTab() }
-        renderTab()
+        val nameEt = EditText(ctx).apply {
+            setText(profile.displayName)
+            hint = "Enter display name"
+            maxLines = 1
+            textSize = 15f
+            setTextColor(theme.primaryTextColor)
+            setHintTextColor(theme.mutedTextColor)
+            setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 16f, dp)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (6 * dp).toInt() }
+        }
+        card.addView(nameEt)
 
-        card.addView(TextView(ctx).apply {
-            text = "Close"
+        val errTv = TextView(ctx).apply {
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#EF4444"))
+            visibility = View.GONE
+            setPadding((4 * dp).toInt(), 0, 0, (8 * dp).toInt())
+        }
+        card.addView(errTv)
+
+        val btnRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (8 * dp).toInt() }
+        }
+        btnRow.addView(TextView(ctx).apply {
+            text = "Cancel"
             gravity = Gravity.CENTER
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
             setTextColor(theme.mutedTextColor)
             background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
-            setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = (8 * dp).toInt()
+            setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (8 * dp).toInt()
             }
             setOnClickListener { MusicHaptics.tick(it); dialog.dismiss() }
         })
+        btnRow.addView(TextView(ctx).apply {
+            text = "Save Name"
+            gravity = Gravity.CENTER
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(MusicThemeManager.ctaTextColor(theme))
+            background = MusicThemeManager.ctaDrawable(theme, 14f, dp)
+            setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f)
+            setOnClickListener {
+                MusicHaptics.confirm(it)
+                val v = UserVaultManager.validateGuestName(nameEt.text?.toString().orEmpty())
+                if (v.isFailure) {
+                    errTv.text = v.exceptionOrNull()?.message ?: "Invalid name"
+                    errTv.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                val clean = v.getOrThrow()
+                UserVaultManager.setGuestProfile(ctx, clean, chosenColor)
+                dialog.dismiss()
+                onProfileChanged(clean)
+            }
+        })
+        card.addView(btnRow)
         finalizeAndShow(dialog, card, ctx)
+    }
+
+    /**
+     * Minimal Guest Party Joining Dialog triggered when joining via invite link / quick code:
+     * Zero login or password — asks only for display name + confirms 4-digit room code.
+     */
+    fun showGuestJoinPartyDialog(
+        ctx: Context,
+        initialRoomCode: String = "",
+        lockRoomCode: Boolean = false,
+        onConfirmJoin: (displayName: String, roomCode: String) -> Unit
+    ) {
+        val theme = MusicThemeManager.current(ctx)
+        val dp = ctx.resources.displayMetrics.density
+        val (dialog, card) = createStyledDialog(ctx, theme, cancelable = true)
+        val profile = UserVaultManager.ensureInitialized(ctx)
+
+        card.addView(TextView(ctx).apply {
+            text = if (initialRoomCode.length == 4) "JOIN PARTY #$initialRoomCode" else "JOIN LISTENING PARTY"
+            textSize = 11f
+            letterSpacing = 0.08f
+            typeface = Typeface.MONOSPACE
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(theme.accentColor)
+        })
+        card.addView(TextView(ctx).apply {
+            text = "What should friends call you?"
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.primaryTextColor)
+            setPadding(0, (4 * dp).toInt(), 0, (4 * dp).toInt())
+        })
+        card.addView(TextView(ctx).apply {
+            text = "No sign-up needed. Guest session #${profile.guestSessionId.take(6)} is ready."
+            textSize = 12f
+            setTextColor(theme.mutedTextColor)
+            setPadding(0, 0, 0, (14 * dp).toInt())
+        })
+
+        val nameEt = EditText(ctx).apply {
+            setText(profile.displayName)
+            hint = "Your Display Name"
+            maxLines = 1
+            textSize = 15f
+            setTextColor(theme.primaryTextColor)
+            setHintTextColor(theme.mutedTextColor)
+            setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 16f, dp)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (10 * dp).toInt() }
+        }
+        card.addView(nameEt)
+
+        val codeEt = EditText(ctx).apply {
+            setText(initialRoomCode)
+            hint = "4-digit Party code"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            isEnabled = !lockRoomCode
+            maxLines = 1
+            textSize = 15f
+            typeface = Typeface.MONOSPACE
+            setTextColor(theme.primaryTextColor)
+            setHintTextColor(theme.mutedTextColor)
+            setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 16f, dp)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = (8 * dp).toInt()
+                if (lockRoomCode && initialRoomCode.length == 4) visibility = View.GONE
+            }
+        }
+        card.addView(codeEt)
+
+        val errTv = TextView(ctx).apply {
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#EF4444"))
+            visibility = View.GONE
+            setPadding((4 * dp).toInt(), 0, 0, (6 * dp).toInt())
+        }
+        card.addView(errTv)
+
+        val actions = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (6 * dp).toInt() }
+        }
+        actions.addView(TextView(ctx).apply {
+            text = "Cancel"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.mutedTextColor)
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
+            setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (8 * dp).toInt()
+            }
+            setOnClickListener { MusicHaptics.tick(it); dialog.dismiss() }
+        })
+        actions.addView(TextView(ctx).apply {
+            text = "Join Party →"
+            gravity = Gravity.CENTER
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(MusicThemeManager.ctaTextColor(theme))
+            background = MusicThemeManager.ctaDrawable(theme, 14f, dp)
+            setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f)
+            setOnClickListener {
+                MusicHaptics.confirm(it)
+                val vName = UserVaultManager.validateGuestName(nameEt.text?.toString().orEmpty())
+                if (vName.isFailure) {
+                    errTv.text = vName.exceptionOrNull()?.message ?: "Enter display name"
+                    errTv.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                val cleanCode = (if (lockRoomCode) initialRoomCode else codeEt.text?.toString().orEmpty()).filter { it.isDigit() }
+                if (cleanCode.length != 4) {
+                    errTv.text = "Enter a valid 4-digit room code"
+                    errTv.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                val safeName = vName.getOrThrow()
+                UserVaultManager.setGuestProfile(ctx, safeName)
+                dialog.dismiss()
+                onConfirmJoin(safeName, cleanCode)
+            }
+        })
+        card.addView(actions)
+        finalizeAndShow(dialog, card, ctx)
+    }
+
+    /**
+     * Instagram-style functional Bottom Sheet for sharing tracks, reels & party links:
+     * Native Share Sheet, Copy Link, WhatsApp, Telegram, and Direct Send to Active Party.
+     */
+    fun showInstagramShareSheet(
+        ctx: Context,
+        title: String,
+        subtitle: String,
+        shareUrl: String,
+        track: MusicTrack? = null
+    ) {
+        val theme = MusicThemeManager.current(ctx)
+        val dp = ctx.resources.displayMetrics.density
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(ctx)
+        val shareText = "$title — $subtitle\nListen on DotMelo:\n$shareUrl"
+
+        val sheet = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val r = 24f * dp
+            background = GradientDrawable().apply {
+                setColor(MusicThemeManager.modalColor(theme))
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setStroke((1f * dp).toInt().coerceAtLeast(1), theme.strokeColor)
+            }
+            setPadding((20 * dp).toInt(), (16 * dp).toInt(), (20 * dp).toInt(), (26 * dp).toInt())
+        }
+
+        sheet.addView(View(ctx).apply {
+            background = MusicThemeManager.pillDrawable(ColorUtils.setAlphaComponent(theme.mutedTextColor, 110), Color.TRANSPARENT, 3f, dp)
+            layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), (4 * dp).toInt()).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = (14 * dp).toInt()
+            }
+        })
+
+        sheet.addView(TextView(ctx).apply {
+            text = "Share"
+            textSize = 18.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.primaryTextColor)
+        })
+        sheet.addView(TextView(ctx).apply {
+            text = "$title • $subtitle"
+            textSize = 12f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(theme.mutedTextColor)
+            setPadding(0, (3 * dp).toInt(), 0, (16 * dp).toInt())
+        })
+
+        fun addShareAction(iconRes: Int, label: String, badge: String, highlight: Boolean = false, onClick: () -> Unit) {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = MusicThemeManager.pillDrawable(
+                    if (highlight) ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.2f) else theme.elevatedColor,
+                    if (highlight) theme.accentColor else theme.strokeColor,
+                    16f,
+                    dp
+                )
+                setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (9 * dp).toInt() }
+                setOnClickListener {
+                    MusicHaptics.confirm(it)
+                    dialog.dismiss()
+                    onClick()
+                }
+            }
+            val iv = android.widget.ImageView(ctx).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(if (highlight) theme.accentColor else theme.primaryTextColor)
+                layoutParams = LinearLayout.LayoutParams((22 * dp).toInt(), (22 * dp).toInt()).apply {
+                    marginEnd = (12 * dp).toInt()
+                }
+            }
+            row.addView(iv)
+            row.addView(TextView(ctx).apply {
+                text = label
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(theme.primaryTextColor)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(TextView(ctx).apply {
+                text = badge
+                textSize = 11f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(if (highlight) theme.accentColor else theme.mutedTextColor)
+            })
+            sheet.addView(row)
+        }
+
+        val partySt = PartyRoomManager.roomState.value
+        if (partySt.active && track != null) {
+            addShareAction(R.drawable.ic_party, "Send to Party #${partySt.roomCode}", if (partySt.isHost) "Queue" else "Suggest", highlight = true) {
+                PartyRoomManager.suggestOrPlayTrack(track, addToQueueOnly = false)
+                android.widget.Toast.makeText(ctx, "Shared to Party #${partySt.roomCode}!", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        addShareAction(R.drawable.ic_link, "Copy Link", "Clipboard") {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("DotMelo Link", shareUrl))
+            android.widget.Toast.makeText(ctx, "Link copied!", android.widget.Toast.LENGTH_SHORT).show()
+        }
+
+        addShareAction(R.drawable.ic_share, "Share via WhatsApp", "WhatsApp") {
+            val waUri = android.net.Uri.parse("https://wa.me/?text=${android.net.Uri.encode(shareText)}")
+            val i = android.content.Intent(android.content.Intent.ACTION_VIEW, waUri)
+            runCatching { ctx.startActivity(i) }.onFailure {
+                android.widget.Toast.makeText(ctx, "Could not open WhatsApp", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        addShareAction(R.drawable.ic_comment, "Share via Telegram", "Telegram") {
+            val tgUri = android.net.Uri.parse(
+                "https://t.me/share/url?url=${android.net.Uri.encode(shareUrl)}&text=${android.net.Uri.encode("$title — $subtitle")}"
+            )
+            val i = android.content.Intent(android.content.Intent.ACTION_VIEW, tgUri)
+            runCatching { ctx.startActivity(i) }.onFailure {
+                android.widget.Toast.makeText(ctx, "Could not open Telegram", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        addShareAction(R.drawable.ic_share, "More Apps (Native Share)", "System") {
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent.createChooser(
+                        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+                            putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                        },
+                        "Share via"
+                    )
+                )
+            }
+        }
+
+        dialog.setContentView(sheet)
+        dialog.setOnShowListener {
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(Color.TRANSPARENT)
+        }
+        dialog.show()
     }
 }

@@ -1139,6 +1139,17 @@ object MusicPlayerController {
         _state.value = _state.value.copy(repeatMode = next)
     }
 
+    fun setRepeatMode(mode: MusicRepeatMode) {
+        _state.value = _state.value.copy(repeatMode = mode)
+    }
+
+    fun setAudioMuted(muted: Boolean) {
+        mainHandler.post {
+            cancelVolumeAnimator()
+            player?.volume = if (muted) 0f else if (isVoiceDucked) 0.34f else 1f
+        }
+    }
+
     fun setPlaybackSpeed(speed: Float, pitch: Float? = null) {
         val clamped = speed.coerceIn(0.5f, 2.0f)
         val ctx = appContext
@@ -1249,6 +1260,7 @@ object MusicPlayerController {
     }
 
     private fun recordRecent(context: Context, track: MusicTrack) {
+        if (MusicThemeManager.isIncognitoHistoryPaused(context)) return
         recentTracks.removeAll { it.id == track.id }
         recentTracks.add(0, track)
         if (recentTracks.size > 40) {

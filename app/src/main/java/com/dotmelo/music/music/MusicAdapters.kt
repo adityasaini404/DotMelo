@@ -146,7 +146,6 @@ class MusicHeroAdapter(
     private val onClick: (MusicTrack, Int) -> Unit
 ) : RecyclerView.Adapter<MusicHeroAdapter.VH>() {
 
-    private var lastAnimatedPos = -1
     inner class VH(val b: ItemMusicHeroBinding) : RecyclerView.ViewHolder(b.root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -161,9 +160,9 @@ class MusicHeroAdapter(
         val dp = ctx.resources.displayMetrics.density
 
         holder.b.heroCard.radius = when (theme.uiArchitecture) {
-            "nothing_dots" -> 14f * dp
-            "material_you" -> 28f * dp
-            else -> 26f * dp
+            "nothing_dots" -> 16f * dp
+            "material_you" -> 26f * dp
+            else -> 24f * dp
         }
         holder.b.heroCard.strokeColor = when {
             theme.isNothingMono -> theme.strokeColor
@@ -175,15 +174,15 @@ class MusicHeroAdapter(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
                 Color.TRANSPARENT,
-                if (theme.uiArchitecture == "material_you") ColorUtils.setAlphaComponent(Color.parseColor("#081226"), 155) else Color.parseColor("#9A07090F"),
-                if (theme.uiArchitecture == "material_you") ColorUtils.setAlphaComponent(Color.parseColor("#081226"), 238) else Color.parseColor("#EC07090F")
+                if (theme.uiArchitecture == "material_you") ColorUtils.setAlphaComponent(Color.parseColor("#081226"), 145) else Color.parseColor("#7A06080E"),
+                if (theme.uiArchitecture == "material_you") ColorUtils.setAlphaComponent(Color.parseColor("#081226"), 238) else Color.parseColor("#ED06080E")
             )
         )
         holder.b.heroBadge.background = GradientDrawable().apply {
-            cornerRadius = 14f * dp
+            cornerRadius = 12f * dp
             setColor(
                 if (theme.uiArchitecture == "material_you") ColorUtils.setAlphaComponent(theme.accentColor, 225)
-                else Color.parseColor("#82060912")
+                else Color.parseColor("#8C060912")
             )
             setStroke((1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.accentColor, 165))
         }
@@ -191,16 +190,16 @@ class MusicHeroAdapter(
             if (theme.uiArchitecture == "material_you") MusicThemeManager.ctaTextColor(theme) else Color.WHITE
         )
         holder.b.heroBadge.text = when {
-            theme.isNothingMono -> "DOTMELO // ${item.displayQualityBadge()}"
+            theme.isNothingMono -> "DOTMELO • ${item.displayQualityBadge()}"
             theme.uiArchitecture == "material_you" -> "M3 STUDIO • ${item.displayQualityBadge()}"
-            else -> "SPATIAL HD • ${item.displayQualityBadge()}"
+            else -> "FEATURED • ${item.displayQualityBadge()}"
         }
         holder.b.heroDurationBadge.background = GradientDrawable().apply {
-            cornerRadius = 14f * dp
-            setColor(Color.parseColor("#78060912"))
+            cornerRadius = 12f * dp
+            setColor(Color.parseColor("#80060912"))
             setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#4DFFFFFF"))
         }
-        holder.b.heroDurationBadge.text = if (item.durationSec > 0) item.formattedDuration() else "HD MIX"
+        holder.b.heroDurationBadge.text = if (item.durationSec > 0) item.formattedDuration() else "HD"
         holder.b.heroTitle.text = item.title
         holder.b.heroArtist.text = item.artist
         holder.b.heroPlayWrap.background = MusicThemeManager.playButtonDrawable(theme, 23f, dp)
@@ -211,13 +210,15 @@ class MusicHeroAdapter(
             MusicHaptics.tick(it)
             onClick(item, position)
         }
-        lastAnimatedPos = animateMusicItemEntrance(holder.itemView, position, lastAnimatedPos)
     }
 
     override fun getItemCount(): Int = items.size
 
     fun update(newItems: List<MusicTrack>) {
-        lastAnimatedPos = -1
+        if (items.size == newItems.size && items.indices.all { items[it].id == newItems[it].id }) {
+            items = newItems
+            return
+        }
         items = newItems
         notifyDataSetChanged()
     }

@@ -91,6 +91,7 @@ class PartyActivity : AppCompatActivity() {
     private var alertBannerTitle: TextView? = null
     private var alertPlayBtn: TextView? = null
     private var alertQueueBtn: TextView? = null
+    private var participantsStrip: LinearLayout? = null
 
     // Segmented Tab Bar & Panels
     private var activeTab: PartyTab = PartyTab.CHAT
@@ -110,6 +111,7 @@ class PartyActivity : AppCompatActivity() {
     private var renderedActive: Boolean? = null
     private var renderedPendingSig: String = ""
     private var renderedReactionSig: String = ""
+    private var renderedParticipantsSig: String = ""
     private var renderedQueueSig: String = ""
     private var renderedLiveAudioSig: String = ""
     private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
@@ -351,6 +353,8 @@ class PartyActivity : AppCompatActivity() {
         alertBannerTitle = null
         alertPlayBtn = null
         alertQueueBtn = null
+        participantsStrip = null
+        renderedParticipantsSig = ""
         chatFeedBox = null
         chatScrollView = null
         emojiTray = null
@@ -428,8 +432,13 @@ class PartyActivity : AppCompatActivity() {
                 setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
                 setOnClickListener {
                     MusicHaptics.confirm(it)
-                    val nick = nickEt.text?.toString().orEmpty().trim().ifBlank { "Host" }
-                    prefs.edit().putString("party_nickname", nick.take(18)).apply()
+                    val res = UserVaultManager.validateGuestName(nickEt.text?.toString().orEmpty())
+                    if (res.isFailure) {
+                        Toast.makeText(this@PartyActivity, res.exceptionOrNull()?.message ?: "Enter valid display name", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    val nick = res.getOrThrow()
+                    UserVaultManager.setGuestProfile(this@PartyActivity, nick)
                     val code = PartyRoomManager.createParty(this@PartyActivity, nick)
                     Toast.makeText(this@PartyActivity, "Party #$code is live!", Toast.LENGTH_SHORT).show()
                 }
@@ -477,13 +486,18 @@ class PartyActivity : AppCompatActivity() {
                 setPadding((18 * dp).toInt(), (13 * dp).toInt(), (18 * dp).toInt(), (13 * dp).toInt())
                 setOnClickListener {
                     MusicHaptics.confirm(it)
-                    val nick = nickEt.text?.toString().orEmpty().trim().ifBlank { "Friend" }
-                    prefs.edit().putString("party_nickname", nick.take(18)).apply()
+                    val res = UserVaultManager.validateGuestName(nickEt.text?.toString().orEmpty())
+                    if (res.isFailure) {
+                        Toast.makeText(this@PartyActivity, res.exceptionOrNull()?.message ?: "Enter valid display name", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    val nick = res.getOrThrow()
                     val code = codeEt.text?.toString().orEmpty().trim()
                     if (code.length != 4) {
                         Toast.makeText(this@PartyActivity, "Enter a valid 4-digit code", Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
+                    UserVaultManager.setGuestProfile(this@PartyActivity, nick)
                     PartyRoomManager.joinParty(this@PartyActivity, code, nick) { _, msg ->
                         Toast.makeText(this@PartyActivity, msg, Toast.LENGTH_SHORT).show()
                     }
@@ -565,6 +579,24 @@ class PartyActivity : AppCompatActivity() {
             }
             roomStrip.addView(hostDjOpenBtn)
         }
+        roomStrip.addView(TextView(this).apply {
+            text = "✎ ${st.memberName}"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.primaryTextColor)
+            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 12f, dp)
+            setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = (6 * dp).toInt()
+            }
+            setOnClickListener { btn ->
+                MusicHaptics.tick(btn)
+                DotWaveDialogs.showGuestDisplayNameDialog(this@PartyActivity) { updated ->
+                    PartyRoomManager.updateMemberDisplayName(this@PartyActivity, updated)
+                    (btn as TextView).text = "✎ $updated"
+                }
+            }
+        })
         roomStrip.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         roomStrip.addView(TextView(this).apply {
             text = if (st.isHost) "End" else "Leave"
@@ -580,6 +612,19 @@ class PartyActivity : AppCompatActivity() {
             }
         })
         bodyHolder.addView(roomStrip)
+
+        val partScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (7 * dp).toInt()
+            }
+        }
+        participantsStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        partScroll.addView(participantsStrip)
+        bodyHolder.addView(partScroll)
 
         // 2) Spacious Synced Song Player Card with MusicWaveSeekBar
         val playerCard = LinearLayout(this).apply {
@@ -1409,19 +1454,32 @@ class PartyActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        PartyRoomManager.ensureConnected()
+    }
+
     private fun updateActiveRoomUi(st: PartyRoomState) {
         val dp = resources.displayMetrics.density
+        val onlineCount = maxOf(st.participants.size, st.membersSeen.size, 1)
         headerSubTv.text = if (st.isHost) {
-            "HOSTING • ${st.membersSeen.size.coerceAtLeast(1)} ONLINE • ${st.syncedQueue.size} TRACKS"
+            "HOSTING • $onlineCount ONLINE • ${st.syncedQueue.size} TRACKS"
         } else {
-            "SYNCED TO ${st.hostName.uppercase()} • ${st.membersSeen.size.coerceAtLeast(1)} ONLINE"
+            "SYNCED TO ${st.hostName.uppercase()} • $onlineCount ONLINE"
         }
         syncBadgeTv.text = when {
-            st.isHost -> if (st.connected) "HOST LIVE" else "CONNECTING"
+            !st.connected && st.reconnecting -> "CONNECTING..."
+            !st.connected -> "OFFLINE"
+            st.isHost -> "LIVE • ${st.connectedBrokers}x"
             st.syncOffsetMs > 0L -> "±${st.syncOffsetMs}ms"
             st.rttMs > 0 -> "${st.rttMs}ms RTT"
-            st.connected -> "LOCKED"
-            else -> "SYNCING"
+            else -> "LOCKED"
+        }
+
+        val pSigNames = st.participants.joinToString("|") { "${it.sessionId}:${it.name}:${it.isHost}" } + "|${st.memberSessionId}"
+        if (pSigNames != renderedParticipantsSig) {
+            renderedParticipantsSig = pSigNames
+            renderParticipantChips(st)
         }
 
         hostDjOpenBtn?.let { djBtn ->
@@ -1497,11 +1555,41 @@ class PartyActivity : AppCompatActivity() {
             renderPendingRequests(st.pendingRequests)
         }
 
-        // WhatsApp / Telegram Chat Feed
-        val rSig = st.reactions.joinToString("|") { "${it.id}_${it.requestId}" }
+        // WhatsApp / Telegram Chat Feed (tracks delivery states too!)
+        val rSig = st.reactions.joinToString("|") { "${it.id}_${it.requestId}_${it.deliveryState}" }
         if (rSig != renderedReactionSig) {
             renderedReactionSig = rSig
             renderWhatsAppTelegramChat(st.reactions, st.isHost, st.hostName)
+        }
+    }
+
+    private fun renderParticipantChips(st: PartyRoomState) {
+        val strip = participantsStrip ?: return
+        val dp = resources.displayMetrics.density
+        strip.removeAllViews()
+        val list = st.participants.ifEmpty {
+            listOf(PartyParticipant(st.memberSessionId.ifBlank { "self" }, st.memberName, st.isHost, System.currentTimeMillis()))
+        }
+        list.forEach { p ->
+            val label = PartyRoomManager.formatDisambiguatedParticipantLabel(p, list)
+            val isMe = p.sessionId == st.memberSessionId
+            strip.addView(TextView(this).apply {
+                text = if (isMe) "● $label (You)" else "● $label"
+                textSize = 10.5f
+                setTypeface(null, if (p.isHost || isMe) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (p.isHost) theme.accentColor else theme.primaryTextColor)
+                background = MusicThemeManager.pillDrawable(
+                    if (isMe) ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.14f) else theme.elevatedColor,
+                    if (p.isHost) ColorUtils.setAlphaComponent(theme.accentColor, 140) else theme.strokeColor,
+                    12f,
+                    dp
+                )
+                setPadding((9 * dp).toInt(), (4 * dp).toInt(), (9 * dp).toInt(), (4 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (6 * dp).toInt() }
+            })
         }
     }
 
@@ -1872,6 +1960,11 @@ class PartyActivity : AppCompatActivity() {
                 }
                 setOnClickListener {
                     MusicHaptics.tick(it)
+                    if (ev.isMine && ev.deliveryState == "failed") {
+                        PartyRoomManager.retryMessage(ev.id)
+                        Toast.makeText(this@PartyActivity, "Retrying message...", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
                     pendingReplyTo = ev
                     replyBanner?.visibility = View.VISIBLE
                     replyBannerTv?.text = "↩ Replying to ${ev.sender}: ${ev.text}"
@@ -1927,10 +2020,23 @@ class PartyActivity : AppCompatActivity() {
             })
 
             bubble.addView(TextView(this).apply {
-                text = if (ev.isMine) "$ts ✓✓" else ts
+                val statusGlyph = when (ev.deliveryState) {
+                    "sending" -> " ⏳"
+                    "sent" -> " ✓"
+                    "failed" -> " ⚠ Tap Retry"
+                    else -> " ✓✓"
+                }
+                text = if (ev.isMine) "$ts$statusGlyph" else ts
                 gravity = Gravity.END
                 textSize = 9.5f
-                setTextColor(if (ev.isMine) theme.accentColor else theme.mutedTextColor)
+                setTextColor(
+                    when {
+                        !ev.isMine -> theme.mutedTextColor
+                        ev.deliveryState == "failed" -> Color.parseColor("#EF4444")
+                        ev.deliveryState == "delivered" -> theme.accentColor
+                        else -> theme.mutedTextColor
+                    }
+                )
                 setPadding((14 * dp).toInt(), (2 * dp).toInt(), 0, 0)
             })
 

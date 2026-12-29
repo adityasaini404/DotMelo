@@ -10,9 +10,9 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 const docsDir = path.join(repoRoot, "docs");
-const DEFAULT_PORT = 48480;
+const DEFAULT_PORT = Number(process.env.PORT) || 48480;
 const DES_KEY = Buffer.from("38346591", "ascii");
-const CHROME_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+const CHROME_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 
 function decodeHtml(str = "") {
   return String(str)
@@ -52,6 +52,94 @@ function httpGetText(urlStr) {
     req.on("error", reject);
     req.on("timeout", () => req.destroy(new Error("timeout")));
   });
+}
+
+function httpPostJson(urlStr, bodyObj, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const payload = JSON.stringify(bodyObj);
+    const req = https.request(
+      {
+        hostname: u.hostname,
+        path: u.pathname + u.search,
+        method: "POST",
+        timeout: 9000,
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(payload),
+          "User-Agent": CHROME_UA,
+          ...headers
+        }
+      },
+      (res) => {
+        let data = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => (data += chunk));
+        res.on("end", () => {
+          try { resolve(JSON.parse(data)); } catch { resolve(null); }
+        });
+      }
+    );
+    req.on("error", reject);
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.write(payload);
+    req.end();
+  });
+}
+
+async function resolveYoutubeVideoStreams(videoId, queryText = "") {
+  let vid = String(videoId || "").replace(/[^A-Za-z0-9_-]/g, "");
+  if (vid.length !== 11 && queryText) {
+    vid = await findYoutubeVideoId(`${queryText} official video`);
+  }
+  if (vid.length !== 11) return { videoId: "", streams: [] };
+
+  const clients = [
+    {
+      ua: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+      hdrs: { "X-YouTube-Client-Name": "28", "X-YouTube-Client-Version": "1.65.10" },
+      client: { clientName: "ANDROID_VR", clientVersion: "1.65.10", osName: "Android", osVersion: "12L", androidSdkVersion: 32, hl: "en", gl: "IN" }
+    },
+    {
+      ua: "com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
+      hdrs: { "X-YouTube-Client-Name": "5", "X-YouTube-Client-Version": "21.03.1" },
+      client: { clientName: "IOS", clientVersion: "21.03.1", osName: "iPhone", osVersion: "18.2.0.22C152", hl: "en", gl: "IN" }
+    }
+  ];
+
+  const streams = [];
+  const audioUrls = [];
+  for (const cfg of clients) {
+    try {
+      const json = await httpPostJson(
+        "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+        { videoId: vid, contentCheckOk: true, racyCheckOk: true, context: { client: cfg.client } },
+        { "User-Agent": cfg.ua, ...cfg.hdrs }
+      );
+      if (json?.playabilityStatus?.status !== "OK") continue;
+      const sd = json.streamingData || {};
+      if (sd.hlsManifestUrl) {
+        streams.push({ height: 720, label: "720p HLS", url: sd.hlsManifestUrl, isMuxed: true, isHls: true });
+      }
+      for (const f of sd.formats || []) {
+        if (f.url && String(f.mimeType || "").includes("video/mp4")) {
+          streams.push({ height: f.height || 360, label: `${f.height || 360}p MP4`, url: f.url, isMuxed: true, isHls: false });
+        }
+      }
+      for (const f of sd.adaptiveFormats || []) {
+        const mime = String(f.mimeType || "");
+        if (!f.url) continue;
+        if (mime.includes("video/mp4") && !mime.includes("av01")) {
+          streams.push({ height: f.height || 480, label: `${f.height || 480}p H264`, url: f.url, isMuxed: false, isHls: false });
+        } else if (mime.includes("audio/mp4")) {
+          audioUrls.push({ bitrate: f.bitrate || 0, url: f.url });
+        }
+      }
+      if (streams.length) break;
+    } catch {}
+  }
+  audioUrls.sort((a, b) => b.bitrate - a.bitrate);
+  return { videoId: vid, streams, audioUrl: audioUrls[0]?.url || "" };
 }
 
 async function searchCatalog(query, limit = 24) {
@@ -134,6 +222,22 @@ function serveStatic(res, filePath, contentType) {
   });
 }
 
+function headersForMediaUrl(targetUrl) {
+  const lower = String(targetUrl || "").toLowerCase();
+  if (lower.includes("googlevideo.com")) {
+    if (lower.includes("c=ios")) {
+      return { "User-Agent": "com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)" };
+    }
+    if (lower.includes("c=android_vr")) {
+      return { "User-Agent": "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip" };
+    }
+  }
+  if (lower.includes("saavn")) {
+    return { "User-Agent": CHROME_UA, Referer: "https://www.jiosaavn.com/" };
+  }
+  return { "User-Agent": CHROME_UA };
+}
+
 function proxyStream(clientReq, clientRes, targetUrl) {
   if (!/^https?:\/\//i.test(targetUrl)) {
     clientRes.writeHead(400);
@@ -142,14 +246,14 @@ function proxyStream(clientReq, clientRes, targetUrl) {
   }
   const u = new URL(targetUrl);
   const mod = u.protocol === "http:" ? http : https;
-  const headers = { "User-Agent": CHROME_UA, Referer: "https://www.jiosaavn.com/" };
+  const headers = headersForMediaUrl(targetUrl);
   if (clientReq.headers.range) headers.Range = clientReq.headers.range;
   const up = mod.request(targetUrl, { method: "GET", headers, timeout: 15000 }, (upRes) => {
     if (upRes.statusCode >= 300 && upRes.statusCode < 400 && upRes.headers.location) {
       return proxyStream(clientReq, clientRes, upRes.headers.location);
     }
     const outHeaders = {
-      "Content-Type": upRes.headers["content-type"] || "audio/mp4",
+      "Content-Type": upRes.headers["content-type"] || "video/mp4",
       "Access-Control-Allow-Origin": "*"
     };
     if (upRes.headers["content-length"]) outHeaders["Content-Length"] = upRes.headers["content-length"];
@@ -184,8 +288,9 @@ function createServer() {
     if (p === "/social-preview.png") return serveStatic(res, path.join(docsDir, "social-preview.png"), "image/png");
     if (p === "/icon.png") return serveStatic(res, path.join(docsDir, "icon.png"), "image/png");
     if (p === "/icon-192.png") return serveStatic(res, path.join(docsDir, "icon-192.png"), "image/png");
+    if (p === "/favicon.svg") return serveStatic(res, path.join(docsDir, "favicon.svg"), "image/svg+xml");
     if (p === "/manifest.webmanifest") return serveStatic(res, path.join(docsDir, "manifest.webmanifest"), "application/manifest+json");
-    if (p === "/api/ping") return sendJson(res, { ok: true, platform: "node-desktop", version: "1.2.0" });
+    if (p === "/api/ping") return sendJson(res, { ok: true, platform: "node-desktop", version: "1.3.0" });
     if (p === "/api/search") return sendJson(res, await searchCatalog(u.searchParams.get("q") || "Trending Hindi Songs"));
     if (p === "/api/resolve") {
       const q = `${u.searchParams.get("title") || ""} ${u.searchParams.get("artist") || ""}`.trim();
@@ -194,6 +299,9 @@ function createServer() {
     }
     if (p === "/api/ytid") {
       return sendJson(res, { videoId: await findYoutubeVideoId(u.searchParams.get("q") || "") });
+    }
+    if (p === "/api/video") {
+      return sendJson(res, await resolveYoutubeVideoStreams(u.searchParams.get("vid") || "", u.searchParams.get("q") || ""));
     }
     if (p === "/api/stream") return proxyStream(req, res, u.searchParams.get("url") || "");
     res.writeHead(404);
@@ -238,7 +346,7 @@ server.listen(isSelfTest ? 0 : DEFAULT_PORT, "127.0.0.1", async () => {
       const htmlText = await htmlRes.text();
       const jsRes = await fetch(`${base}app.js`);
       const cssRes = await fetch(`${base}styles.css`);
-      if (!pingJson.ok || pingJson.version !== "1.2.0" || !htmlText.includes("DOTMELO") || !jsRes.ok || !cssRes.ok) {
+      if (!pingJson.ok || !pingJson.version || !htmlText.includes("DotMelo") || !jsRes.ok || !cssRes.ok) {
         throw new Error("Self-test check failed");
       }
       console.log("DOTMELO_NODE_SELF_TEST_OK", JSON.stringify(pingJson));

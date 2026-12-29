@@ -92,10 +92,11 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     private var settingsQuery: String = ""
     private var heroRotationOffset: Int = 0
     private val scrollYBySection = HashMap<String, Int>()
+    private var heroUserDragging: Boolean = false
     private val heroAutoHandler = Handler(Looper.getMainLooper())
     private val heroAutoRunnable = object : Runnable {
         override fun run() {
-            if (_binding != null && activeSection == "discover" && !inlineDetailActive && homeCategory != "videos") {
+            if (_binding != null && activeSection == "discover" && !inlineDetailActive && homeCategory != "videos" && !heroUserDragging) {
                 val count = heroAdapter.itemCount
                 if (count > 1) {
                     val next = (binding.musicHeroPager.currentItem + 1) % count
@@ -405,14 +406,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             else -> {
                 val ctx = requireContext()
                 val profile = UserVaultManager.ensureInitialized(ctx)
-                val tier = RegionNetworkHelper.getSpeedTier(ctx)
-                val reg = RegionNetworkHelper.getCountryCode(ctx).uppercase()
-                binding.musicHeaderTitle.text = "DOTMELO"
-                binding.musicHeaderSub.text = when {
-                    theme.isNothingMono -> "${greetingForTimeOfDay().uppercase()}, ${profile.displayName.uppercase()} • $reg"
-                    theme.uiArchitecture == "material_you" -> "M3 STUDIO • ${profile.displayName} • $reg"
-                    else -> "LIQUID GLASS • ${profile.displayName} • ${tier.preferredAudioQuality}K"
-                }
+                binding.musicHeaderTitle.text = if (theme.isNothingMono) "DOTMELO" else "DotMelo"
+                binding.musicHeaderSub.text = "${greetingForTimeOfDay()}, ${profile.displayName}"
                 binding.musicCollectionsTitle.text = if (theme.uiArchitecture == "material_you") "Curated Charts & Mixes" else "Featured Charts & Playlists"
                 updateDynamicHeaderLogo(theme)
             }
@@ -431,7 +426,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.btnUserProfile.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(avColor)
-            setStroke((1.5f * dp).toInt().coerceAtLeast(1), if (profile.isGuest) theme.strokeColor else theme.accentColor)
+            setStroke((1.5f * dp).toInt().coerceAtLeast(1), theme.strokeColor)
         }
     }
 
@@ -439,29 +434,25 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         if (_binding == null) return
         val dp = resources.displayMetrics.density
         val pb = MusicPlayerController.state.value
-        val activeArt = pb.currentTrack?.imageUrl?.takeIf { it.isNotBlank() }
-            ?: heroTracks.firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
-            ?: visibleTracks.firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl
-            ?: ""
+        binding.musicLogoWrap.isVisible = true
+        binding.musicLogoCard.isVisible = true
+        binding.musicLogoIcon.isVisible = true
         binding.musicLogoCard.radius = when {
             theme.isNothingMono -> 10f * dp
             theme.uiArchitecture == "material_you" -> 18f * dp
-            else -> 14f * dp
+            else -> 13f * dp
         }
-        binding.musicLogoCard.strokeColor = if (pb.isPlaying) theme.accentColor else ColorUtils.setAlphaComponent(theme.accentColor, 165)
-        binding.musicLogoCard.setCardBackgroundColor(theme.surfaceColor)
-        if (activeArt.isNotBlank()) {
-            binding.musicLogoIcon.loadHdArtwork(activeArt, R.drawable.ic_dotwave_badge, theme.accentColor)
-        } else {
-            binding.musicLogoIcon.setImageResource(R.drawable.ic_dotwave_badge)
-            binding.musicLogoIcon.imageTintList = null
-        }
+        binding.musicLogoCard.strokeColor = if (theme.isLight) Color.parseColor("#CBD5E1") else theme.strokeColor
+        binding.musicLogoCard.setCardBackgroundColor(Color.parseColor("#0D0D10"))
+        // Always keep crisp brand dot-matrix badge visible (never replace with album art)
+        binding.musicLogoIcon.setImageResource(R.drawable.ic_dotwave_badge)
+        binding.musicLogoIcon.imageTintList = null
         binding.musicLogoLiveDot.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(if (pb.isPlaying) Color.parseColor("#10B981") else theme.accentColor)
+            setColor(Color.parseColor("#10B981"))
             setStroke((1.5f * dp).toInt().coerceAtLeast(1), theme.bgTopColor)
         }
-        binding.musicLogoLiveDot.isVisible = pb.currentTrack != null || heroTracks.isNotEmpty()
+        binding.musicLogoLiveDot.isVisible = pb.isPlaying
     }
 
     private fun applySectionVisibility() {
@@ -476,7 +467,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val showVideosSection = showDiscoverFull && isYtMode && homeVideos.isNotEmpty() && homeCategory != "music"
 
         binding.btnMusicTopSearch.isVisible = !isSearch
-        binding.btnRandomMix.isVisible = isDiscover && !inlineDetailActive
+        binding.btnRandomMix.isVisible = false
         binding.musicPlatformScroll.isVisible = false
         binding.musicSearchBox.isVisible = isSearch
         binding.musicSourceRow.isVisible = isSearch && hasQuery
@@ -784,19 +775,49 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
         binding.musicHeroPager.apply {
             adapter = heroAdapter
-            offscreenPageLimit = 3
+            offscreenPageLimit = 2
             val rv = getChildAt(0) as? RecyclerView
             rv?.clipToPadding = false
             rv?.overScrollMode = View.OVER_SCROLL_NEVER
+            rv?.setOnTouchListener { _, ev ->
+                when (ev.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                        heroUserDragging = true
+                        heroAutoHandler.removeCallbacks(heroAutoRunnable)
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        heroUserDragging = false
+                        heroAutoHandler.removeCallbacks(heroAutoRunnable)
+                        heroAutoHandler.postDelayed(heroAutoRunnable, 5500L)
+                    }
+                }
+                false
+            }
             val peekOffsetPx = 12f * resources.displayMetrics.density
             setPageTransformer { page, position ->
                 val absPos = kotlin.math.abs(position).coerceIn(0f, 1.5f)
-                page.scaleY = 1f - absPos * 0.085f
-                page.scaleX = 1f - absPos * 0.03f
-                page.alpha = 1f - absPos * 0.2f
+                page.scaleY = 1f - absPos * 0.065f
+                page.scaleX = 1f - absPos * 0.025f
+                page.alpha = 1f - absPos * 0.16f
                 page.translationX = -position * peekOffsetPx
             }
             registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+                override fun onPageScrollStateChanged(state: Int) {
+                    when (state) {
+                        androidx.viewpager2.widget.ViewPager2.SCROLL_STATE_IDLE -> {
+                            heroUserDragging = false
+                            heroAutoHandler.removeCallbacks(heroAutoRunnable)
+                            if (activeSection == "discover" && !inlineDetailActive && heroAdapter.itemCount > 1) {
+                                heroAutoHandler.postDelayed(heroAutoRunnable, 5500L)
+                            }
+                        }
+                        else -> {
+                            heroUserDragging = true
+                            heroAutoHandler.removeCallbacks(heroAutoRunnable)
+                        }
+                    }
+                }
+
                 override fun onPageSelected(position: Int) {
                     updateHeroDots(position, heroAdapter.itemCount)
                 }
@@ -2065,16 +2086,16 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 .start()
         }
 
-        // 1) Dynamic User Profile & Encrypted Vault Card
+        // 1) Frictionless Guest Display Identity Card (no account/login clutter)
         val profile = UserVaultManager.ensureInitialized(ctx)
         val profileCard = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding((16 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt())
             background = if (activeTheme.isNothingMono) {
-                MusicThemeManager.dotCardDrawable(activeTheme, 20f, dp, highlighted = !profile.isGuest)
+                MusicThemeManager.dotCardDrawable(activeTheme, 20f, dp, highlighted = false)
             } else {
-                MusicThemeManager.cardDrawable(activeTheme, 22f, dp, highlighted = !profile.isGuest)
+                MusicThemeManager.cardDrawable(activeTheme, 22f, dp, highlighted = false)
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2082,7 +2103,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             ).apply { bottomMargin = (10 * dp).toInt() }
             setOnClickListener {
                 MusicHaptics.confirm(it)
-                DotWaveDialogs.showUserAccountDialog(ctx, viewLifecycleOwner.lifecycleScope) {
+                DotWaveDialogs.showGuestDisplayNameDialog(ctx) { newName ->
+                    PartyRoomManager.updateMemberDisplayName(ctx, newName)
                     applyMusicThemeEverywhere()
                     setupMusicSettingsUi()
                 }
@@ -2100,8 +2122,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 setColor(avatarColor)
                 setStroke((2f * dp).toInt().coerceAtLeast(1), activeTheme.accentColor)
             }
-            layoutParams = LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply {
-                marginEnd = (13 * dp).toInt()
+            layoutParams = LinearLayout.LayoutParams((46 * dp).toInt(), (46 * dp).toInt()).apply {
+                marginEnd = (14 * dp).toInt()
             }
         })
         val pCol = LinearLayout(ctx).apply {
@@ -2109,8 +2131,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         pCol.addView(TextView(ctx).apply {
-            text = if (profile.isGuest) "GUEST MODE • DISPLAY PROFILE" else "@${profile.handle.uppercase()} • AES-256-GCM VAULT"
-            textSize = 9.5f
+            text = "GUEST DISPLAY NAME • #${profile.guestSessionId.take(6).uppercase()}"
+            textSize = 10f
             letterSpacing = 0.06f
             typeface = Typeface.MONOSPACE
             setTypeface(typeface, Typeface.BOLD)
@@ -2118,27 +2140,23 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         })
         pCol.addView(TextView(ctx).apply {
             text = profile.displayName
-            textSize = 16f
+            textSize = 16.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(activeTheme.primaryTextColor)
         })
         pCol.addView(TextView(ctx).apply {
-            text = when {
-                profile.gistId.isNotBlank() -> "Cloud Gist Sync Linked • Tap to Manage"
-                !profile.isGuest -> "Encrypted local vault active • Tap for Cloud Sync"
-                else -> "Tap to change Name or Login with Encrypted Vault"
-            }
-            textSize = 11f
+            text = "Shown in Listening Party chat & rooms • Tap to change"
+            textSize = 11.5f
             setTextColor(activeTheme.mutedTextColor)
         })
         profileCard.addView(pCol)
         profileCard.addView(TextView(ctx).apply {
-            text = if (profile.isGuest) "Login ›" else "Manage ›"
+            text = "Edit Name"
             textSize = 11.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(MusicThemeManager.ctaTextColor(activeTheme))
             background = MusicThemeManager.ctaDrawable(activeTheme, 14f, dp)
-            setPadding((11 * dp).toInt(), (7 * dp).toInt(), (11 * dp).toInt(), (7 * dp).toInt())
+            setPadding((12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt())
         })
         animateSettingsRow(profileCard)
         clean.addView(profileCard)
@@ -2280,23 +2298,55 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
         }
 
-        fun iconSymbolForSetting(title: String): String = when {
-            title.contains("Appearance", true) -> "◐"
-            title.contains("Theme", true) -> "◈"
-            title.contains("Icon", true) -> "◉"
-            title.contains("Language", true) -> "आ"
-            title.contains("Region", true) -> "⌖"
-            title.contains("Party", true) -> "✦"
-            title.contains("Bottom", true) -> "▭"
-            title.contains("SeekBar", true) -> "〰"
-            title.contains("Quality", true) -> "♫"
-            title.contains("Equalizer", true) -> "⌬"
-            title.contains("Timer", true) -> "◷"
-            title.contains("Share", true) -> "↗"
-            title.contains("Laptop", true) || title.contains("Web", true) -> "⌘"
-            title.contains("Download", true) -> "↓"
-            title.contains("Update", true) -> "↻"
-            else -> "⚙"
+        fun iconResForSetting(title: String): Int = when {
+            title.contains("Appearance", true) || title.contains("Theme", true) -> R.drawable.ic_palette
+            title.contains("Icon", true) -> R.drawable.ic_dotwave_badge
+            title.contains("Language", true) -> R.drawable.ic_language
+            title.contains("Region", true) -> R.drawable.ic_public
+            title.contains("Party", true) && title.contains("Notif", true) -> R.drawable.ic_notifications
+            title.contains("Party", true) -> R.drawable.ic_party
+            title.contains("Video Quality", true) || title.contains("Video Backdrop", true) -> R.drawable.ic_video_cam
+            title.contains("Loop", true) -> R.drawable.ic_loop
+            title.contains("Muted", true) -> R.drawable.ic_volume_off
+            title.contains("Auto-Play", true) || title.contains("Autoplay", true) -> R.drawable.ic_play_arrow_solid
+            title.contains("Data", true) -> R.drawable.ic_data_saver
+            title.contains("Private", true) || title.contains("Privacy", true) -> R.drawable.ic_shield
+            title.contains("Haptic", true) -> R.drawable.ic_speed
+            title.contains("Equalizer", true) -> R.drawable.ic_p_tune
+            title.contains("Timer", true) -> R.drawable.ic_timer
+            title.contains("Share", true) -> R.drawable.ic_share
+            title.contains("Laptop", true) || title.contains("Web", true) -> R.drawable.ic_link
+            title.contains("Download", true) -> R.drawable.ic_dl_arrow
+            title.contains("Cache", true) -> R.drawable.ic_delete_bin
+            title.contains("Update", true) || title.contains("About", true) -> R.drawable.ic_info
+            title.contains("Name", true) -> R.drawable.ic_person
+            title.contains("SeekBar", true) || title.contains("Bottom", true) -> R.drawable.ic_p_tune
+            title.contains("Quality", true) -> R.drawable.ic_p_audio
+            else -> R.drawable.ic_settings
+        }
+
+        fun makeSettingIconContainer(iconRes: Int): android.widget.FrameLayout {
+            val box = android.widget.FrameLayout(ctx).apply {
+                background = MusicThemeManager.pillDrawable(
+                    ColorUtils.setAlphaComponent(activeTheme.accentColor, if (activeTheme.isLight) 24 else 38),
+                    ColorUtils.setAlphaComponent(activeTheme.accentColor, 85),
+                    13f,
+                    dp
+                )
+                layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), (42 * dp).toInt()).apply {
+                    marginEnd = (14 * dp).toInt()
+                }
+            }
+            val iv = ImageView(ctx).apply {
+                setImageResource(iconRes)
+                if (iconRes != R.drawable.ic_dotwave_badge) {
+                    imageTintList = ColorStateList.valueOf(activeTheme.accentColor)
+                }
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                layoutParams = android.widget.FrameLayout.LayoutParams((23 * dp).toInt(), (23 * dp).toInt(), Gravity.CENTER)
+            }
+            box.addView(iv)
+            return box
         }
 
         fun appendToGroup(row: View) {
@@ -2305,7 +2355,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 g.addView(View(ctx).apply {
                     setBackgroundColor(ColorUtils.setAlphaComponent(activeTheme.strokeColor, 130))
                     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt().coerceAtLeast(1)).apply {
-                        marginStart = (58 * dp).toInt()
+                        marginStart = (68 * dp).toInt()
                         marginEnd = (14 * dp).toInt()
                     }
                 })
@@ -2313,36 +2363,22 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             g.addView(row)
         }
 
-        fun addDialogRow(title: String, valueText: String, onClick: () -> Unit) {
+        fun addDialogRow(title: String, valueText: String, iconOverride: Int? = null, onClick: () -> Unit) {
             if (settingsCategory != "all" && settingsCategory != activeSectionCat) return
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
+                minimumHeight = (58 * dp).toInt()
+                setPadding((14 * dp).toInt(), (11 * dp).toInt(), (14 * dp).toInt(), (11 * dp).toInt())
                 setOnClickListener {
                     MusicHaptics.tick(it)
-                    it.animate().scaleX(0.98f).scaleY(0.98f).setDuration(75L).withEndAction {
+                    it.animate().scaleX(0.985f).scaleY(0.985f).setDuration(75L).withEndAction {
                         it.animate().scaleX(1f).scaleY(1f).setDuration(140L).start()
                     }.start()
                     onClick()
                 }
             }
-            val iconBadge = TextView(ctx).apply {
-                text = iconSymbolForSetting(title)
-                gravity = Gravity.CENTER
-                textSize = 14f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(activeTheme.accentColor)
-                background = MusicThemeManager.pillDrawable(
-                    ColorUtils.setAlphaComponent(activeTheme.accentColor, if (activeTheme.isLight) 28 else 42),
-                    ColorUtils.setAlphaComponent(activeTheme.accentColor, 95),
-                    13f,
-                    dp
-                )
-                layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()).apply {
-                    marginEnd = (12 * dp).toInt()
-                }
-            }
+            val iconBox = makeSettingIconContainer(iconOverride ?: iconResForSetting(title))
             val col = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -2351,32 +2387,34 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
             col.addView(TextView(ctx).apply {
                 text = title
-                textSize = 14f
+                textSize = 14.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(activeTheme.primaryTextColor)
             })
             col.addView(TextView(ctx).apply {
                 text = valueText
-                textSize = 11.5f
+                textSize = 12f
                 setTextColor(activeTheme.mutedTextColor)
             })
-            row.addView(iconBadge)
+            row.addView(iconBox)
             row.addView(col)
             row.addView(TextView(ctx).apply {
                 text = "›"
-                textSize = 19f
+                textSize = 20f
                 setTextColor(activeTheme.accentColor)
             })
             appendToGroup(row)
         }
 
-        fun addToggleRow(title: String, subtitle: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+        fun addToggleRow(title: String, subtitle: String, checked: Boolean, iconOverride: Int? = null, onToggle: (Boolean) -> Unit) {
             if (settingsCategory != "all" && settingsCategory != activeSectionCat) return
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding((14 * dp).toInt(), (11 * dp).toInt(), (12 * dp).toInt(), (11 * dp).toInt())
+                minimumHeight = (58 * dp).toInt()
+                setPadding((14 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
             }
+            val iconBox = makeSettingIconContainer(iconOverride ?: iconResForSetting(title))
             val col = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -2385,16 +2423,16 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
             col.addView(TextView(ctx).apply {
                 text = title
-                textSize = 14f
+                textSize = 14.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(activeTheme.primaryTextColor)
             })
             col.addView(TextView(ctx).apply {
                 text = subtitle
-                textSize = 11.5f
+                textSize = 12f
                 setTextColor(activeTheme.mutedTextColor)
             })
-            val sw = com.google.android.material.materialswitch.MaterialSwitch(ctx).apply {
+            val sw = MaterialSwitch(ctx).apply {
                 isChecked = checked
                 setOnCheckedChangeListener { btn, isChecked ->
                     MusicHaptics.confirm(btn)
@@ -2402,6 +2440,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 }
             }
             row.setOnClickListener { sw.toggle() }
+            row.addView(iconBox)
             row.addView(col)
             row.addView(sw)
             appendToGroup(row)
@@ -2592,13 +2631,77 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             MusicThemeManager.isAutoplaySimilar(ctx)
         ) { MusicThemeManager.setAutoplaySimilar(ctx, it) }
 
-        addSectionHeader("MULTI-PLATFORM, PARTY & WEB SPA", "video")
+        val curVidQ = MusicThemeManager.getPreferredVideoQuality(ctx)
+        addDialogRow("Default Video Quality", if (curVidQ == "auto") "Auto (Recommended)" else "${curVidQ}p HD") {
+            DotWaveDialogs.showSingleChoiceDialog(
+                ctx = ctx,
+                title = "Default Video & Reels Quality",
+                options = listOf(
+                    DotWaveDialogs.ChoiceOption("auto", "Auto", "Adaptive quality based on network speed"),
+                    DotWaveDialogs.ChoiceOption("1080", "1080p Full HD", "Crispest resolution on fast Wi-Fi/5G"),
+                    DotWaveDialogs.ChoiceOption("720", "720p HD", "Sharp HD with smooth buffering"),
+                    DotWaveDialogs.ChoiceOption("480", "480p Standard", "Balanced mobile data"),
+                    DotWaveDialogs.ChoiceOption("360", "360p Data Saver", "Fast load on slower networks")
+                ),
+                selectedId = curVidQ
+            ) { opt ->
+                MusicThemeManager.setPreferredVideoQuality(ctx, opt.id)
+                setupMusicSettingsUi()
+            }
+        }
+
+        addToggleRow(
+            "In-Player Video Backdrop",
+            "Play synced music videos on player & Reels",
+            MusicThemeManager.isVideoBgEnabled(ctx)
+        ) { MusicThemeManager.setVideoBgEnabled(ctx, it) }
+
+        addToggleRow(
+            "Reels Auto-Play Next",
+            "Advance automatically when a reel finishes",
+            MusicThemeManager.isReelsAutoplayNext(ctx)
+        ) { MusicThemeManager.setReelsAutoplayNext(ctx, it) }
+
+        addToggleRow(
+            "Loop Current Reel",
+            "Repeat active reel seamlessly unless Auto-Play Next is on",
+            MusicThemeManager.isReelsLoopEnabled(ctx)
+        ) { MusicThemeManager.setReelsLoopEnabled(ctx, it) }
+
+        addToggleRow(
+            "Start Reels Muted",
+            "Open vertical Reels muted by default",
+            MusicThemeManager.isReelsMuted(ctx)
+        ) { MusicThemeManager.setReelsMuted(ctx, it) }
+
+        addSectionHeader("PRIVACY, DATA & PARTY STUDIO", "video")
+
+        addToggleRow(
+            "Data-Saving Mode",
+            "Limits cellular bitrate (160k / 480p) & enables Wi-Fi only downloads",
+            MusicThemeManager.isDataSaverEnabled(ctx)
+        ) {
+            MusicThemeManager.setDataSaverEnabled(ctx, it)
+            setupMusicSettingsUi()
+        }
+
+        addToggleRow(
+            "Party Chat Notifications",
+            "Show instant alerts when friends send messages or song suggestions",
+            MusicThemeManager.isPartyNotificationsEnabled(ctx)
+        ) { MusicThemeManager.setPartyNotificationsEnabled(ctx, it) }
+
+        addToggleRow(
+            "Private Listening Mode",
+            "Pause saving songs into your Listening History",
+            MusicThemeManager.isIncognitoHistoryPaused(ctx)
+        ) { MusicThemeManager.setIncognitoHistoryPaused(ctx, it) }
 
         addDialogRow("Share DotMelo (Android, Laptop & Web SPA)", "Send APK, PWA Web App or Party Studio invite links") {
             DotWaveDialogs.showPlatformShareDialog(ctx)
         }
 
-        addDialogRow("Laptop / Desktop Web App (Unified SPA)", "Install DotMelo PWA on Windows 11, Mac, Linux or Browser") {
+        addDialogRow("Laptop / Desktop Web App (Unified SPA)", "Run or install DotMelo PWA on Windows 11, Mac or Linux") {
             DotWaveDialogs.showSingleChoiceDialog(
                 ctx = ctx,
                 title = "DotMelo Unified Web SPA",
@@ -2626,10 +2729,11 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
         }
 
-        addSectionHeader("STORAGE, VAULT & SYSTEM", "storage")
+        addSectionHeader("STORAGE, CACHE & ABOUT", "storage")
 
-        addDialogRow("Account & Encrypted Vault (.dotvault)", if (profile.isGuest) "Guest: ${profile.displayName}" else "@${profile.handle} • AES-256-GCM") {
-            DotWaveDialogs.showUserAccountDialog(ctx, viewLifecycleOwner.lifecycleScope) {
+        addDialogRow("Guest Display Name", "${profile.displayName} • #${profile.guestSessionId.take(6).uppercase()}") {
+            DotWaveDialogs.showGuestDisplayNameDialog(ctx) { newName ->
+                PartyRoomManager.updateMemberDisplayName(ctx, newName)
                 applyMusicThemeEverywhere()
                 setupMusicSettingsUi()
             }
@@ -2639,19 +2743,24 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             (activity as? MainActivity)?.openDownloadsSection()
         }
 
-        addDialogRow("Clear Stream & Image Cache", "Free up temporary storage") {
+        addDialogRow("Clear Stream & Image Cache", "Free up cached images, thumbnails & metadata") {
             DotWaveDialogs.showConfirmDialog(
                 ctx = ctx,
                 title = "Clear Cache?",
-                message = "Clears temporary image and stream metadata caches. Downloaded songs stay safe.",
-                confirmLabel = "Clear"
+                message = "Clears temporary image, video & stream metadata caches. Downloaded offline songs remain safe.",
+                confirmLabel = "Clear Cache"
             ) {
                 MusicRepository.clearTransientCaches()
-                Toast.makeText(ctx, "Cache cleared", Toast.LENGTH_SHORT).show()
+                runCatching {
+                    val loader = coil.Coil.imageLoader(ctx)
+                    loader.memoryCache?.clear()
+                    loader.diskCache?.clear()
+                }
+                Toast.makeText(ctx, "Image & stream cache cleared!", Toast.LENGTH_SHORT).show()
             }
         }
 
-        addDialogRow("Check for Updates", "Installed: DotMelo v${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})") {
+        addDialogRow("About DotMelo & Updates", "v${BuildConfig.VERSION_NAME} • Open-Source GPL-3.0 • Zero Ads") {
             Toast.makeText(ctx, "Checking GitHub Releases...", Toast.LENGTH_SHORT).show()
             viewLifecycleOwner.lifecycleScope.launch {
                 val rel = AppUpdateManager.checkForUpdate(ctx, force = true)
@@ -2659,7 +2768,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 if (rel != null) {
                     AppUpdateManager.showUpdateDialog(ctx, rel)
                 } else {
-                    Toast.makeText(ctx, "You're on the latest version (v${BuildConfig.VERSION_NAME})", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "DotMelo v${BuildConfig.VERSION_NAME} is up to date", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -3470,7 +3579,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.btnUserProfile.setOnClickListener {
             MusicHaptics.confirm(it)
             val ctx = context ?: return@setOnClickListener
-            DotWaveDialogs.showUserAccountDialog(ctx, viewLifecycleOwner.lifecycleScope) {
+            DotWaveDialogs.showGuestDisplayNameDialog(ctx) { newName ->
+                PartyRoomManager.updateMemberDisplayName(ctx, newName)
                 applyMusicThemeEverywhere()
                 if (activeSection == "settings") setupMusicSettingsUi()
             }
@@ -4435,17 +4545,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             cancelable = !isFirstLaunch
         ) { picked ->
             MusicThemeManager.setMusicLanguages(ctx, picked)
+            UserVaultManager.markProfileOnboarded(ctx)
             if (activeSection == "settings") setupMusicSettingsUi()
             loadInitialFeed(forceRefresh = true)
-            if (isFirstLaunch && !UserVaultManager.hasCompletedProfileOnboarding(ctx)) {
-                binding.musicRoot.postDelayed({
-                    if (isAdded && _binding != null) {
-                        DotWaveDialogs.showUserAccountDialog(ctx, viewLifecycleOwner.lifecycleScope) {
-                            applyMusicThemeEverywhere()
-                        }
-                    }
-                }, 260L)
-            }
         }
     }
 

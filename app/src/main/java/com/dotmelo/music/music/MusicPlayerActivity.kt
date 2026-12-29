@@ -2891,6 +2891,9 @@ class MusicPlayerActivity : AppCompatActivity() {
         activeBgVideoUrl = ""
     }
 
+    private val triedFullscreenVideoUrls = mutableSetOf<String>()
+    private var fullscreenReResolveTrackId: String = ""
+
     @OptIn(UnstableApi::class)
     private fun startVideoStream(
         options: List<YouTubeNewPipeSource.VideoQualityOption>,
@@ -2902,27 +2905,53 @@ class MusicPlayerActivity : AppCompatActivity() {
             exitVideoMode(resumeAudio = true)
             return
         }
+        val curTrackId = MusicPlayerController.state.value.currentTrack?.id.orEmpty()
+        if (activeVideoTrackId != curTrackId) {
+            triedFullscreenVideoUrls.clear()
+            fullscreenReResolveTrackId = ""
+            activeVideoTrackId = curTrackId
+        }
+        val available = options.filterNot { it.videoUrl in triedFullscreenVideoUrls }.ifEmpty { options }
         val prefHeight = MusicThemeManager.getPreferredVideoQuality(this).toIntOrNull()
+        val capHeight = RegionNetworkHelper.getSpeedTier(this).maxVideoHeight
         val chosen = preferred ?: (if (prefHeight != null) {
-            options.minByOrNull { kotlin.math.abs(it.height - prefHeight) }
+            available.minByOrNull { kotlin.math.abs(it.height - prefHeight) }
         } else {
-            options.maxByOrNull { it.height } ?: options.first()
-        }) ?: options.first()
+            available.filter { it.height <= capHeight }.maxByOrNull { it.height }
+                ?: available.maxByOrNull { it.height }
+        }) ?: available.first()
         selectedVideoOption = chosen
+        triedFullscreenVideoUrls.add(chosen.videoUrl)
         binding.mpVidTitle.text = title
         binding.mpVidQualityBtn.text = chosen.label
         binding.mpVideoSpinner.isVisible = true
 
+        val okFactory = OkHttpDataSource.Factory(NetClient.videoClient)
+        val resolving = ResolvingDataSource.Factory(okFactory) { spec ->
+            val hdrs = YouTubeNewPipeSource.mediaHeadersForUrl(spec.uri.toString())
+            spec.buildUpon().setHttpRequestHeaders(spec.httpRequestHeaders + hdrs).build()
+        }
+        val chunked = YouTubeChunkedDataSource.Factory(resolving, 2L * 1024L * 1024L)
+        val msFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, chunked))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(4))
+
         val vp = videoPlayer ?: run {
-            val okFactory = OkHttpDataSource.Factory(NetClient.httpClient)
-            val resolving = ResolvingDataSource.Factory(okFactory) { spec ->
-                val hdrs = YouTubeNewPipeSource.mediaHeadersForUrl(spec.uri.toString())
-                spec.buildUpon().setHttpRequestHeaders(spec.httpRequestHeaders + hdrs).build()
+            val trackSelector = DefaultTrackSelector(this).apply {
+                setParameters(
+                    buildUponParameters()
+                        .setMaxVideoSize(1920, 1080)
+                        .setMaxVideoBitrate(24_000_000)
+                        .setForceHighestSupportedBitrate(true)
+                )
             }
-            val chunked = YouTubeChunkedDataSource.Factory(resolving)
-            val msFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, chunked))
+            val loadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(12_000, 48_000, 300, 800)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build()
             ExoPlayer.Builder(this)
+                .setTrackSelector(trackSelector)
                 .setMediaSourceFactory(msFactory)
+                .setLoadControl(loadControl)
                 .build()
                 .also { created ->
                     created.addListener(object : Player.Listener {
@@ -2935,24 +2964,44 @@ class MusicPlayerActivity : AppCompatActivity() {
                         }
 
                         override fun onPlayerError(error: PlaybackException) {
-                            val alt = options.firstOrNull { it.height < chosen.height }
+                            android.util.Log.e("DotMeloVideo", "startVideoStream error: ${error.errorCodeName} ${error.message}", error)
+                            val resumeAt = created.currentPosition.coerceAtLeast(0L)
+                            val stNow = MusicPlayerController.state.value
+                            val alt = stNow.videoOptions.firstOrNull { it.videoUrl !in triedFullscreenVideoUrls && it.isMuxed }
+                                ?: stNow.videoOptions.firstOrNull { it.videoUrl !in triedFullscreenVideoUrls }
                             if (alt != null && !isDestroyed) {
-                                startVideoStream(options, title, created.currentPosition.coerceAtLeast(0L), alt)
-                            } else {
-                                Toast.makeText(this@MusicPlayerActivity, "Video stream unavailable — returning to audio", Toast.LENGTH_SHORT).show()
-                                exitVideoMode(resumeAudio = true)
+                                startVideoStream(stNow.videoOptions, title, resumeAt, alt)
+                                return
                             }
+                            val trNow = stNow.currentTrack
+                            if (trNow != null && fullscreenReResolveTrackId != trNow.id && !isDestroyed) {
+                                fullscreenReResolveTrackId = trNow.id
+                                triedFullscreenVideoUrls.clear()
+                                if (trNow.youtubeUrl.isNotBlank()) YouTubeNewPipeSource.invalidateCache(trNow.youtubeUrl)
+                                MusicPlayerController.ensureVideoOptions(this@MusicPlayerActivity, forceRefresh = true)
+                                binding.mpVideoSpinner.isVisible = true
+                                lifecycleScope.launch {
+                                    val fresh = withContext(Dispatchers.IO) {
+                                        YouTubeNewPipeSource.resolvePlayableVideoForTrack(trNow.title, trNow.artist, trNow.youtubeUrl, trNow.durationSec)
+                                    }
+                                    if (!isDestroyed && isVideoMode) {
+                                        if (fresh.isNotEmpty()) {
+                                            startVideoStream(fresh, trNow.title, resumeAt)
+                                        } else {
+                                            Toast.makeText(this@MusicPlayerActivity, "Video stream unavailable — returning to audio", Toast.LENGTH_SHORT).show()
+                                            exitVideoMode(resumeAudio = true)
+                                        }
+                                    }
+                                }
+                                return
+                            }
+                            Toast.makeText(this@MusicPlayerActivity, "Video stream unavailable — returning to audio", Toast.LENGTH_SHORT).show()
+                            exitVideoMode(resumeAudio = true)
                         }
                     })
                     videoPlayer = created
                 }
         }
-        val okFactory = OkHttpDataSource.Factory(NetClient.httpClient)
-        val resolving = ResolvingDataSource.Factory(okFactory) { spec ->
-            val hdrs = YouTubeNewPipeSource.mediaHeadersForUrl(spec.uri.toString())
-            spec.buildUpon().setHttpRequestHeaders(spec.httpRequestHeaders + hdrs).build()
-        }
-        val msFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, YouTubeChunkedDataSource.Factory(resolving)))
         if (chosen.isMuxed || chosen.audioUrl.isBlank()) {
             vp.setMediaSource(msFactory.createMediaSource(YouTubeNewPipeSource.buildVideoMediaItem(chosen.videoUrl)))
         } else {

@@ -25,6 +25,7 @@ data class UserProfileState(
     val initialized: Boolean = false,
     val isGuest: Boolean = true,
     val isUnlocked: Boolean = true,
+    val guestSessionId: String = "",
     val handle: String = "",
     val displayName: String = "Listener",
     val avatarColorHex: String = "#D71921",
@@ -52,6 +53,7 @@ object UserVaultManager {
     private const val KEY_HANDLE = "vault_handle"
     private const val KEY_DISPLAY_NAME = "vault_display_name"
     private const val KEY_AVATAR_COLOR = "vault_avatar_color"
+    private const val KEY_GUEST_SESSION_ID = "vault_guest_session_id"
     private const val KEY_GIST_ID = "vault_gist_id"
     private const val KEY_CLOUD_TOKEN_ENC = "vault_cloud_tok_enc"
     private const val KEY_LAST_SYNC = "vault_last_sync_ms"
@@ -89,11 +91,17 @@ object UserVaultManager {
         val hasToken = !vp.getString(KEY_CLOUD_TOKEN_ENC, "").isNullOrBlank()
         val lastSync = vp.getLong(KEY_LAST_SYNC, 0L)
         val isGuest = mode != "account" || handle.isBlank()
+        var sessionId = vp.getString(KEY_GUEST_SESSION_ID, "").orEmpty()
+        if (sessionId.isBlank()) {
+            sessionId = "g_${java.util.UUID.randomUUID().toString().replace("-", "").take(10)}"
+            vp.edit().putString(KEY_GUEST_SESSION_ID, sessionId).apply()
+        }
         val localFile = vaultFileForHandle(app, if (isGuest) "guest" else handle)
         val state = UserProfileState(
             initialized = true,
             isGuest = isGuest,
             isUnlocked = isGuest || unlockedSessionKey != null,
+            guestSessionId = sessionId,
             handle = handle,
             displayName = display,
             avatarColorHex = avatar,
@@ -109,6 +117,23 @@ object UserVaultManager {
     fun hasCompletedProfileOnboarding(context: Context): Boolean =
         context.applicationContext.getSharedPreferences(PREFS_VAULT, Context.MODE_PRIVATE)
             .getBoolean(KEY_ONBOARDED, false)
+
+    fun validateGuestName(raw: String): Result<String> {
+        val collapsed = raw.trim().replace(Regex("\\s+"), " ")
+            .replace(Regex("[<>\"'`\\p{Cntrl}]"), "")
+        if (collapsed.isBlank()) {
+            return Result.failure(IllegalArgumentException("Please enter your display name"))
+        }
+        if (collapsed.length < 2) {
+            return Result.failure(IllegalArgumentException("Name must be at least 2 characters"))
+        }
+        val safe = collapsed.take(22).trim()
+        val lower = safe.lowercase()
+        if (lower in setOf("system", "admin", "null", "undefined")) {
+            return Result.failure(IllegalArgumentException("Please choose a personal display name"))
+        }
+        return Result.success(safe)
+    }
 
     fun markProfileOnboarded(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS_VAULT, Context.MODE_PRIVATE)

@@ -123,15 +123,17 @@ class MainActivity : AppCompatActivity() {
         }.orEmpty().filter { it.isDigit() }
         if (rawParty.length != 4) return
 
-        val prefs = getSharedPreferences("nexplay_music_prefs", MODE_PRIVATE)
-        val nick = prefs.getString("party_nickname", "Friend").orEmpty().ifBlank { "Friend" }
         switchToMusicMode("discover")
-        com.dotmelo.music.music.PartyRoomManager.joinParty(this, rawParty, nick) { _, msg ->
-            if (!isFinishing && !isDestroyed) {
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        com.dotmelo.music.music.DotWaveDialogs.showGuestJoinPartyDialog(
+            ctx = this,
+            initialRoomCode = rawParty,
+            lockRoomCode = true
+        ) { guestName, _ ->
+            com.dotmelo.music.music.PartyRoomManager.joinParty(this, rawParty, guestName) { _, msg ->
+                if (!isFinishing && !isDestroyed) {
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                }
             }
-        }
-        binding.root.post {
             if (!isFinishing && !isDestroyed) {
                 com.dotmelo.music.music.PartyActivity.launch(this)
             }

@@ -81,17 +81,16 @@ class MusicFlowActivity : AppCompatActivity() {
     private lateinit var topOverlay: LinearLayout
     private lateinit var backBtn: ImageButton
     private lateinit var flowTitlePill: TextView
-    private lateinit var scaleModePill: TextView
-    private lateinit var qualityPill: TextView
-    private lateinit var modeSegment: LinearLayout
-    private lateinit var artModeBtn: TextView
-    private lateinit var videoModeBtn: TextView
+    private lateinit var muteTopBtn: ImageButton
     private lateinit var currentTheme: MusicTheme
 
     private var tracks: MutableList<MusicTrack> = mutableListOf()
     private var videoEnabled: Boolean = true
     private var fullFrameMode: Boolean = false
     private var autoCamFollow: Boolean = true
+    private var isMuted: Boolean = false
+    private var prevRepeatMode: MusicRepeatMode = MusicRepeatMode.OFF
+    private var prevSpeed: Float = 1.0f
     private var lastVideoWidth: Int = 0
     private var lastVideoHeight: Int = 0
     private var currentSubjectPanX: Float = 0f
@@ -184,7 +183,12 @@ class MusicFlowActivity : AppCompatActivity() {
         }
         root.addView(pager)
 
-        // Minimal Floating Top Bar (Back · Music Flow · Quality Pill · Art / Video Switch)
+        // Minimal Uncluttered Instagram-Style Top Bar (Back · Reels · Quick Mute toggle only; controls live in right rail & sheet)
+        isMuted = MusicThemeManager.isReelsMuted(this)
+        prevRepeatMode = MusicPlayerController.state.value.repeatMode
+        prevSpeed = MusicPlayerController.state.value.playbackSpeed
+        applyReelsPlaybackPrefs()
+
         topOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -198,127 +202,42 @@ class MusicFlowActivity : AppCompatActivity() {
         backBtn = ImageButton(this).apply {
             setImageResource(R.drawable.ic_p_back)
             imageTintList = ColorStateList.valueOf(Color.WHITE)
-            background = MusicThemeManager.pillDrawable(Color.parseColor("#88000000"), Color.parseColor("#3DFFFFFF"), 18f, dp)
-            setPadding((9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams((38 * dp).toInt(), (38 * dp).toInt())
+            background = MusicThemeManager.pillDrawable(Color.parseColor("#66000000"), Color.parseColor("#33FFFFFF"), 20f, dp)
+            setPadding((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), (42 * dp).toInt())
             setOnClickListener {
                 MusicHaptics.tick(it)
                 finish()
             }
         }
         flowTitlePill = TextView(this).apply {
-            text = "✦ Flow"
+            text = "Reels"
             setTextColor(Color.WHITE)
-            textSize = 12.5f
+            textSize = 18.5f
             setTypeface(null, Typeface.BOLD)
+            setShadowLayer(6f, 0f, 2f, Color.BLACK)
             maxLines = 1
-            setPadding((11 * dp).toInt(), (6 * dp).toInt(), (11 * dp).toInt(), (6 * dp).toInt())
-            background = MusicThemeManager.pillDrawable(Color.parseColor("#88000000"), Color.parseColor("#38FFFFFF"), 18f, dp)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = (8 * dp).toInt() }
+            ).apply { marginStart = (12 * dp).toInt() }
         }
-        scaleModePill = TextView(this).apply {
-            text = "Auto Cam"
-            setTextColor(Color.WHITE)
-            textSize = 11f
-            setTypeface(null, Typeface.BOLD)
-            maxLines = 1
-            setPadding((9 * dp).toInt(), (6 * dp).toInt(), (9 * dp).toInt(), (6 * dp).toInt())
-            background = MusicThemeManager.pillDrawable(Color.parseColor("#9E000000"), Color.parseColor("#44FFFFFF"), 16f, dp)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = (6 * dp).toInt() }
+        muteTopBtn = ImageButton(this).apply {
+            setImageResource(if (isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            background = MusicThemeManager.pillDrawable(Color.parseColor("#66000000"), Color.parseColor("#33FFFFFF"), 20f, dp)
+            setPadding((9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt())
             setOnClickListener {
                 MusicHaptics.tick(it)
                 animateTapBounce(it)
-                when {
-                    !fullFrameMode && autoCamFollow -> {
-                        autoCamFollow = false
-                    }
-                    !fullFrameMode && !autoCamFollow -> {
-                        fullFrameMode = true
-                    }
-                    else -> {
-                        fullFrameMode = false
-                        autoCamFollow = true
-                    }
-                }
-                applyScaleModeToVideoView()
-                updateTopModeUi(MusicPlayerController.state.value)
+                toggleMute()
             }
         }
-        qualityPill = TextView(this).apply {
-            text = "HD ▾"
-            setTextColor(Color.WHITE)
-            textSize = 11f
-            setTypeface(null, Typeface.BOLD)
-            maxLines = 1
-            setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
-            background = MusicThemeManager.pillDrawable(Color.parseColor("#9E000000"), Color.parseColor("#44FFFFFF"), 16f, dp)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = (6 * dp).toInt() }
-            setOnClickListener {
-                MusicHaptics.tick(it)
-                animateTapBounce(it)
-                showQualityBottomSheet()
-            }
-        }
-        modeSegment = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding((3 * dp).toInt(), (3 * dp).toInt(), (3 * dp).toInt(), (3 * dp).toInt())
-            background = MusicThemeManager.pillDrawable(Color.parseColor("#99000000"), Color.parseColor("#3DFFFFFF"), 18f, dp)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-        artModeBtn = TextView(this).apply {
-            text = "Art Mode"
-            textSize = 11f
-            setTypeface(null, Typeface.BOLD)
-            maxLines = 1
-            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
-            setOnClickListener {
-                MusicHaptics.confirm(it)
-                animateTapBounce(it)
-                videoEnabled = false
-                updateTopModeUi(MusicPlayerController.state.value)
-                stopReelVideo()
-            }
-        }
-        videoModeBtn = TextView(this).apply {
-            text = "Video Reel"
-            textSize = 11f
-            setTypeface(null, Typeface.BOLD)
-            maxLines = 1
-            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
-            setOnClickListener {
-                MusicHaptics.confirm(it)
-                animateTapBounce(it)
-                videoEnabled = true
-                triedVideoUrls.clear()
-                requestedVideoTrackId = ""
-                activeVideoTrackId = ""
-                val st = MusicPlayerController.state.value
-                updateTopModeUi(st)
-                MusicPlayerController.ensureVideoOptions(this@MusicFlowActivity)
-                syncVideoForCurrentTrack(st.currentTrack?.id.orEmpty(), st.videoOptions, st.isPlaying)
-            }
-        }
-        modeSegment.addView(artModeBtn)
-        modeSegment.addView(videoModeBtn)
         topOverlay.addView(backBtn)
         topOverlay.addView(flowTitlePill)
         topOverlay.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-        topOverlay.addView(scaleModePill)
-        topOverlay.addView(qualityPill)
-        topOverlay.addView(modeSegment)
+        topOverlay.addView(muteTopBtn)
         root.addView(topOverlay)
         updateTopModeUi(MusicPlayerController.state.value)
 
@@ -363,10 +282,19 @@ class MusicFlowActivity : AppCompatActivity() {
         }
 
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageScrollStateChanged(state: Int) {
+                if (state == ViewPager2.SCROLL_STATE_DRAGGING) {
+                    runCatching { reelVideoPlayer?.pause() }
+                } else if (state == ViewPager2.SCROLL_STATE_IDLE && videoEnabled && MusicPlayerController.state.value.isPlaying) {
+                    runCatching { reelVideoPlayer?.play() }
+                }
+            }
+
             override fun onPageSelected(position: Int) {
                 val tr = tracks.getOrNull(position) ?: return
                 val cur = MusicPlayerController.state.value.currentTrack
                 if (cur?.id != tr.id) {
+                    stopReelVideo()
                     requestedVideoTrackId = ""
                     MusicPlayerController.playQueue(this@MusicFlowActivity, tracks, position)
                 }
@@ -703,10 +631,35 @@ class MusicFlowActivity : AppCompatActivity() {
             it.loadingPill.isVisible = true
             it.loadingPill.text = "✦ Loading ${pick.height}p Video..."
         }
+        val rpSpeed = MusicThemeManager.getReelsSpeed(this)
+        rp.setPlaybackSpeed(rpSpeed)
         rp.setMediaItem(YouTubeNewPipeSource.buildVideoMediaItem(pick.videoUrl))
         rp.prepare()
         rp.playWhenReady = isPlaying
         updateTopModeUi(MusicPlayerController.state.value)
+    }
+
+    private fun toggleMute() {
+        isMuted = !isMuted
+        MusicThemeManager.setReelsMuted(this, isMuted)
+        MusicPlayerController.setAudioMuted(isMuted)
+        updateTopModeUi(MusicPlayerController.state.value)
+    }
+
+    private fun applyReelsPlaybackPrefs() {
+        val autoNext = MusicThemeManager.isReelsAutoplayNext(this)
+        val loopCur = MusicThemeManager.isReelsLoopEnabled(this)
+        MusicPlayerController.setRepeatMode(
+            when {
+                autoNext -> MusicRepeatMode.ALL
+                loopCur -> MusicRepeatMode.ONE
+                else -> MusicRepeatMode.OFF
+            }
+        )
+        val spd = MusicThemeManager.getReelsSpeed(this)
+        MusicPlayerController.setPlaybackSpeed(spd)
+        MusicPlayerController.setAudioMuted(isMuted)
+        runCatching { reelVideoPlayer?.setPlaybackSpeed(spd) }
     }
 
     private fun stopReelVideo() {
@@ -760,37 +713,479 @@ class MusicFlowActivity : AppCompatActivity() {
     }
 
     private fun updateTopModeUi(st: MusicPlaybackState) {
-        if (!::artModeBtn.isInitialized) return
-        val dp = resources.displayMetrics.density
-        val ctaText = MusicThemeManager.ctaTextColor(currentTheme)
-        val curId = st.currentTrack?.id.orEmpty()
-        val videoPlayingNow = videoEnabled && videoFrameRendered && activeVideoTrackId == curId && reelVideoPlayer != null
-        val isVideoLoading = videoEnabled && !videoPlayingNow &&
-            (st.isVideoSearching || st.videoOptions.isNotEmpty())
+        if (!::muteTopBtn.isInitialized) return
+        muteTopBtn.setImageResource(if (isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up)
+        val isAutoNext = MusicThemeManager.isReelsAutoplayNext(this)
+        flowTitlePill.text = when {
+            isMuted -> "Reels • Muted"
+            isAutoNext -> "Reels • Auto-Next"
+            else -> "Reels"
+        }
+    }
 
-        if (videoPlayingNow) {
-            videoModeBtn.text = "Video Reel"
-            videoModeBtn.background = MusicThemeManager.ctaDrawable(currentTheme, 15f, dp)
-            videoModeBtn.setTextColor(ctaText)
-            artModeBtn.background = null
-            artModeBtn.setTextColor(Color.parseColor("#CBD5E1"))
-            scaleModePill.isVisible = true
-            scaleModePill.text = when {
-                fullFrameMode -> "Fit All"
-                autoCamFollow -> "Auto Cam"
-                else -> "Centered"
+    private fun showReelsSettingsSheet(track: MusicTrack) {
+        val st = MusicPlayerController.state.value
+        val dp = resources.displayMetrics.density
+        val dialog = BottomSheetDialog(this)
+        val rootSheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val r = 24f * dp
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F20A0C12"))
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setStroke((1 * dp).toInt().coerceAtLeast(1), Color.parseColor("#33FFFFFF"))
             }
-            qualityPill.isVisible = true
-            qualityPill.text = if (activeQualityHeight > 0) "${activeQualityHeight}p ▾" else "HD ▾"
+            setPadding((20 * dp).toInt(), (14 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt())
+        }
+        rootSheet.addView(View(this).apply {
+            background = MusicThemeManager.pillDrawable(Color.parseColor("#4DFFFFFF"), Color.TRANSPARENT, 3f, dp)
+            layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), (4 * dp).toInt()).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = (14 * dp).toInt()
+            }
+        })
+        rootSheet.addView(TextView(this).apply {
+            text = "Reel Options"
+            setTextColor(Color.WHITE)
+            textSize = 18.5f
+            setTypeface(null, Typeface.BOLD)
+        })
+        rootSheet.addView(TextView(this).apply {
+            text = "${track.title} • ${track.artist}"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 12f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, (2 * dp).toInt(), 0, (14 * dp).toInt())
+        })
+
+        val scroll = android.widget.ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (420 * dp).toInt())
+        }
+        val listCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(listCol)
+        rootSheet.addView(scroll)
+
+        fun addSheetOption(iconRes: Int, title: String, value: String, active: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = (50 * dp).toInt()
+                background = MusicThemeManager.pillDrawable(
+                    if (active) ColorUtils.setAlphaComponent(currentTheme.accentColor, 48) else Color.parseColor("#18FFFFFF"),
+                    if (active) currentTheme.accentColor else Color.parseColor("#24FFFFFF"),
+                    14f,
+                    dp
+                )
+                setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = (8 * dp).toInt()
+                }
+                setOnClickListener {
+                    MusicHaptics.confirm(it)
+                    dialog.dismiss()
+                    onClick()
+                }
+            }
+            val icCol = when {
+                danger -> Color.parseColor("#EF4444")
+                active -> currentTheme.accentColor
+                else -> Color.WHITE
+            }
+            row.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(icCol)
+                layoutParams = LinearLayout.LayoutParams((22 * dp).toInt(), (22 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() }
+            })
+            row.addView(TextView(this).apply {
+                text = title
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(if (danger) Color.parseColor("#EF4444") else Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            if (value.isNotBlank()) {
+                row.addView(TextView(this).apply {
+                    text = value
+                    textSize = 12f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(if (active) currentTheme.accentColor else Color.parseColor("#CBD5E1"))
+                })
+            }
+            listCol.addView(row)
+        }
+
+        val shareLink = if (track.youtubeUrl.isNotBlank()) track.youtubeUrl else "https://adityasaini404.github.io/DotMelo/"
+        addSheetOption(R.drawable.ic_share, "Share Reel", "Options ›") {
+            DotWaveDialogs.showInstagramShareSheet(this, track.title, track.artist, shareLink, track)
+        }
+        addSheetOption(R.drawable.ic_link, "Copy Link", "Copy") {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("DotMelo Reel", shareLink))
+            Toast.makeText(this, "Link copied!", Toast.LENGTH_SHORT).show()
+        }
+        val curQ = MusicThemeManager.getPreferredVideoQuality(this)
+        addSheetOption(R.drawable.ic_video_cam, "Playback Quality", if (activeQualityHeight > 0) "${activeQualityHeight}p (${curQ})" else curQ.uppercase()) {
+            showQualityBottomSheet()
+        }
+        val curSpd = MusicThemeManager.getReelsSpeed(this)
+        addSheetOption(R.drawable.ic_speed, "Playback Speed", "${curSpd}x") {
+            showReelsSpeedSheet()
+        }
+        addSheetOption(
+            if (isMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up,
+            if (isMuted) "Unmute Audio" else "Mute Audio",
+            if (isMuted) "Muted" else "Sound On",
+            active = isMuted
+        ) {
+            toggleMute()
+        }
+        val autoNext = MusicThemeManager.isReelsAutoplayNext(this)
+        addSheetOption(R.drawable.ic_play_arrow_solid, "Auto-Play Next Reel", if (autoNext) "ON" else "OFF", active = autoNext) {
+            MusicThemeManager.setReelsAutoplayNext(this, !autoNext)
+            applyReelsPlaybackPrefs()
+            updateTopModeUi(st)
+        }
+        val loopOn = MusicThemeManager.isReelsLoopEnabled(this)
+        addSheetOption(R.drawable.ic_loop, "Loop Current Reel", if (loopOn) "ON" else "OFF", active = loopOn) {
+            MusicThemeManager.setReelsLoopEnabled(this, !loopOn)
+            applyReelsPlaybackPrefs()
+        }
+        val frameLabel = when {
+            fullFrameMode -> "Fit All"
+            autoCamFollow -> "Auto Cam"
+            else -> "Center Crop"
+        }
+        addSheetOption(R.drawable.ic_p_rotate, "Video Framing", frameLabel) {
+            when {
+                !fullFrameMode && autoCamFollow -> autoCamFollow = false
+                !fullFrameMode && !autoCamFollow -> fullFrameMode = true
+                else -> { fullFrameMode = false; autoCamFollow = true }
+            }
+            applyScaleModeToVideoView()
+        }
+        addSheetOption(R.drawable.ic_music, if (videoEnabled) "Switch to Art Backdrop" else "Enable Video Reel", if (videoEnabled) "Video On" else "Art Only", active = videoEnabled) {
+            videoEnabled = !videoEnabled
+            if (videoEnabled) {
+                triedVideoUrls.clear()
+                activeVideoTrackId = ""
+                MusicPlayerController.ensureVideoOptions(this, forceRefresh = true)
+                syncVideoForCurrentTrack(track.id, MusicPlayerController.state.value.videoOptions, MusicPlayerController.state.value.isPlaying)
+            } else {
+                stopReelVideo()
+            }
+        }
+        addSheetOption(R.drawable.ic_lyrics, "Synced Lyrics Overlay", if (showLyricsOverlay) "Visible" else "Hidden", active = showLyricsOverlay) {
+            showLyricsOverlay = !showLyricsOverlay
+            activePageHolder?.updatePlaybackUi(MusicPlayerController.state.value, activeLyricsData)
+        }
+        addSheetOption(R.drawable.ic_nexplay_music, "Open Full Music Player", "Stage ›") {
+            stopReelVideo()
+            startActivity(Intent(this, MusicPlayerActivity::class.java))
+        }
+        addSheetOption(R.drawable.ic_p_pip, "Fullscreen Landscape Video", "HD Player ›") {
+            val intent = MusicVideoLauncher.buildIntent(this, track, st.videoOptions, st.positionMs, allowOnDemandResolve = true)
+            if (intent != null) {
+                stopReelVideo()
+                startActivity(intent)
+            }
+        }
+        addSheetOption(R.drawable.ic_report, "Report Content / Broken Video", "", danger = true) {
+            showReportReelDialog(track)
+        }
+
+        dialog.setContentView(rootSheet)
+        dialog.setOnShowListener {
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(Color.TRANSPARENT)
+        }
+        dialog.show()
+    }
+
+    private fun showReelsSpeedSheet() {
+        val dp = resources.displayMetrics.density
+        val dialog = BottomSheetDialog(this)
+        val rootSheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val r = 24f * dp
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#EB09090B"))
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setStroke((1 * dp).toInt().coerceAtLeast(1), Color.parseColor("#33FFFFFF"))
+            }
+            setPadding((20 * dp).toInt(), (16 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt())
+        }
+        rootSheet.addView(TextView(this).apply {
+            text = "Playback Speed"
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, (12 * dp).toInt())
+        })
+        val curSpd = MusicThemeManager.getReelsSpeed(this)
+        listOf(0.75f to "0.75x (Slowed)", 1.0f to "1.0x (Normal)", 1.25f to "1.25x (Crisp)", 1.5f to "1.5x (Fast)", 2.0f to "2.0x (Double)").forEach { (spd, lbl) ->
+            val sel = kotlin.math.abs(curSpd - spd) < 0.05f
+            rootSheet.addView(TextView(this).apply {
+                text = if (sel) "$lbl ✓" else lbl
+                textSize = 14.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(if (sel) MusicThemeManager.ctaTextColor(currentTheme) else Color.WHITE)
+                background = if (sel) MusicThemeManager.ctaDrawable(currentTheme, 14f, dp)
+                else MusicThemeManager.pillDrawable(Color.parseColor("#24FFFFFF"), Color.parseColor("#33FFFFFF"), 14f, dp)
+                setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = (8 * dp).toInt()
+                }
+                setOnClickListener {
+                    MusicHaptics.confirm(it)
+                    MusicThemeManager.setReelsSpeed(this@MusicFlowActivity, spd)
+                    applyReelsPlaybackPrefs()
+                    dialog.dismiss()
+                }
+            })
+        }
+        dialog.setContentView(rootSheet)
+        dialog.setOnShowListener {
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(Color.TRANSPARENT)
+        }
+        dialog.show()
+    }
+
+    private fun showReelsCommentsSheet(track: MusicTrack) {
+        val dp = resources.displayMetrics.density
+        val dialog = BottomSheetDialog(this)
+        val rootSheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val r = 24f * dp
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F20A0C12"))
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setStroke((1 * dp).toInt().coerceAtLeast(1), Color.parseColor("#33FFFFFF"))
+            }
+            setPadding((20 * dp).toInt(), (16 * dp).toInt(), (20 * dp).toInt(), (20 * dp).toInt())
+        }
+        val partySt = PartyRoomManager.roomState.value
+        rootSheet.addView(TextView(this).apply {
+            text = if (partySt.active) "Party #${partySt.roomCode} Comments" else "Synced Lyrics & Notes"
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+        })
+        rootSheet.addView(TextView(this).apply {
+            text = "${track.title} • ${track.artist}"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 12f
+            setPadding(0, (2 * dp).toInt(), 0, (12 * dp).toInt())
+        })
+        val scroll = android.widget.ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (260 * dp).toInt()).apply {
+                bottomMargin = (10 * dp).toInt()
+            }
+        }
+        val listCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (partySt.active) {
+            val msgs = partySt.reactions.filter { it.kind == "chat" }.take(25).asReversed()
+            if (msgs.isEmpty()) {
+                listCol.addView(TextView(this).apply {
+                    text = "No room comments yet. Start the conversation below!"
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 13f
+                })
+            } else {
+                msgs.forEach { ev ->
+                    listCol.addView(TextView(this).apply {
+                        text = "${ev.sender}: ${ev.text}"
+                        setTextColor(Color.WHITE)
+                        textSize = 13.5f
+                        setPadding((10 * dp).toInt(), (7 * dp).toInt(), (10 * dp).toInt(), (7 * dp).toInt())
+                        background = MusicThemeManager.pillDrawable(Color.parseColor("#18FFFFFF"), Color.parseColor("#24FFFFFF"), 12f, dp)
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                            bottomMargin = (6 * dp).toInt()
+                        }
+                    })
+                }
+            }
         } else {
-            // Stay visually in Art Mode while video is loading or when user selected Art Mode
-            artModeBtn.background = MusicThemeManager.ctaDrawable(currentTheme, 15f, dp)
-            artModeBtn.setTextColor(ctaText)
-            videoModeBtn.background = null
-            videoModeBtn.text = if (isVideoLoading) "Loading..." else "Video Reel"
-            videoModeBtn.setTextColor(Color.parseColor("#CBD5E1"))
-            scaleModePill.isVisible = false
-            qualityPill.isVisible = false
+            val lines = activeLyricsData.syncedLines.map { it.text }.ifEmpty { activePlainLyricLines }
+            if (lines.isEmpty()) {
+                listCol.addView(TextView(this).apply {
+                    text = "Join a Listening Party to chat live on Reels, or enjoy synced lyrics when available."
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 13f
+                })
+            } else {
+                lines.forEach { ln ->
+                    listCol.addView(TextView(this).apply {
+                        text = ln
+                        setTextColor(Color.parseColor("#E2E8F0"))
+                        textSize = 13.5f
+                        setPadding(0, (4 * dp).toInt(), 0, (4 * dp).toInt())
+                    })
+                }
+            }
+        }
+        scroll.addView(listCol)
+        rootSheet.addView(scroll)
+
+        if (partySt.active) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val et = android.widget.EditText(this).apply {
+                hint = "Add comment to Party #${partySt.roomCode}..."
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.parseColor("#94A3B8"))
+                background = MusicThemeManager.pillDrawable(Color.parseColor("#24FFFFFF"), Color.parseColor("#38FFFFFF"), 18f, dp)
+                setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (8 * dp).toInt() }
+            }
+            row.addView(et)
+            row.addView(TextView(this).apply {
+                text = "Send"
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(MusicThemeManager.ctaTextColor(currentTheme))
+                background = MusicThemeManager.ctaDrawable(currentTheme, 18f, dp)
+                setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+                setOnClickListener {
+                    val txt = et.text?.toString().orEmpty().trim()
+                    if (txt.isNotBlank()) {
+                        MusicHaptics.confirm(it)
+                        PartyRoomManager.sendReaction(txt)
+                        dialog.dismiss()
+                        Toast.makeText(this@MusicFlowActivity, "Sent to Party!", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            })
+            rootSheet.addView(row)
+        } else {
+            rootSheet.addView(TextView(this).apply {
+                text = "Open Listening Party Studio"
+                gravity = Gravity.CENTER
+                textSize = 13.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(MusicThemeManager.ctaTextColor(currentTheme))
+                background = MusicThemeManager.ctaDrawable(currentTheme, 14f, dp)
+                setPadding(0, (11 * dp).toInt(), 0, (11 * dp).toInt())
+                setOnClickListener {
+                    MusicHaptics.confirm(it)
+                    dialog.dismiss()
+                    PartyActivity.launch(this@MusicFlowActivity)
+                }
+            })
+        }
+        dialog.setContentView(rootSheet)
+        dialog.setOnShowListener {
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(Color.TRANSPARENT)
+        }
+        dialog.show()
+    }
+
+    private fun showReelsSaveSheet(track: MusicTrack) {
+        val dp = resources.displayMetrics.density
+        val dialog = BottomSheetDialog(this)
+        val rootSheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val r = 24f * dp
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#EB09090B"))
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                setStroke((1 * dp).toInt().coerceAtLeast(1), Color.parseColor("#33FFFFFF"))
+            }
+            setPadding((20 * dp).toInt(), (16 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt())
+        }
+        rootSheet.addView(TextView(this).apply {
+            text = "Save Track"
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, (12 * dp).toInt())
+        })
+        fun addSaveBtn(label: String, onClick: () -> Unit) {
+            rootSheet.addView(TextView(this).apply {
+                text = label
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = MusicThemeManager.pillDrawable(Color.parseColor("#24FFFFFF"), Color.parseColor("#33FFFFFF"), 14f, dp)
+                setPadding((16 * dp).toInt(), (13 * dp).toInt(), (16 * dp).toInt(), (13 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = (8 * dp).toInt()
+                }
+                setOnClickListener { MusicHaptics.confirm(it); dialog.dismiss(); onClick() }
+            })
+        }
+        val likedNow = MusicPlayerController.isLiked(track.id)
+        addSaveBtn(if (likedNow) "Remove from Liked Songs" else "Save to Liked Songs") {
+            MusicPlayerController.toggleLike(this, track)
+            Toast.makeText(this, if (likedNow) "Removed from Liked" else "Saved to Liked Songs!", Toast.LENGTH_SHORT).show()
+        }
+        addSaveBtn("Add to a Playlist") {
+            val pls = MusicLibraryStore.getPlaylists(this)
+            val opts = pls.map { DotWaveDialogs.ChoiceOption(it.id, it.name, "${it.tracks.size} songs") } +
+                DotWaveDialogs.ChoiceOption("__new__", "+ New Playlist", "Create playlist")
+            DotWaveDialogs.showSingleChoiceDialog(this, "Save to Playlist", track.title, opts, "") { ch ->
+                if (ch.id == "__new__") {
+                    DotWaveDialogs.showTextInputDialog(this, "New Playlist", "Create a playlist", "Enter playlist name") { pname ->
+                        val created = MusicLibraryStore.createPlaylist(this, pname)
+                        MusicLibraryStore.addTrackToPlaylist(this, created.id, track)
+                        Toast.makeText(this, "Added to ${created.name}", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    MusicLibraryStore.addTrackToPlaylist(this, ch.id, track)
+                    Toast.makeText(this, "Added to ${ch.title}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        addSaveBtn("Download for Offline Playback") {
+            val target = track.downloadTargetUrl()
+            if (target.isBlank() || track.localUri.isNotBlank()) {
+                Toast.makeText(this, "Already offline or unavailable", Toast.LENGTH_SHORT).show()
+            } else {
+                OfflineDownloadManager.enqueueDownload(this, track.title, track.artist, track.imageUrl, target, "", emptyList(), isShort = false, isAudio = true)
+                Toast.makeText(this, "Downloading ${track.title}", Toast.LENGTH_SHORT).show()
+            }
+        }
+        dialog.setContentView(rootSheet)
+        dialog.setOnShowListener {
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(Color.TRANSPARENT)
+        }
+        dialog.show()
+    }
+
+    private fun showReportReelDialog(track: MusicTrack) {
+        DotWaveDialogs.showSingleChoiceDialog(
+            ctx = this,
+            title = "Report Content",
+            subtitle = track.title,
+            options = listOf(
+                DotWaveDialogs.ChoiceOption("broken", "Video not playing / Broken stream", "Invalidates cached stream & re-fetches source"),
+                DotWaveDialogs.ChoiceOption("mismatch", "Wrong music video matched", "Switches back to clean audio backdrop"),
+                DotWaveDialogs.ChoiceOption("inappropriate", "Inappropriate or spam content", "Skips to next track")
+            ),
+            selectedId = ""
+        ) { ch ->
+            when (ch.id) {
+                "broken" -> {
+                    if (track.youtubeUrl.isNotBlank()) YouTubeNewPipeSource.invalidateCache(track.youtubeUrl)
+                    triedVideoUrls.clear()
+                    activeVideoTrackId = ""
+                    MusicPlayerController.ensureVideoOptions(this, forceRefresh = true)
+                    Toast.makeText(this, "Reported & refreshing video source...", Toast.LENGTH_SHORT).show()
+                }
+                "mismatch" -> {
+                    videoEnabled = false
+                    stopReelVideo()
+                    Toast.makeText(this, "Switched back to Art backdrop", Toast.LENGTH_SHORT).show()
+                }
+                else -> {
+                    val next = (pager.currentItem + 1).coerceAtMost((tracks.size - 1).coerceAtLeast(0))
+                    if (next != pager.currentItem) pager.setCurrentItem(next, true)
+                    Toast.makeText(this, "Feedback recorded", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
@@ -1016,6 +1411,9 @@ class MusicFlowActivity : AppCompatActivity() {
     override fun onDestroy() {
         flowHandler.removeCallbacksAndMessages(null)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        MusicPlayerController.setAudioMuted(false)
+        MusicPlayerController.setRepeatMode(prevRepeatMode)
+        MusicPlayerController.setPlaybackSpeed(prevSpeed)
         runCatching { reelVideoPlayer?.release() }
         reelVideoPlayer = null
         sharedVideoView = null
@@ -1248,35 +1646,37 @@ class MusicFlowActivity : AppCompatActivity() {
                 val col = LinearLayout(parent.context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
+                    setPadding(0, (7 * dp).toInt(), 0, (7 * dp).toInt())
                 }
                 val btn = ImageView(parent.context).apply {
                     setImageResource(iconRes)
                     imageTintList = ColorStateList.valueOf(Color.WHITE)
-                    background = MusicThemeManager.pillDrawable(Color.parseColor("#660A0D16"), Color.parseColor("#40FFFFFF"), 21f, dp)
-                    setPadding((9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt())
-                    layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), (42 * dp).toInt())
+                    background = MusicThemeManager.pillDrawable(Color.parseColor("#5C0A0D16"), Color.parseColor("#38FFFFFF"), 23f, dp)
+                    setPadding((11 * dp).toInt(), (11 * dp).toInt(), (11 * dp).toInt(), (11 * dp).toInt())
+                    layoutParams = LinearLayout.LayoutParams((46 * dp).toInt(), (46 * dp).toInt())
                 }
                 val lbl = TextView(parent.context).apply {
                     text = labelText
-                    textSize = 10f
-                    setTextColor(Color.parseColor("#E2E8F0"))
-                    setPadding(0, (2 * dp).toInt(), 0, 0)
+                    textSize = 10.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor("#F1F5F9"))
+                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    setPadding(0, (3 * dp).toInt(), 0, 0)
                 }
                 col.addView(btn)
                 col.addView(lbl)
                 return col to btn
             }
             val (likeWrap, likeIcon) = makeRailBtn(R.drawable.ic_heart_outline, "Like")
-            val (videoWrap, _) = makeRailBtn(R.drawable.ic_video_cam, "Full HD")
-            val (lyrWrap, lyrIcon) = makeRailBtn(R.drawable.ic_lyrics, "Lyrics")
-            val (dlWrap, _) = makeRailBtn(R.drawable.ic_dl_arrow, "Save")
-            val (playerWrap, _) = makeRailBtn(R.drawable.ic_nexplay_music, "Player")
+            val (commentWrap, _) = makeRailBtn(R.drawable.ic_comment, "Comments")
+            val (shareWrap, _) = makeRailBtn(R.drawable.ic_share, "Share")
+            val (saveWrap, _) = makeRailBtn(R.drawable.ic_bookmark, "Save")
+            val (moreWrap, _) = makeRailBtn(R.drawable.ic_more_vert, "Options")
             railCol.addView(likeWrap)
-            railCol.addView(videoWrap)
-            railCol.addView(lyrWrap)
-            railCol.addView(dlWrap)
-            railCol.addView(playerWrap)
+            railCol.addView(commentWrap)
+            railCol.addView(shareWrap)
+            railCol.addView(saveWrap)
+            railCol.addView(moreWrap)
 
             midRow.addView(metaCol)
             midRow.addView(railCol)
@@ -1297,7 +1697,7 @@ class MusicFlowActivity : AppCompatActivity() {
             return FlowVH(
                 root, blurBg, videoSlot, artGlow, artCard, artImg, shimmerOverlay, loadingPill, centerPlayGlyph, heartBurst,
                 lyricPrimary, lyricNext, titleTv, artistTv, badgeTv,
-                likeWrap, likeIcon, videoWrap, lyrWrap, lyrIcon, dlWrap, playerWrap, progress
+                likeWrap, likeIcon, commentWrap, shareWrap, saveWrap, moreWrap, progress
             )
         }
 
@@ -1339,11 +1739,10 @@ class MusicFlowActivity : AppCompatActivity() {
         val badgeTv: TextView,
         val likeWrap: LinearLayout,
         val likeIcon: ImageView,
-        val videoWrap: LinearLayout,
-        val lyrWrap: LinearLayout,
-        val lyrIcon: ImageView,
-        val dlWrap: LinearLayout,
-        val playerWrap: LinearLayout,
+        val commentWrap: LinearLayout,
+        val shareWrap: LinearLayout,
+        val saveWrap: LinearLayout,
+        val moreWrap: LinearLayout,
         val progress: ProgressBar
     ) : RecyclerView.ViewHolder(root) {
 
@@ -1471,53 +1870,26 @@ class MusicFlowActivity : AppCompatActivity() {
                 animateTapBounce(it)
                 MusicPlayerController.toggleLike(root.context, tr)
             }
-            videoWrap.setOnClickListener {
-                MusicHaptics.confirm(it)
-                animateTapBounce(it)
-                val st = MusicPlayerController.state.value
-                val intent = MusicVideoLauncher.buildIntent(
-                    root.context, tr, st.videoOptions, st.positionMs, allowOnDemandResolve = true
-                )
-                if (intent != null) {
-                    stopReelVideo()
-                    root.context.startActivity(intent)
-                }
-            }
-            lyrWrap.setOnClickListener {
+            commentWrap.setOnClickListener {
                 MusicHaptics.tick(it)
                 animateTapBounce(it)
-                showLyricsOverlay = !showLyricsOverlay
-                if (showLyricsOverlay && activeLyricsData.syncedLines.isEmpty() && activePlainLyricLines.isEmpty() && lyricsLoadingTrackId != tr.id) {
-                    loadLyricsIfNeeded(tr, force = true)
-                }
-                updatePlaybackUi(MusicPlayerController.state.value, activeLyricsData)
+                showReelsCommentsSheet(tr)
             }
-            dlWrap.setOnClickListener {
+            shareWrap.setOnClickListener {
                 MusicHaptics.confirm(it)
                 animateTapBounce(it)
-                val target = tr.downloadTargetUrl()
-                if (target.isBlank() || tr.localUri.isNotBlank()) {
-                    Toast.makeText(root.context, "Already offline or unavailable", Toast.LENGTH_SHORT).show()
-                } else {
-                    OfflineDownloadManager.enqueueDownload(
-                        context = root.context,
-                        title = tr.title,
-                        showTitle = tr.artist,
-                        posterUrl = tr.imageUrl,
-                        streamUrl = target,
-                        referer = "",
-                        subtitles = emptyList(),
-                        isShort = false,
-                        isAudio = true
-                    )
-                    Toast.makeText(root.context, "Downloading ${tr.title}", Toast.LENGTH_SHORT).show()
-                }
+                val link = if (tr.youtubeUrl.isNotBlank()) tr.youtubeUrl else "https://adityasaini404.github.io/DotMelo/"
+                DotWaveDialogs.showInstagramShareSheet(this@MusicFlowActivity, tr.title, tr.artist, link, tr)
             }
-            playerWrap.setOnClickListener {
+            saveWrap.setOnClickListener {
+                MusicHaptics.confirm(it)
+                animateTapBounce(it)
+                showReelsSaveSheet(tr)
+            }
+            moreWrap.setOnClickListener {
                 MusicHaptics.tick(it)
                 animateTapBounce(it)
-                stopReelVideo()
-                startActivity(Intent(root.context, MusicPlayerActivity::class.java))
+                showReelsSettingsSheet(tr)
             }
         }
 
@@ -1528,9 +1900,6 @@ class MusicFlowActivity : AppCompatActivity() {
             likeIcon.setImageResource(if (liked) R.drawable.ic_heart else R.drawable.ic_heart_outline)
             likeIcon.imageTintList = ColorStateList.valueOf(
                 if (liked) Color.parseColor("#FF2E54") else Color.WHITE
-            )
-            lyrIcon.imageTintList = ColorStateList.valueOf(
-                if (showLyricsOverlay) currentTheme.accentColor else Color.WHITE
             )
 
             if (!isCurrent) {
