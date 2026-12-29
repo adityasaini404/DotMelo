@@ -77,6 +77,8 @@ object MusicPlayerController {
     private val skippedSegmentStarts = mutableSetOf<Long>()
     @Volatile
     private var isVideoHandoffPaused: Boolean = false
+    @Volatile
+    private var isVoiceDucked: Boolean = false
     private var lastSavedPosAtMs: Long = 0L
     private var volumeAnimator: ValueAnimator? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -144,7 +146,7 @@ object MusicPlayerController {
                         }
                     }
                     val crossfadeMs = MusicThemeManager.getCrossfadeSec(ctx) * 1000L
-                    if (crossfadeMs > 0L && p.isPlaying && dur > crossfadeMs + 6000L && volumeAnimator?.isRunning != true) {
+                    if (!isVoiceDucked && crossfadeMs > 0L && p.isPlaying && dur > crossfadeMs + 6000L && volumeAnimator?.isRunning != true) {
                         val remaining = dur - pos
                         if (remaining in 50L..crossfadeMs) {
                             p.volume = (remaining.toFloat() / crossfadeMs.toFloat()).coerceIn(0.12f, 1f)
@@ -751,11 +753,11 @@ object MusicPlayerController {
                 val fadeSec = MusicThemeManager.getCrossfadeSec(context)
                 requestMusicAudioFocus(context)
                 if (fadeSec > 0 && resumePositionMs == 0L) {
-                    p.volume = 0.14f
+                    p.volume = if (isVoiceDucked) 0.14f else 0.14f
                     p.playWhenReady = true
-                    animateVolumeTo(1f, minOf(fadeSec * 420L, 1400L))
+                    animateVolumeTo(if (isVoiceDucked) 0.24f else 1f, minOf(fadeSec * 420L, 1400L))
                 } else {
-                    p.volume = 1f
+                    p.volume = if (isVoiceDucked) 0.24f else 1f
                     p.playWhenReady = true
                 }
                 startService(context)
@@ -946,13 +948,37 @@ object MusicPlayerController {
     }
 
     fun applyPartySyncPlayPause(context: Context, shouldPlay: Boolean, targetPosMs: Long) {
+        val curTrack = _state.value.currentTrack
+        val curP = player
+        if (shouldPlay && curTrack != null && (curP == null || curP.currentMediaItem == null)) {
+            playQueue(
+                context = context,
+                tracks = listOf(curTrack),
+                startIndex = 0,
+                resumePositionMs = targetPosMs.coerceAtLeast(0L),
+                autoPlay = true,
+                fromPartySync = true
+            )
+            return
+        }
         isVideoHandoffPaused = !shouldPlay
         mainHandler.post {
             val p = ensurePlayer(context)
+            if (p.currentMediaItem == null && curTrack != null) {
+                playQueue(
+                    context = context,
+                    tracks = listOf(curTrack),
+                    startIndex = 0,
+                    resumePositionMs = targetPosMs.coerceAtLeast(0L),
+                    autoPlay = shouldPlay,
+                    fromPartySync = true
+                )
+                return@post
+            }
             p.seekTo(targetPosMs.coerceAtLeast(0L))
             if (shouldPlay) {
                 requestMusicAudioFocus(context)
-                p.volume = 1f
+                p.volume = if (isVoiceDucked) 0.24f else 1f
                 p.playWhenReady = true
                 p.play()
                 startService(context)
@@ -963,6 +989,14 @@ object MusicPlayerController {
             _state.value = _state.value.copy(isPlaying = shouldPlay, positionMs = targetPosMs.coerceAtLeast(0L))
             notifyServiceUpdate(context)
         }
+    }
+
+    /**
+     * Smoothly lowers song volume when Party voice chat plays or records without pausing music.
+     */
+    fun setVoiceDucking(duck: Boolean) {
+        isVoiceDucked = duck
+        animateVolumeTo(if (duck) 0.24f else 1f, if (duck) 160L else 280L)
     }
 
     fun skipNext() {
@@ -1089,6 +1123,12 @@ object MusicPlayerController {
     }
 
     private fun handleTrackEnded(context: Context) {
+        val partySt = PartyRoomManager.roomState.value
+        if (partySt.active && !partySt.isHost) {
+            _state.value = _state.value.copy(isPlaying = false, positionMs = 0L)
+            notifyServiceUpdate(context)
+            return
+        }
         val st = _state.value
         val q = st.queue
         if (q.isEmpty()) return

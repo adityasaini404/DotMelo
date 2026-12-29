@@ -136,11 +136,12 @@
                 android:id="@+id/btnRandomMix"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
+                android:layout_marginEnd="4dp"
                 android:background="@android:color/transparent"
-                android:contentDescription="Random Song Mix"
+                android:contentDescription="Shuffle Song Mix"
                 android:padding="7dp"
                 android:src="@drawable/ic_shuffle"
-                android:visibility="gone" />
+                android:visibility="visible" />
 
             <ImageButton
                 android:id="@+id/btnMusicAccount"
@@ -1479,7 +1480,7 @@
                 android:gravity="center"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
-                android:text="Mix"
+                android:text="⇄ Shuffle"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:visibility="gone" />

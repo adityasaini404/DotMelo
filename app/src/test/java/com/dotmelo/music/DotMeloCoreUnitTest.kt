@@ -3,6 +3,7 @@ package com.dotmelo.music
 import com.dotmelo.music.music.MusicRepository
 import com.dotmelo.music.music.MusicTrack
 import com.dotmelo.music.music.PartyRoomManager
+import com.dotmelo.music.music.PartyRoomState
 import com.dotmelo.music.music.PartySongRequest
 import com.dotmelo.music.music.YouTubeNewPipeSource
 import com.dotmelo.music.utils.AppUpdateManager
@@ -101,5 +102,23 @@ class DotMeloCoreUnitTest {
         list = PartyRoomManager.enqueuePendingRequest(list, reqOther)
         assertEquals(2, list.size)
         assertEquals("Apna Bana Le", list.last().track.title)
+    }
+
+    @Test
+    fun testPartyVoiceChatHostGateAndDuration() {
+        val idle = PartyRoomState(active = false, isHost = false, voiceEnabled = true)
+        assertFalse(PartyRoomManager.canGuestUseVoiceChat(idle))
+
+        val hostLocked = PartyRoomState(active = true, isHost = true, voiceEnabled = false)
+        assertTrue("Host can talk anytime in active party", PartyRoomManager.canGuestUseVoiceChat(hostLocked))
+
+        val guestLocked = PartyRoomState(active = true, isHost = false, voiceEnabled = false)
+        assertFalse("Guest must be blocked until Host unlocks Voice Chat", PartyRoomManager.canGuestUseVoiceChat(guestLocked))
+
+        val guestUnlocked = PartyRoomState(active = true, isHost = false, voiceEnabled = true)
+        assertTrue("Guest can talk once Host turns Voice Chat ON", PartyRoomManager.canGuestUseVoiceChat(guestUnlocked))
+
+        assertEquals("0:05", PartyRoomManager.formatVoiceDuration(5))
+        assertEquals("0:01", PartyRoomManager.formatVoiceDuration(0))
     }
 }

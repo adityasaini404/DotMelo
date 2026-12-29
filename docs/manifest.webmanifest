@@ -1,12 +1,13 @@
 {
-  "name": "DotMelo — Music, HD Reels & Listening Party",
-  "short_name": "DotMelo",
-  "description": "Free open-source dot-matrix music player with 4-digit Listening Party, synced lyrics & adaptive themes.",
+  "id": "./player.html",
+  "name": "DotMelo Web Player — Music, HD Video & Party Studio",
+  "short_name": "DotMelo Player",
+  "description": "Installable dot-matrix Web & Laptop Music Player with auto-radio, Shuffle, synced lyrics, HD video, and 4-digit Listening Party.",
   "start_url": "./player.html",
-  "scope": "./",
+  "scope": "./player.html",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#070709",
+  "background_color": "#060609",
   "theme_color": "#D71921",
   "categories": ["music", "entertainment"],
   "icons": [

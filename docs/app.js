@@ -35,23 +35,29 @@ if (themeToggle) {
   });
 }
 
+// Render Dot-Matrix Hero Spectrum Bars
+const dotEqBars = document.getElementById("dotEqBars");
+if (dotEqBars) {
+  for (let i = 0; i < 22; i++) {
+    const b = document.createElement("span");
+    b.className = "dot-bar";
+    b.style.animationDelay = `${(i * 0.08).toFixed(2)}s`;
+    b.style.animationDuration = `${(0.75 + (i % 5) * 0.16).toFixed(2)}s`;
+    dotEqBars.appendChild(b);
+  }
+}
+
 // Wire dynamic GitHub URLs
-document.querySelectorAll("[data-gh-repo]").forEach((el) => {
-  el.href = repoUrl;
-});
-document.querySelectorAll("[data-gh-release]").forEach((el) => {
-  el.href = releasesPageUrl;
-});
-document.querySelectorAll("[data-gh-issues]").forEach((el) => {
-  el.href = issuesUrl;
-});
+document.querySelectorAll("[data-gh-repo]").forEach((el) => { el.href = repoUrl; });
+document.querySelectorAll("[data-gh-release]").forEach((el) => { el.href = releasesPageUrl; });
+document.querySelectorAll("[data-gh-issues]").forEach((el) => { el.href = issuesUrl; });
 
 const cloneCmdEl = document.getElementById("cloneCommand");
 if (cloneCmdEl) {
   cloneCmdEl.textContent = `git clone ${repoUrl}.git\ncd ${repo}\ncp local.properties.template local.properties\n./gradlew :app:assembleRelease`;
 }
 
-// Fetch live multi-ABI APK release assets from GitHub Releases API
+// Fetch live multi-ABI APK release assets
 async function hydrateLatestRelease() {
   const versionPill = document.getElementById("releaseVersionPill");
   const sizePill = document.getElementById("releaseSizePill");
@@ -76,10 +82,7 @@ async function hydrateLatestRelease() {
         return name.endsWith(".apk") && name.includes(abi.toLowerCase());
       });
 
-    const arm64Asset = findAsset("arm64-v8a");
-    const universalAsset = findAsset("universal") || assets.find((a) => (a.name || "").toLowerCase().endsWith(".apk"));
-    const primaryAsset = arm64Asset || universalAsset;
-
+    const primaryAsset = findAsset("arm64-v8a") || findAsset("universal") || assets.find((a) => (a.name || "").toLowerCase().endsWith(".apk"));
     if (primaryAsset) {
       const mb = (primaryAsset.size / (1024 * 1024)).toFixed(1);
       if (sizePill) sizePill.textContent = `ARM64 • ${mb} MB (R8 Shrunk)`;
@@ -87,8 +90,6 @@ async function hydrateLatestRelease() {
         btn.href = primaryAsset.browser_download_url;
         btn.setAttribute("download", primaryAsset.name);
       });
-    } else if (sizePill) {
-      sizePill.textContent = "Available on GitHub Releases";
     }
 
     abiCards.forEach((card) => {
@@ -100,12 +101,9 @@ async function hydrateLatestRelease() {
         card.href = asset.browser_download_url;
         card.setAttribute("download", asset.name);
         if (sizeEl) {
-          if (asset.name.endsWith(".html")) {
-            sizeEl.textContent = "Launcher HTML ⬇";
-          } else {
-            const mb = (asset.size / (1024 * 1024)).toFixed(1);
-            sizeEl.textContent = `${mb} MB ⬇`;
-          }
+          sizeEl.textContent = asset.name.endsWith(".html")
+            ? "Launcher HTML ⬇"
+            : `${(asset.size / (1024 * 1024)).toFixed(1)} MB ⬇`;
         }
       } else {
         card.href = releasesPageUrl;
@@ -113,15 +111,8 @@ async function hydrateLatestRelease() {
       }
     });
   } catch (_) {
-    // Graceful fallback before latest GitHub Release is published
     if (versionPill) versionPill.textContent = "Release: v1.1.0";
     if (sizePill) sizePill.textContent = "R8 Shrunk • Multi-ABI Splits";
-    primaryBtns.forEach((btn) => {
-      btn.href = releasesPageUrl;
-    });
-    abiCards.forEach((card) => {
-      card.href = releasesPageUrl;
-    });
   }
 }
 hydrateLatestRelease();
@@ -164,16 +155,11 @@ function closeLightbox() {
   lightbox.classList.remove("open");
   lightbox.setAttribute("aria-hidden", "true");
 }
-
 if (lightboxClose) lightboxClose.addEventListener("click", closeLightbox);
 if (lightbox) {
-  lightbox.addEventListener("click", (e) => {
-    if (e.target === lightbox) closeLightbox();
-  });
+  lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
 }
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeLightbox();
-});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeLightbox(); });
 
 // Interactive Launcher Icon Accent Switcher
 document.querySelectorAll(".app-icon-tile").forEach((tile) => {
@@ -188,7 +174,7 @@ document.querySelectorAll(".app-icon-tile").forEach((tile) => {
   });
 });
 
-// Copy build command button
+// Copy buttons
 const copyBtn = document.getElementById("copyBuildBtn");
 if (copyBtn && cloneCmdEl) {
   copyBtn.addEventListener("click", async () => {
@@ -196,27 +182,21 @@ if (copyBtn && cloneCmdEl) {
       await navigator.clipboard.writeText(cloneCmdEl.textContent);
       copyBtn.textContent = "Copied ✓";
       setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
-    } catch (_) {
-      copyBtn.textContent = "Select & Copy";
-    }
+    } catch (_) {}
   });
 }
 
-// Copy repo URL for Obtainium / third-party updaters
 const copyRepoUrlBtn = document.getElementById("copyRepoUrlBtn");
 if (copyRepoUrlBtn) {
   copyRepoUrlBtn.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(repoUrl);
-      copyRepoUrlBtn.textContent = "Repo Copied ✓";
-      setTimeout(() => { copyRepoUrlBtn.textContent = "Copy Repo Link"; }, 1800);
-    } catch (_) {
-      copyRepoUrlBtn.textContent = repoUrl;
-    }
+      copyRepoUrlBtn.textContent = "Copied ✓";
+      setTimeout(() => { copyRepoUrlBtn.textContent = "Copy Repo URL"; }, 1800);
+    } catch (_) {}
   });
 }
 
-// Native Share / Copy Official Website Link
 const shareAppBtn = document.getElementById("shareAppBtn");
 if (shareAppBtn) {
   shareAppBtn.addEventListener("click", async () => {
@@ -224,8 +204,8 @@ if (shareAppBtn) {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "DotMelo — Open-Source Music for Android, Windows & Web",
-          text: "Download DotMelo for Android (.apk), Windows Laptop (.exe) or open the live Web & Party Player:",
+          title: "DotMelo — Open-Source Music & Listening Party Studio",
+          text: "Download DotMelo for Android or launch the installable Web Music Player:",
           url: shareUrl
         });
         return;
@@ -233,46 +213,19 @@ if (shareAppBtn) {
     }
     try {
       await navigator.clipboard.writeText(shareUrl);
-      shareAppBtn.textContent = "Link Copied ✓";
+      shareAppBtn.textContent = "Copied ✓";
       setTimeout(() => { shareAppBtn.textContent = "Share ↗"; }, 1800);
-    } catch (_) {
-      shareAppBtn.textContent = "Copy URL";
-    }
+    } catch (_) {}
   });
 }
 
-// Register PWA Service Worker & Quick Laptop Install + Hero Party Join
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("./sw.js").catch(() => {});
-}
-let siteDeferredPrompt = null;
-const heroInstallBtn = document.getElementById("heroInstallBtn");
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  siteDeferredPrompt = e;
-  if (heroInstallBtn) heroInstallBtn.innerHTML = "<span>⊕ Install / Pin Laptop App</span>";
-});
-if (heroInstallBtn) {
-  heroInstallBtn.addEventListener("click", async () => {
-    if (siteDeferredPrompt) {
-      siteDeferredPrompt.prompt();
-      await siteDeferredPrompt.userChoice;
-      siteDeferredPrompt = null;
-    } else {
-      window.location.href = "player.html";
-    }
-  });
-}
-
+// Note: Intentionally NO manifest / PWA capture here on index.html so the main site
+// always opens cleanly in your browser window, while player.html alone is installable/pinnable!
 const heroPartyCodeInput = document.getElementById("heroPartyCodeInput");
 const heroJoinPartyBtn = document.getElementById("heroJoinPartyBtn");
 function goHeroParty() {
   const code = (heroPartyCodeInput?.value || "").replace(/\D/g, "");
-  if (code.length !== 4) {
-    window.location.href = "player.html";
-    return;
-  }
-  window.location.href = `player.html?party=${code}`;
+  window.location.href = code.length === 4 ? `player.html?party=${code}` : "player.html";
 }
 if (heroJoinPartyBtn) heroJoinPartyBtn.addEventListener("click", goHeroParty);
 if (heroPartyCodeInput) heroPartyCodeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") goHeroParty(); });

@@ -230,6 +230,21 @@ class MusicPlayerActivity : AppCompatActivity() {
         setStageMode(StageMode.ARTWORK)
         runEntranceChoreography()
         observePlayback()
+
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isVideoMode) {
+                    exitVideoMode(resumeAudio = true)
+                    return
+                }
+                if (stageMode == StageMode.LYRICS) {
+                    setStageMode(StageMode.ARTWORK)
+                    return
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
     }
 
     private fun runEntranceChoreography() {
@@ -1427,7 +1442,15 @@ class MusicPlayerActivity : AppCompatActivity() {
                 val dp = resources.displayMetrics.density
                 val isDarkOverlay = (videoBgEnabled && bgVideoFrameRendered) ||
                     (stageMode == StageMode.LYRICS && !MusicThemeManager.current(this@MusicPlayerActivity).isNothingMono)
-                binding.mpPartyBtn.text = if (partySt.active) "● #${partySt.roomCode}" else "✦ Party"
+                binding.mpPartyBtn.text = if (partySt.active) {
+                    if (partySt.isHost && partySt.pendingRequests.isNotEmpty()) {
+                        "● #${partySt.roomCode} (${partySt.pendingRequests.size})"
+                    } else {
+                        "● #${partySt.roomCode}"
+                    }
+                } else {
+                    "✦ Party"
+                }
                 binding.mpPartyBtn.background = when {
                     partySt.active -> MusicThemeManager.ctaDrawable(theme, 15f, dp)
                     isDarkOverlay -> MusicThemeManager.pillDrawable(Color.parseColor("#88000000"), Color.parseColor("#3DFFFFFF"), 15f, dp)
@@ -3020,20 +3043,6 @@ class MusicPlayerActivity : AppCompatActivity() {
         if (!isInPictureInPictureMode) {
             runCatching { bgVideoPlayer?.pause() }
         }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (isVideoMode) {
-            exitVideoMode(resumeAudio = true)
-            return
-        }
-        if (stageMode == StageMode.LYRICS) {
-            setStageMode(StageMode.ARTWORK)
-            return
-        }
-        @Suppress("DEPRECATION")
-        super.onBackPressed()
     }
 
     override fun onDestroy() {

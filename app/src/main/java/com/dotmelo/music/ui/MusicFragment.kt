@@ -315,8 +315,15 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     }
 
     fun handleBackPress(): Boolean {
-        if (inlineDetailActive && activeSection == "discover" && _binding != null) {
+        if (_binding == null) return false
+        if (inlineDetailActive) {
             closeInlineDetail()
+            return true
+        }
+        if (activeSection == "search" && !binding.musicSearchInput.text.isNullOrBlank()) {
+            binding.musicSearchInput.setText("")
+            binding.musicSearchClear.isVisible = false
+            applySectionVisibility()
             return true
         }
         return false
@@ -422,6 +429,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val showVideosSection = showDiscoverFull && isYtMode && homeVideos.isNotEmpty() && homeCategory != "music"
 
         binding.btnMusicTopSearch.isVisible = !isSearch
+        binding.btnRandomMix.isVisible = isDiscover && !inlineDetailActive
         binding.musicPlatformScroll.isVisible = false
         binding.musicSearchBox.isVisible = isSearch
         binding.musicSourceRow.isVisible = isSearch && hasQuery
@@ -461,8 +469,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicTracksHeader.isVisible = showTracksArea && !binding.musicSkeletonWrap.isVisible
         binding.musicTracksRecycler.isVisible = showTracksArea && !binding.musicSkeletonWrap.isVisible
         binding.musicTracksSeeAllBtn.isVisible = false
-        binding.musicHomePlayPill.isVisible = false
-        binding.musicHomeShufflePill.isVisible = false
+        val showInlineControls = showTracksArea && !binding.musicSkeletonWrap.isVisible && visibleTracks.isNotEmpty()
+        binding.musicHomePlayPill.isVisible = showInlineControls
+        binding.musicHomeShufflePill.isVisible = showInlineControls
         binding.musicOpenFullListCard.isVisible = false
         if (isSettings) {
             binding.musicProgress.isVisible = false
@@ -544,7 +553,15 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
 
         val partySt = PartyRoomManager.roomState.value
-        binding.btnPartyMode.text = if (partySt.active) "● #${partySt.roomCode}" else "✦ Party"
+        binding.btnPartyMode.text = if (partySt.active) {
+            if (partySt.isHost && partySt.pendingRequests.isNotEmpty()) {
+                "● #${partySt.roomCode} (${partySt.pendingRequests.size})"
+            } else {
+                "● #${partySt.roomCode}"
+            }
+        } else {
+            "✦ Party"
+        }
         binding.btnPartyMode.setTextColor(if (partySt.active) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
         binding.btnPartyMode.background = if (partySt.active) {
             MusicThemeManager.ctaDrawable(theme, 16f, dp)
@@ -3237,6 +3254,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicHomeShufflePill.setOnClickListener {
             MusicHaptics.confirm(it)
             if (visibleTracks.isNotEmpty()) {
+                if (!MusicPlayerController.state.value.shuffleEnabled) {
+                    MusicPlayerController.toggleShuffle()
+                }
                 val shuffled = visibleTracks.shuffled()
                 MusicPlayerController.playQueue(requireContext(), shuffled, 0)
                 NowPlayingSheet.show(requireContext(), viewLifecycleOwner)
@@ -3244,6 +3264,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
         binding.btnRandomMix.setOnClickListener {
             MusicHaptics.confirm(it)
+            if (!MusicPlayerController.state.value.shuffleEnabled) {
+                MusicPlayerController.toggleShuffle()
+            }
             playRandomPlaylistMix()
         }
         binding.btnMusicAccount.setOnClickListener {
@@ -3571,7 +3594,15 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 val ctx = context ?: return@collectLatest
                 if (_binding == null) return@collectLatest
                 val theme = MusicThemeManager.current(ctx)
-                binding.btnPartyMode.text = if (partySt.active) "● #${partySt.roomCode}" else "✦ Party"
+                binding.btnPartyMode.text = if (partySt.active) {
+                    if (partySt.isHost && partySt.pendingRequests.isNotEmpty()) {
+                        "● #${partySt.roomCode} (${partySt.pendingRequests.size})"
+                    } else {
+                        "● #${partySt.roomCode}"
+                    }
+                } else {
+                    "✦ Party"
+                }
                 binding.btnPartyMode.setTextColor(if (partySt.active) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
                 binding.btnPartyMode.background = if (partySt.active) {
                     MusicThemeManager.ctaDrawable(theme, 16f, resources.displayMetrics.density)

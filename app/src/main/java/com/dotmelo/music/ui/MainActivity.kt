@@ -133,7 +133,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.root.post {
             if (!isFinishing && !isDestroyed) {
-                com.dotmelo.music.music.PartyDialogs.showPartySheet(this, this)
+                com.dotmelo.music.music.PartyActivity.launch(this)
             }
         }
     }
