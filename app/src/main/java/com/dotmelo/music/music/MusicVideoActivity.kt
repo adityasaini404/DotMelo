@@ -73,6 +73,9 @@ class MusicVideoActivity : AppCompatActivity() {
     private var syncedAudioHandoffDone = false
     private var isFullscreen = true
     private var isZoomed = true
+    private var showLyricsOverlay = true
+    private var lyricsData: LyricsData = LyricsData()
+    private var loadedLyricsKey: String = ""
     private var detectedLetterboxScale = 1.03f
     private var userSeeking = false
     private lateinit var audioManager: android.media.AudioManager
@@ -103,6 +106,7 @@ class MusicVideoActivity : AppCompatActivity() {
             binding.mvPlayPauseIcon.setImageResource(
                 if (p.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow_solid
             )
+            updateVideoLyricsLine(pos)
             handler.postDelayed(this, 350L)
         }
     }
@@ -170,6 +174,7 @@ class MusicVideoActivity : AppCompatActivity() {
 
         binding.mvTitle.text = trackTitle
         binding.mvSubtitle.text = trackArtist
+        loadVideoLyrics()
 
         applyInsets()
         setupClicks()
@@ -454,12 +459,24 @@ class MusicVideoActivity : AppCompatActivity() {
         resumePosMs = 0L
         binding.mvTitle.text = trackTitle
         binding.mvSubtitle.text = trackArtist
+        loadVideoLyrics()
         resolveAndStartForCurrentTrack(0L)
     }
 
     private fun setupClicks() {
         binding.mvBackBtn.setOnClickListener { exitToAudio() }
         binding.mvAudioOnlyBtn.setOnClickListener { exitToAudio() }
+        binding.mvLyricsBtn.setOnClickListener {
+            showHudTemporarily()
+            showLyricsOverlay = !showLyricsOverlay
+            binding.mvLyricsBtn.text = if (showLyricsOverlay) "Lyrics: ON" else "Lyrics: OFF"
+            if (!showLyricsOverlay) {
+                binding.mvLyricsSubtitle.visibility = View.GONE
+            } else {
+                loadVideoLyrics()
+                updateVideoLyricsLine(player?.currentPosition?.coerceAtLeast(0L) ?: 0L)
+            }
+        }
 
         binding.mvPlayPauseBtn.setOnClickListener {
             showHudTemporarily()
@@ -650,6 +667,46 @@ class MusicVideoActivity : AppCompatActivity() {
                 touchHandler.onTouch(v, ev)
             }
             false
+        }
+    }
+
+    private fun loadVideoLyrics() {
+        val key = "$trackTitle|$trackArtist"
+        if (key == loadedLyricsKey && (lyricsData.syncedLines.isNotEmpty() || lyricsData.plainLyrics.isNotBlank())) return
+        loadedLyricsKey = key
+        lyricsData = LyricsData()
+        binding.mvLyricsSubtitle.visibility = View.GONE
+        val tr = MusicPlayerController.state.value.currentTrack
+            ?: MusicTrack("vid_${key.hashCode()}", trackTitle, trackArtist, "", 0, "", "", "", "", "", "", "")
+        lifecycleScope.launch {
+            val fetched = withContext(Dispatchers.IO) { MusicRepository.fetchLyrics(tr) }
+            if (isFinishing || isDestroyed || loadedLyricsKey != key) return@launch
+            lyricsData = fetched
+            updateVideoLyricsLine(player?.currentPosition?.coerceAtLeast(0L) ?: 0L)
+        }
+    }
+
+    private fun updateVideoLyricsLine(posMs: Long) {
+        if (!showLyricsOverlay || isInPictureInPictureModeNow()) {
+            binding.mvLyricsSubtitle.visibility = View.GONE
+            return
+        }
+        val lines = lyricsData.syncedLines
+        if (lines.isEmpty()) {
+            binding.mvLyricsSubtitle.visibility = View.GONE
+            return
+        }
+        var active = ""
+        for (ln in lines) {
+            if (ln.timeMs <= posMs + 300L) active = ln.text else break
+        }
+        if (active.isNotBlank()) {
+            if (binding.mvLyricsSubtitle.text.toString() != active) {
+                binding.mvLyricsSubtitle.text = active
+            }
+            binding.mvLyricsSubtitle.visibility = View.VISIBLE
+        } else {
+            binding.mvLyricsSubtitle.visibility = View.GONE
         }
     }
 

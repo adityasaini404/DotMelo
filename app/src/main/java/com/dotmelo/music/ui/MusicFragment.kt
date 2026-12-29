@@ -463,7 +463,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val hasQuery = !binding.musicSearchInput.text.isNullOrBlank()
         val isYtMode = sourceFilter == MusicSourceFilter.YOUTUBE
         val showDiscoverFull = isDiscover && !inlineDetailActive
-        val showVideosSection = showDiscoverFull && isYtMode && homeVideos.isNotEmpty() && homeCategory != "music"
+        val showVideosSection = showDiscoverFull && homeVideos.isNotEmpty() && homeCategory != "music"
 
         binding.btnMusicTopSearch.isVisible = !isSearch
         binding.btnRandomMix.isVisible = false
@@ -471,22 +471,22 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicSearchBox.isVisible = isSearch
         binding.musicSourceRow.isVisible = isSearch && hasQuery
         binding.musicSearchCatScroll.isVisible = isSearch && hasQuery
-        binding.musicCategoryScroll.isVisible = showDiscoverFull && isYtMode
+        binding.musicCategoryScroll.isVisible = showDiscoverFull && !binding.musicSkeletonWrap.isVisible
         binding.musicChipScroll.isVisible = showDiscoverFull
         binding.musicRecentSection.isVisible = false
         val showHero = showDiscoverFull && MusicThemeManager.isShowHeroCarousel(requireContext()) && visibleTracks.isNotEmpty() && homeCategory != "videos"
         val isNothingTheme = MusicThemeManager.current(requireContext()).isNothingMono
-        binding.musicHomeConsoleCard.isVisible = showDiscoverFull && isNothingTheme
+        binding.musicHomeConsoleCard.isVisible = showDiscoverFull && isNothingTheme && MusicPlayerController.state.value.isPlaying
         binding.musicHeroWrap.isVisible = showHero
-        binding.musicHeroDots.isVisible = showHero && heroAdapter.itemCount > 1
+        binding.musicHeroDots.isVisible = showHero && heroAdapter.realCount() > 1
         binding.musicMixStrip.isVisible = showHero
-        binding.musicQuickDialSection.isVisible = showDiscoverFull && MusicThemeManager.isShowQuickDial(requireContext()) && visibleTracks.size >= 4 && homeCategory != "videos"
+        binding.musicQuickDialSection.isVisible = false
         binding.musicInlineDetailCard.isVisible = (isDiscover || isLibrary) && inlineDetailActive
         binding.musicDiscoverWrap.isVisible = isSearch && !hasQuery
         binding.musicLibraryContainer.isVisible = isLibrary && !inlineDetailActive
         binding.musicDownloadsContainer.isVisible = isDownloads
         binding.musicSettingsContainer.isVisible = isSettings
-        val searchArtistsVisible = isSearch && hasQuery && searchArtistsList.isNotEmpty()
+        val searchArtistsVisible = isSearch && hasQuery && searchArtistsList.isNotEmpty() && (searchCategory == "all" || searchCategory == "artists")
         binding.musicArtistsTitle.text = if (searchArtistsVisible) "Artists" else "Popular Artists"
         binding.musicArtistsTitle.isVisible = (showDiscoverFull && artistAdapter.itemCount > 0 && homeCategory != "videos") || searchArtistsVisible
         binding.musicArtistsRecycler.isVisible = (showDiscoverFull && artistAdapter.itemCount > 0 && homeCategory != "videos") || searchArtistsVisible
@@ -502,14 +502,14 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicEndlessShelvesWrap.isVisible = showEndlessShelves
 
         val libraryShowsTracks = isLibrary && (inlineDetailActive || libraryTab == "liked" || libraryTab == "recent")
-        val showTracksArea = !isSettings && !showEndlessShelves && ((!isSearch || hasQuery) && (!isLibrary || libraryShowsTracks))
+        val showTracksArea = !isSettings && (!showEndlessShelves || homeCategory == "music" || homeCategory == "videos") && ((!isSearch || hasQuery) && (!isLibrary || libraryShowsTracks))
         binding.musicTracksHeader.isVisible = showTracksArea && !binding.musicSkeletonWrap.isVisible
-        binding.musicTracksRecycler.isVisible = showTracksArea && !binding.musicSkeletonWrap.isVisible
+        binding.musicTracksRecycler.isVisible = showTracksArea && !binding.musicSkeletonWrap.isVisible && !(isSearch && searchCategory == "artists" && searchArtistsList.isNotEmpty())
         binding.musicTracksSeeAllBtn.isVisible = false
         val showInlineControls = showTracksArea && !binding.musicSkeletonWrap.isVisible && visibleTracks.isNotEmpty()
         binding.musicHomePlayPill.isVisible = showInlineControls
         binding.musicHomeShufflePill.isVisible = showInlineControls
-        binding.musicOpenFullListCard.isVisible = false
+        binding.musicOpenFullListCard.isVisible = showDiscoverFull && !binding.musicSkeletonWrap.isVisible && visibleTracks.size > 4 && homeCategory == "all"
         if (isSettings) {
             binding.musicProgress.isVisible = false
             binding.musicEmptyText.isVisible = false
@@ -773,10 +773,13 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
         }
         binding.musicHeroPager.apply {
+            val dp = resources.displayMetrics.density
             adapter = heroAdapter
-            offscreenPageLimit = 2
+            offscreenPageLimit = 3
             val rv = getChildAt(0) as? RecyclerView
+            rv?.setPadding((44 * dp).toInt(), 0, (44 * dp).toInt(), 0)
             rv?.clipToPadding = false
+            rv?.clipChildren = false
             rv?.overScrollMode = View.OVER_SCROLL_NEVER
             rv?.setOnTouchListener { _, ev ->
                 when (ev.actionMasked) {
@@ -792,16 +795,15 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 }
                 false
             }
-            val peekOffsetPx = 22f * resources.displayMetrics.density
+            val peekOverlapPx = 14f * dp
             setPageTransformer { page, position ->
                 val absPos = kotlin.math.abs(position).coerceIn(0f, 1.5f)
-                // Circular ring carousel: center card prominent, neighbor slides curve smoothly behind
-                page.scaleY = 1f - absPos * 0.11f
-                page.scaleX = 1f - absPos * 0.055f
-                page.alpha = 1f - absPos * 0.24f
-                page.translationX = -position * peekOffsetPx
-                page.translationZ = -absPos * 8f
-                page.rotationY = (-position * 9f).coerceIn(-12f, 12f)
+                page.scaleY = 1f - absPos * 0.12f
+                page.scaleX = 1f - absPos * 0.08f
+                page.alpha = 1f - absPos * 0.28f
+                page.translationX = -position * peekOverlapPx
+                page.translationZ = (1.5f - absPos) * 10f
+                page.rotationY = (-position * 6f).coerceIn(-10f, 10f)
             }
             registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
                 override fun onPageScrollStateChanged(state: Int) {
@@ -1173,6 +1175,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                     if (id == "videos" && homeVideos.isNotEmpty()) {
                         showTracks(homeVideos)
                     } else {
+                        if (id == "all") sourceFilter = MusicSourceFilter.ALL
                         onMoodSelected(selectedMood)
                     }
                     applySectionVisibility()
@@ -1348,7 +1351,12 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val dp = resources.displayMetrics.density
         binding.musicSourceRow.removeAllViews()
 
-        listOf(MusicSourceFilter.JIOSAAVN, MusicSourceFilter.YOUTUBE, MusicSourceFilter.SPOTIFY).forEach { sf ->
+        listOf(
+            MusicSourceFilter.ALL,
+            MusicSourceFilter.JIOSAAVN,
+            MusicSourceFilter.YOUTUBE,
+            MusicSourceFilter.SPOTIFY
+        ).forEach { sf ->
             val active = sf == sourceFilter
             val tv = TextView(ctx).apply {
                 text = sf.label
@@ -1995,13 +2003,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val dp = resources.displayMetrics.density
         val style = MusicThemeManager.getPlayerStyle(ctx)
         val seekStyle = MusicThemeManager.getSeekBarStyle(ctx)
-        val styleLabel = when (style) {
-            "vinyl_studio" -> "Studio Turntable"
-            "violet_halo" -> "Violet Halo"
-            "lime_volt" -> "Lime Studio"
-            "nothing_dots" -> "Nothing Dot Widget"
-            else -> "Ember Frosted"
-        }
+        val styleLabel = MusicThemeManager.nowPlayingStyles.firstOrNull { it.first == style }?.second ?: "Liquid Glass Immersive"
         val seekLabel = when (seekStyle) {
             "m3_pill" -> "Material Pill"
             "apple_bar" -> "Apple Bar"
@@ -4560,10 +4562,13 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
             val res = if (activeSection == "search" && searchCategory == "videos") {
                 MusicRepository.fetchMusicVideos(query)
-            } else if (activeSection == "search" && searchCategory == "artists") {
-                MusicRepository.searchTracks(query, filter = forceFilter ?: sourceFilter)
             } else {
-                MusicRepository.searchTracks(query, filter = forceFilter ?: sourceFilter)
+                val raw = MusicRepository.searchTracks(query, filter = forceFilter ?: sourceFilter)
+                if (activeSection == "search" && searchCategory == "songs") {
+                    raw.filterNot { it.sourceTag.contains("Video", true) }.ifEmpty { raw }
+                } else {
+                    raw
+                }
             }
             if (_binding == null || gen != searchGeneration) return@launch
             binding.musicProgress.isVisible = false

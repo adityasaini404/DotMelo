@@ -2,6 +2,7 @@ package com.dotmelo.music.utils
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -29,28 +30,41 @@ class ShimmerSkeletonView @JvmOverloads constructor(
     private val dp = resources.displayMetrics.density
     private val rect = RectF()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shaderMatrix = Matrix()
     private var gradient: LinearGradient? = null
     private var phase = -1f
     private var animator: ValueAnimator? = null
 
     fun refreshThemeColors() {
-        val w = width.coerceAtLeast(120)
+        val w = width.coerceAtLeast(180)
+        val h = height.coerceAtLeast(64)
         val theme = MusicThemeManager.current(context)
         val baseColor = when {
-            theme.isGlass -> ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 210 else 165)
-            theme.isLight -> ColorUtils.blendARGB(theme.surfaceColor, theme.elevatedColor, 0.55f)
+            theme.isGlass -> ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 170 else 130)
+            theme.isLight -> ColorUtils.blendARGB(theme.surfaceColor, theme.elevatedColor, 0.45f)
             else -> theme.surfaceColor
         }
-        val highlightColor = if (theme.isLight) {
-            ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, 0.20f)
+        val midSheen = if (theme.isLight) {
+            ColorUtils.blendARGB(baseColor, Color.WHITE, 0.72f)
         } else {
-            ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.24f)
+            ColorUtils.blendARGB(baseColor, Color.WHITE, if (theme.isGlass) 0.24f else 0.14f)
+        }
+        val peakSheen = if (theme.isLight) {
+            Color.WHITE
+        } else {
+            ColorUtils.blendARGB(baseColor, Color.WHITE, if (theme.isGlass) 0.36f else 0.22f)
+        }
+        strokePaint.strokeWidth = 1f * dp
+        strokePaint.color = if (theme.isGlass) {
+            ColorUtils.setAlphaComponent(Color.WHITE, if (theme.isLight) 200 else 68)
+        } else {
+            ColorUtils.setAlphaComponent(theme.strokeColor, 110)
         }
         gradient = LinearGradient(
-            0f, 0f, w.toFloat(), 0f,
-            intArrayOf(baseColor, highlightColor, baseColor),
-            floatArrayOf(0f, 0.5f, 1f),
+            0f, 0f, w * 0.75f, h * 0.38f,
+            intArrayOf(baseColor, midSheen, peakSheen, midSheen, baseColor),
+            floatArrayOf(0f, 0.32f, 0.5f, 0.68f, 1f),
             Shader.TileMode.CLAMP
         )
         paint.shader = gradient
@@ -75,9 +89,9 @@ class ShimmerSkeletonView @JvmOverloads constructor(
     }
 
     private fun startShimmer() {
-        if (animator != null) return
-        animator = ValueAnimator.ofFloat(-1f, 2f).apply {
-            duration = 1250L
+        if (animator != null || MusicThemeManager.isReducedMotion(context)) return
+        animator = ValueAnimator.ofFloat(-1.1f, 2.1f).apply {
+            duration = 1350L
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
             addUpdateListener { anim ->
@@ -96,9 +110,10 @@ class ShimmerSkeletonView @JvmOverloads constructor(
             shaderMatrix.setTranslate(w * phase, 0f)
             grad.setLocalMatrix(shaderMatrix)
         }
-        rect.set(0f, 0f, w, h)
+        rect.set(dp * 0.5f, dp * 0.5f, w - dp * 0.5f, h - dp * 0.5f)
         val r = cornerDp * dp
         canvas.drawRoundRect(rect, r, r, paint)
+        canvas.drawRoundRect(rect, r, r, strokePaint)
     }
 }
 

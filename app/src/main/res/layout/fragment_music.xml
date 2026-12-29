@@ -321,7 +321,7 @@
                 android:orientation="horizontal" />
         </HorizontalScrollView>
 
-        <!-- Animated Shimmer Skeleton State (shown while initial Home feed loads) -->
+        <!-- Animated Shimmer Skeleton State (Mirrors Minimal Home Layout) -->
         <LinearLayout
             android:id="@+id/musicSkeletonWrap"
             android:layout_width="match_parent"
@@ -333,24 +333,24 @@
             <com.dotmelo.music.utils.ShimmerSkeletonView
                 android:id="@+id/skelHero"
                 android:layout_width="match_parent"
-                android:layout_height="216dp" />
+                android:layout_height="236dp" />
 
             <com.dotmelo.music.utils.ShimmerSkeletonView
                 android:id="@+id/skelRow1"
                 android:layout_width="match_parent"
-                android:layout_height="68dp"
-                android:layout_marginTop="14dp" />
+                android:layout_height="56dp"
+                android:layout_marginTop="16dp" />
 
             <com.dotmelo.music.utils.ShimmerSkeletonView
                 android:id="@+id/skelRow2"
                 android:layout_width="match_parent"
-                android:layout_height="68dp"
-                android:layout_marginTop="10dp" />
+                android:layout_height="62dp"
+                android:layout_marginTop="12dp" />
 
             <com.dotmelo.music.utils.ShimmerSkeletonView
                 android:id="@+id/skelRow3"
                 android:layout_width="match_parent"
-                android:layout_height="68dp"
+                android:layout_height="62dp"
                 android:layout_marginTop="10dp" />
         </LinearLayout>
 
@@ -503,12 +503,14 @@
                 android:orientation="vertical" />
         </LinearLayout>
 
-        <!-- Echo Spotlight Peek Hero Carousel (Side Peeks + Smooth Coverflow) -->
+        <!-- Edge-to-Edge Infinite Circular Peek Hero Carousel -->
         <FrameLayout
             android:id="@+id/musicHeroWrap"
             android:layout_width="match_parent"
-            android:layout_height="220dp"
+            android:layout_height="244dp"
+            android:layout_marginStart="-16dp"
             android:layout_marginTop="14dp"
+            android:layout_marginEnd="-16dp"
             android:clipChildren="false"
             android:clipToPadding="false">
 
@@ -517,9 +519,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp" />
+                android:clipToPadding="false" />
         </FrameLayout>
 
         <LinearLayout
@@ -596,9 +596,9 @@
                 android:layout_height="34dp"
                 android:layout_marginEnd="6dp"
                 android:gravity="center"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:text="▶ Play"
+                android:paddingStart="13dp"
+                android:paddingEnd="13dp"
+                android:text="▶ Play All"
                 android:textColor="#FFFFFF"
                 android:textSize="11.5sp"
                 android:textStyle="bold" />
@@ -608,9 +608,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="34dp"
                 android:gravity="center"
-                android:paddingStart="11dp"
-                android:paddingEnd="11dp"
-                android:text="✦ Reels"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="✦ DotPulse"
                 android:textColor="#FFFFFF"
                 android:textSize="11.5sp"
                 android:textStyle="bold" />

@@ -26,6 +26,13 @@
             android:layout_height="match_parent" />
     </FrameLayout>
 
+    <com.dotmelo.music.ui.SeasonalEffectView
+        android:id="@+id/mpSeasonalOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="18dp"
+        android:visibility="gone" />
+
     <!-- Portrait Full-Screen HD Video Layer Behind Player Controls & Lyrics -->
     <FrameLayout
         android:id="@+id/mpBgVideoWrap"

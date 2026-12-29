@@ -43,7 +43,8 @@ class SeasonalEffectView @JvmOverloads constructor(
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val path = Path()
     private var lastFrameNs: Long = 0L
-    private var running: Boolean = false
+    private var wantAnim: Boolean = false
+    private var frameScheduled: Boolean = false
     private var widthF: Float = 0f
     private var heightF: Float = 0f
     private var isLightBg: Boolean = false
@@ -60,17 +61,25 @@ class SeasonalEffectView @JvmOverloads constructor(
         effectId = clean
         isLightBg = lightBg
         if (clean == "off" || MusicThemeManager.isReducedMotion(context)) {
+            wantAnim = false
             stopAnim()
             particles.clear()
             visibility = GONE
             invalidate()
             return
         }
+        wantAnim = true
         visibility = VISIBLE
-        if (changed && widthF > 10f && heightF > 10f) {
-            seedParticles()
+        if (changed) {
+            particles.clear()
+            if (widthF > 10f && heightF > 10f) {
+                seedParticles()
+            } else {
+                requestLayout()
+            }
         }
         startAnim()
+        invalidate()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -79,12 +88,27 @@ class SeasonalEffectView @JvmOverloads constructor(
         heightF = h.toFloat()
         if (effectId != "off" && widthF > 10f && heightF > 10f) {
             seedParticles()
+            if (wantAnim) startAnim()
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val w = (right - left).toFloat()
+        val h = (bottom - top).toFloat()
+        if (w > 10f && h > 10f) {
+            widthF = w
+            heightF = h
+            if (wantAnim && effectId != "off" && particles.isEmpty()) {
+                seedParticles()
+                startAnim()
+            }
         }
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (effectId != "off" && !MusicThemeManager.isReducedMotion(context)) {
+        if (wantAnim && effectId != "off" && !MusicThemeManager.isReducedMotion(context)) {
             startAnim()
         }
     }
@@ -96,7 +120,7 @@ class SeasonalEffectView @JvmOverloads constructor(
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        if (visibility == VISIBLE && effectId != "off" && !MusicThemeManager.isReducedMotion(context)) {
+        if (visibility == VISIBLE && wantAnim && effectId != "off" && !MusicThemeManager.isReducedMotion(context)) {
             startAnim()
         } else {
             stopAnim()
@@ -104,15 +128,15 @@ class SeasonalEffectView @JvmOverloads constructor(
     }
 
     private fun startAnim() {
-        if (running || !isAttachedToWindow) return
-        running = true
+        if (!wantAnim || frameScheduled || !isAttachedToWindow) return
+        frameScheduled = true
         lastFrameNs = 0L
         Choreographer.getInstance().postFrameCallback(this)
     }
 
     private fun stopAnim() {
-        if (!running) return
-        running = false
+        if (!frameScheduled) return
+        frameScheduled = false
         Choreographer.getInstance().removeFrameCallback(this)
     }
 
@@ -120,16 +144,16 @@ class SeasonalEffectView @JvmOverloads constructor(
         particles.clear()
         val dp = resources.displayMetrics.density
         val count = when (effectId) {
-            "rain" -> 42
-            "snow" -> 36
-            "bubbles" -> 20
-            "autumn" -> 18
-            "petals" -> 22
-            "fireflies" -> 24
+            "rain" -> 48
+            "snow" -> 40
+            "bubbles" -> 22
+            "autumn" -> 20
+            "petals" -> 24
+            "fireflies" -> 26
             else -> 0
         }
         val autumnColors = intArrayOf(
-            Color.parseColor("#E05A2B"),
+            Color.parseColor("#EA580C"),
             Color.parseColor("#F59E0B"),
             Color.parseColor("#B45309"),
             Color.parseColor("#DC2626")
@@ -137,12 +161,12 @@ class SeasonalEffectView @JvmOverloads constructor(
         val petalColors = intArrayOf(
             Color.parseColor("#F9A8D4"),
             Color.parseColor("#F472B6"),
-            Color.parseColor("#FCE7F3")
+            Color.parseColor("#FBCFE8")
         )
         val bubbleColors = if (isLightBg) {
-            intArrayOf(Color.parseColor("#3B82F6"), Color.parseColor("#8B5CF6"), Color.parseColor("#D71921"))
+            intArrayOf(Color.parseColor("#2563EB"), Color.parseColor("#7C3AED"), Color.parseColor("#D71921"))
         } else {
-            intArrayOf(Color.parseColor("#FFFFFF"), Color.parseColor("#93C5FD"), Color.parseColor("#F9A8D4"))
+            intArrayOf(Color.parseColor("#E0F2FE"), Color.parseColor("#93C5FD"), Color.parseColor("#F9A8D4"))
         }
         for (i in 0 until count) {
             val x = Random.nextFloat() * widthF
@@ -151,22 +175,22 @@ class SeasonalEffectView @JvmOverloads constructor(
                 "snow" -> particles.add(
                     Particle(
                         x, y,
-                        vx = Random.nextFloat() * 16f - 8f,
-                        vy = (22f + Random.nextFloat() * 34f) * dp,
-                        size = (2.1f + Random.nextFloat() * 3.4f) * dp,
-                        alpha = 0.28f + Random.nextFloat() * 0.52f,
+                        vx = Random.nextFloat() * 18f - 9f,
+                        vy = (26f + Random.nextFloat() * 42f) * dp,
+                        size = (2.6f + Random.nextFloat() * 4.2f) * dp,
+                        alpha = 0.45f + Random.nextFloat() * 0.48f,
                         phase = Random.nextFloat() * (2f * PI.toFloat()),
                         rot = 0f, vrot = 0f,
-                        color = if (isLightBg) Color.parseColor("#64748B") else Color.WHITE
+                        color = if (isLightBg) Color.parseColor("#3B82F6") else Color.WHITE
                     )
                 )
                 "bubbles" -> particles.add(
                     Particle(
                         x, y,
-                        vx = Random.nextFloat() * 10f - 5f,
-                        vy = -(18f + Random.nextFloat() * 28f) * dp,
-                        size = (6f + Random.nextFloat() * 14f) * dp,
-                        alpha = 0.14f + Random.nextFloat() * 0.22f,
+                        vx = Random.nextFloat() * 12f - 6f,
+                        vy = -(22f + Random.nextFloat() * 32f) * dp,
+                        size = (8f + Random.nextFloat() * 16f) * dp,
+                        alpha = 0.34f + Random.nextFloat() * 0.34f,
                         phase = Random.nextFloat() * (2f * PI.toFloat()),
                         rot = 0f, vrot = 0f,
                         color = bubbleColors[i % bubbleColors.size]
@@ -175,50 +199,50 @@ class SeasonalEffectView @JvmOverloads constructor(
                 "autumn" -> particles.add(
                     Particle(
                         x, y,
-                        vx = (12f + Random.nextFloat() * 20f) * dp,
-                        vy = (26f + Random.nextFloat() * 28f) * dp,
-                        size = (5f + Random.nextFloat() * 5f) * dp,
-                        alpha = 0.35f + Random.nextFloat() * 0.42f,
+                        vx = (14f + Random.nextFloat() * 22f) * dp,
+                        vy = (28f + Random.nextFloat() * 32f) * dp,
+                        size = (6f + Random.nextFloat() * 5.5f) * dp,
+                        alpha = 0.55f + Random.nextFloat() * 0.35f,
                         phase = Random.nextFloat() * (2f * PI.toFloat()),
                         rot = Random.nextFloat() * 360f,
-                        vrot = (Random.nextFloat() * 60f - 30f),
+                        vrot = (Random.nextFloat() * 75f - 37.5f),
                         color = autumnColors[i % autumnColors.size]
                     )
                 )
                 "petals" -> particles.add(
                     Particle(
                         x, y,
-                        vx = (10f + Random.nextFloat() * 14f) * dp,
-                        vy = (20f + Random.nextFloat() * 24f) * dp,
-                        size = (4.2f + Random.nextFloat() * 3.8f) * dp,
-                        alpha = 0.38f + Random.nextFloat() * 0.38f,
+                        vx = (10f + Random.nextFloat() * 16f) * dp,
+                        vy = (22f + Random.nextFloat() * 28f) * dp,
+                        size = (5f + Random.nextFloat() * 4.5f) * dp,
+                        alpha = 0.52f + Random.nextFloat() * 0.35f,
                         phase = Random.nextFloat() * (2f * PI.toFloat()),
                         rot = Random.nextFloat() * 360f,
-                        vrot = (Random.nextFloat() * 80f - 40f),
+                        vrot = (Random.nextFloat() * 85f - 42.5f),
                         color = petalColors[i % petalColors.size]
                     )
                 )
                 "rain" -> particles.add(
                     Particle(
                         x, y,
-                        vx = -48f * dp,
-                        vy = (320f + Random.nextFloat() * 210f) * dp,
-                        size = (11f + Random.nextFloat() * 12f) * dp,
-                        alpha = 0.16f + Random.nextFloat() * 0.22f,
+                        vx = -52f * dp,
+                        vy = (350f + Random.nextFloat() * 220f) * dp,
+                        size = (13f + Random.nextFloat() * 14f) * dp,
+                        alpha = 0.32f + Random.nextFloat() * 0.32f,
                         phase = 0f, rot = 0f, vrot = 0f,
-                        color = if (isLightBg) Color.parseColor("#334155") else Color.parseColor("#CBD5E1")
+                        color = if (isLightBg) Color.parseColor("#475569") else Color.parseColor("#E2E8F0")
                     )
                 )
                 "fireflies" -> particles.add(
                     Particle(
                         x, y,
-                        vx = (Random.nextFloat() * 16f - 8f) * dp,
-                        vy = (Random.nextFloat() * 14f - 7f) * dp,
-                        size = (2.2f + Random.nextFloat() * 2.6f) * dp,
-                        alpha = 0.25f + Random.nextFloat() * 0.65f,
+                        vx = (Random.nextFloat() * 18f - 9f) * dp,
+                        vy = (Random.nextFloat() * 16f - 8f) * dp,
+                        size = (2.6f + Random.nextFloat() * 3.0f) * dp,
+                        alpha = 0.42f + Random.nextFloat() * 0.55f,
                         phase = Random.nextFloat() * (2f * PI.toFloat()),
                         rot = 0f, vrot = 0f,
-                        color = if (i % 3 == 0) Color.parseColor("#D71921") else Color.parseColor("#FDE047")
+                        color = if (i % 3 == 0) Color.parseColor("#FF2E54") else Color.parseColor("#FDE047")
                     )
                 )
             }
@@ -226,49 +250,63 @@ class SeasonalEffectView @JvmOverloads constructor(
     }
 
     override fun doFrame(frameTimeNanos: Long) {
-        if (!running || widthF <= 10f || heightF <= 10f) return
+        frameScheduled = false
+        if (!wantAnim || effectId == "off") return
+
+        if (widthF <= 10f && width > 10) widthF = width.toFloat()
+        if (heightF <= 10f && height > 10) heightF = height.toFloat()
+        if (widthF > 10f && heightF > 10f && particles.isEmpty()) {
+            seedParticles()
+        }
+
         val dt = if (lastFrameNs == 0L) 0.016f else ((frameTimeNanos - lastFrameNs) / 1_000_000_000f).coerceIn(0.004f, 0.05f)
         lastFrameNs = frameTimeNanos
 
-        for (p in particles) {
-            p.phase += dt * 1.9f
-            when (effectId) {
-                "snow" -> {
-                    p.x += (p.vx + sin(p.phase) * 14f) * dt
-                    p.y += p.vy * dt
-                    if (p.y > heightF + 20f) { p.y = -15f; p.x = Random.nextFloat() * widthF }
-                    if (p.x > widthF + 20f) p.x = -10f else if (p.x < -20f) p.x = widthF + 10f
-                }
-                "bubbles" -> {
-                    p.x += sin(p.phase) * 18f * dt
-                    p.y += p.vy * dt
-                    if (p.y < -p.size * 2f) { p.y = heightF + p.size * 2f; p.x = Random.nextFloat() * widthF }
-                }
-                "autumn", "petals" -> {
-                    p.x += (p.vx + sin(p.phase) * 26f) * dt
-                    p.y += p.vy * dt
-                    p.rot += p.vrot * dt
-                    if (p.y > heightF + 25f) { p.y = -20f; p.x = Random.nextFloat() * widthF }
-                    if (p.x > widthF + 25f) p.x = -15f
-                }
-                "rain" -> {
-                    p.x += p.vx * dt
-                    p.y += p.vy * dt
-                    if (p.y > heightF + 24f || p.x < -24f) {
-                        p.y = -Random.nextFloat() * 60f
-                        p.x = Random.nextFloat() * (widthF + 90f)
+        if (widthF > 10f && heightF > 10f) {
+            for (p in particles) {
+                p.phase += dt * 1.9f
+                when (effectId) {
+                    "snow" -> {
+                        p.x += (p.vx + sin(p.phase) * 16f) * dt
+                        p.y += p.vy * dt
+                        if (p.y > heightF + 20f) { p.y = -15f; p.x = Random.nextFloat() * widthF }
+                        if (p.x > widthF + 20f) p.x = -10f else if (p.x < -20f) p.x = widthF + 10f
+                    }
+                    "bubbles" -> {
+                        p.x += sin(p.phase) * 20f * dt
+                        p.y += p.vy * dt
+                        if (p.y < -p.size * 2f) { p.y = heightF + p.size * 2f; p.x = Random.nextFloat() * widthF }
+                    }
+                    "autumn", "petals" -> {
+                        p.x += (p.vx + sin(p.phase) * 26f) * dt
+                        p.y += p.vy * dt
+                        p.rot += p.vrot * dt
+                        if (p.y > heightF + 25f) { p.y = -20f; p.x = Random.nextFloat() * widthF }
+                        if (p.x > widthF + 25f) p.x = -15f
+                    }
+                    "rain" -> {
+                        p.x += p.vx * dt
+                        p.y += p.vy * dt
+                        if (p.y > heightF + 24f || p.x < -24f) {
+                            p.y = -Random.nextFloat() * 60f
+                            p.x = Random.nextFloat() * (widthF + 90f)
+                        }
+                    }
+                    "fireflies" -> {
+                        p.x += (p.vx + cos(p.phase) * 11f) * dt
+                        p.y += (p.vy + sin(p.phase * 1.3f) * 11f) * dt
+                        if (p.x < 0f) p.x = widthF else if (p.x > widthF) p.x = 0f
+                        if (p.y < 0f) p.y = heightF else if (p.y > heightF) p.y = 0f
                     }
                 }
-                "fireflies" -> {
-                    p.x += (p.vx + cos(p.phase) * 10f) * dt
-                    p.y += (p.vy + sin(p.phase * 1.3f) * 10f) * dt
-                    if (p.x < 0f) p.x = widthF else if (p.x > widthF) p.x = 0f
-                    if (p.y < 0f) p.y = heightF else if (p.y > heightF) p.y = 0f
-                }
             }
+            invalidate()
         }
-        invalidate()
-        Choreographer.getInstance().postFrameCallback(this)
+
+        if (wantAnim && isAttachedToWindow && windowVisibility == VISIBLE) {
+            frameScheduled = true
+            Choreographer.getInstance().postFrameCallback(this)
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -278,20 +316,22 @@ class SeasonalEffectView @JvmOverloads constructor(
             when (effectId) {
                 "snow" -> {
                     paint.color = p.color
-                    paint.alpha = (p.alpha * 255).toInt().coerceIn(20, 220)
+                    paint.alpha = (p.alpha * 85).toInt().coerceIn(18, 85)
+                    canvas.drawCircle(p.x, p.y, p.size * 1.8f, paint)
+                    paint.alpha = (p.alpha * 255).toInt().coerceIn(60, 235)
                     canvas.drawCircle(p.x, p.y, p.size, paint)
                 }
                 "bubbles" -> {
                     paint.color = p.color
-                    paint.alpha = (p.alpha * 95).toInt().coerceIn(10, 60)
+                    paint.alpha = (p.alpha * 115).toInt().coerceIn(22, 85)
                     canvas.drawCircle(p.x, p.y, p.size, paint)
                     strokePaint.color = p.color
-                    strokePaint.strokeWidth = 1.2f * dp
-                    strokePaint.alpha = (p.alpha * 240).toInt().coerceIn(24, 150)
+                    strokePaint.strokeWidth = 1.4f * dp
+                    strokePaint.alpha = (p.alpha * 255).toInt().coerceIn(55, 200)
                     canvas.drawCircle(p.x, p.y, p.size, strokePaint)
                     paint.color = Color.WHITE
-                    paint.alpha = (p.alpha * 210).toInt().coerceIn(20, 120)
-                    canvas.drawCircle(p.x - p.size * 0.32f, p.y - p.size * 0.32f, p.size * 0.2f, paint)
+                    paint.alpha = (p.alpha * 235).toInt().coerceIn(45, 195)
+                    canvas.drawCircle(p.x - p.size * 0.34f, p.y - p.size * 0.34f, p.size * 0.22f, paint)
                 }
                 "autumn", "petals" -> {
                     canvas.save()
@@ -299,26 +339,26 @@ class SeasonalEffectView @JvmOverloads constructor(
                     canvas.rotate(p.rot)
                     path.reset()
                     path.moveTo(0f, -p.size)
-                    path.quadTo(p.size * 0.85f, 0f, 0f, p.size)
-                    path.quadTo(-p.size * 0.85f, 0f, 0f, -p.size)
+                    path.quadTo(p.size * 0.88f, 0f, 0f, p.size)
+                    path.quadTo(-p.size * 0.88f, 0f, 0f, -p.size)
                     path.close()
                     paint.color = p.color
-                    paint.alpha = (p.alpha * 235).toInt().coerceIn(30, 200)
+                    paint.alpha = (p.alpha * 245).toInt().coerceIn(60, 220)
                     canvas.drawPath(path, paint)
                     canvas.restore()
                 }
                 "rain" -> {
                     strokePaint.color = p.color
-                    strokePaint.strokeWidth = 1.35f * dp
-                    strokePaint.alpha = (p.alpha * 255).toInt().coerceIn(20, 120)
-                    canvas.drawLine(p.x, p.y, p.x - p.size * 0.22f, p.y + p.size, strokePaint)
+                    strokePaint.strokeWidth = 1.5f * dp
+                    strokePaint.alpha = (p.alpha * 255).toInt().coerceIn(45, 175)
+                    canvas.drawLine(p.x, p.y, p.x - p.size * 0.24f, p.y + p.size, strokePaint)
                 }
                 "fireflies" -> {
                     val twinkle = (0.35f + 0.65f * ((sin(p.phase * 2.1f) + 1f) * 0.5f))
                     paint.color = p.color
-                    paint.alpha = (p.alpha * twinkle * 75).toInt().coerceIn(10, 80)
-                    canvas.drawCircle(p.x, p.y, p.size * 2.7f, paint)
-                    paint.alpha = (p.alpha * twinkle * 240).toInt().coerceIn(30, 240)
+                    paint.alpha = (p.alpha * twinkle * 95).toInt().coerceIn(18, 95)
+                    canvas.drawCircle(p.x, p.y, p.size * 3.0f, paint)
+                    paint.alpha = (p.alpha * twinkle * 255).toInt().coerceIn(50, 250)
                     canvas.drawCircle(p.x, p.y, p.size, paint)
                 }
             }

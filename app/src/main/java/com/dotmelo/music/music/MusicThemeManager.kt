@@ -125,12 +125,14 @@ object MusicThemeManager {
     )
 
     val nowPlayingStyles = listOf(
+        "liquid_glass" to "Liquid Glass Immersive",
         "nothing_dots" to "Nothing Dot Console",
-        "material_you" to "Material You",
+        "material_you" to "Material 3 Expressive",
         "vinyl_studio" to "Studio Turntable",
-        "ember_glass" to "Ember Frosted",
-        "violet_halo" to "Violet Halo",
-        "lime_volt" to "Lime Studio"
+        "ember_glass" to "Cinema Full-Bleed",
+        "minimal_slate" to "Minimal Zen",
+        "violet_halo" to "Halo Orbit",
+        "lime_volt" to "Volt Studio"
     )
 
     val themes: List<MusicTheme> = listOf(
@@ -978,6 +980,26 @@ object MusicThemeManager {
         if (theme.isNothingMono) {
             return GradientDrawable().apply { setColor(theme.bgTopColor) }
         }
+        if (theme.isGlass) {
+            return GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                if (theme.isLight) {
+                    intArrayOf(
+                        Color.parseColor("#E6F0FF"),
+                        Color.parseColor("#F5EDFF"),
+                        Color.parseColor("#EEF6FF"),
+                        Color.parseColor("#E2ECF8")
+                    )
+                } else {
+                    intArrayOf(
+                        ColorUtils.blendARGB(theme.bgTopColor, Color.parseColor("#2563EB"), 0.24f),
+                        ColorUtils.blendARGB(theme.bgTopColor, Color.parseColor("#0B1120"), 0.65f),
+                        ColorUtils.blendARGB(theme.bgBottomColor, Color.parseColor("#7C3AED"), 0.18f),
+                        theme.bgBottomColor
+                    )
+                }
+            )
+        }
         return GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(theme.bgTopColor, theme.bgBottomColor)
@@ -987,25 +1009,30 @@ object MusicThemeManager {
     fun cardDrawable(theme: MusicTheme, radiusDp: Float, density: Float, highlighted: Boolean = false): GradientDrawable {
         if (theme.isGlass) {
             val top = if (theme.isLight) {
-                Color.parseColor("#EAFFFFFF")
+                Color.parseColor("#DCFFFFFF")
             } else {
-                ColorUtils.setAlphaComponent(ColorUtils.blendARGB(theme.elevatedColor, Color.WHITE, 0.16f), 182)
+                ColorUtils.setAlphaComponent(ColorUtils.blendARGB(theme.elevatedColor, Color.WHITE, 0.24f), 146)
+            }
+            val mid = if (theme.isLight) {
+                Color.parseColor("#A6F1F7FF")
+            } else {
+                ColorUtils.setAlphaComponent(theme.surfaceColor, 118)
             }
             val bottom = if (theme.isLight) {
-                Color.parseColor("#C2EFF5FC")
+                Color.parseColor("#C8E7F1FC")
             } else {
-                ColorUtils.setAlphaComponent(theme.surfaceColor, 152)
+                ColorUtils.setAlphaComponent(ColorUtils.blendARGB(theme.surfaceColor, Color.BLACK, 0.15f), 156)
             }
             val rim = if (highlighted) {
                 theme.accentColor
             } else if (theme.isLight) {
-                Color.parseColor("#F5FFFFFF")
+                Color.parseColor("#F8FFFFFF")
             } else {
-                Color.parseColor("#6AFFFFFF")
+                Color.parseColor("#78FFFFFF")
             }
-            return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
+            return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, mid, bottom)).apply {
                 cornerRadius = radiusDp * density
-                setStroke(((if (highlighted) 1.6f else 1.2f) * density).toInt().coerceAtLeast(1), rim)
+                setStroke(((if (highlighted) 1.7f else 1.25f) * density).toInt().coerceAtLeast(1), rim)
             }
         }
 

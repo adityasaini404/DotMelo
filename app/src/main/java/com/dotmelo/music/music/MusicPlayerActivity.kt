@@ -351,6 +351,39 @@ class MusicPlayerActivity : AppCompatActivity() {
                     height = (260 * dp).toInt()
                 }
             }
+            "liquid_glass" -> {
+                binding.mpArtCard.radius = 28f * dp
+                binding.mpArtCard.strokeWidth = (1.5f * dp).toInt().coerceAtLeast(1)
+                binding.mpArtCard.rotation = 0f
+                binding.mpArtCard.translationX = 0f
+                binding.mpArtCard.translationY = 0f
+                binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
+                    width = (284 * dp).toInt()
+                    height = (284 * dp).toInt()
+                }
+            }
+            "minimal_slate" -> {
+                binding.mpArtCard.radius = 12f * dp
+                binding.mpArtCard.strokeWidth = (1f * dp).toInt().coerceAtLeast(1)
+                binding.mpArtCard.rotation = 0f
+                binding.mpArtCard.translationX = 0f
+                binding.mpArtCard.translationY = 0f
+                binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
+                    width = (256 * dp).toInt()
+                    height = (256 * dp).toInt()
+                }
+            }
+            "material_you" -> {
+                binding.mpArtCard.radius = 30f * dp
+                binding.mpArtCard.strokeWidth = (2.0f * dp).toInt()
+                binding.mpArtCard.rotation = 0f
+                binding.mpArtCard.translationX = 0f
+                binding.mpArtCard.translationY = 0f
+                binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
+                    width = (274 * dp).toInt()
+                    height = (274 * dp).toInt()
+                }
+            }
             else -> { // "ember_glass"
                 binding.mpArtCard.radius = 26f * dp
                 binding.mpArtCard.strokeWidth = (1.6f * dp).toInt()
@@ -438,13 +471,38 @@ class MusicPlayerActivity : AppCompatActivity() {
             isAppearanceLightNavigationBars = lightBars
         }
         val dp = resources.displayMetrics.density
-        val isFullBleed = (playerStyle == "ember_glass" || theme.isGlass || stageMode == StageMode.LYRICS) && !theme.isNothingMono
+        val isFullBleed = (playerStyle == "ember_glass" || playerStyle == "liquid_glass" || theme.isGlass || stageMode == StageMode.LYRICS) && !theme.isNothingMono
         val isVinylStudio = playerStyle == "vinyl_studio" && !isVideoActive
-        val isNothingDots = theme.isNothingMono || playerStyle == "nothing_dots"
-        val isMaterial = theme.uiArchitecture == "material_you" && !isVideoActive
+        val isNothingDots = (theme.isNothingMono || playerStyle == "nothing_dots") && playerStyle != "liquid_glass"
+        val isMinimalSlate = playerStyle == "minimal_slate" && !isVideoActive
+        val isLiquidStyle = playerStyle == "liquid_glass" || theme.isGlass
+        val isMaterial = (theme.uiArchitecture == "material_you" || playerStyle == "material_you") && !isVideoActive
         val isLimeVolt = playerStyle == "lime_volt"
         val primaryInk = if (isVideoActive || isLyricsDarkScrim) Color.WHITE else theme.primaryTextColor
         val mutedInk = if (isVideoActive || isLyricsDarkScrim) Color.parseColor("#CBD5E1") else theme.mutedTextColor
+        binding.mpSeasonalOverlay.setEffect(
+            MusicThemeManager.getSeasonalEffect(this),
+            !isVideoActive && !isLyricsDarkScrim && theme.isLight
+        )
+        binding.mpQueueContainer.background = when {
+            stageMode != StageMode.QUEUE -> null
+            isLiquidStyle -> GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    if (theme.isLight) Color.parseColor("#D8FFFFFF") else Color.parseColor("#A8121826"),
+                    if (theme.isLight) Color.parseColor("#B8EAF2FC") else Color.parseColor("#C40B101B")
+                )
+            ).apply {
+                cornerRadius = 24f * dp
+                setStroke((1.2f * dp).toInt().coerceAtLeast(1), if (theme.isLight) Color.WHITE else Color.parseColor("#58FFFFFF"))
+            }
+            else -> MusicThemeManager.cardDrawable(theme, 22f, dp)
+        }
+        if (stageMode == StageMode.QUEUE) {
+            binding.mpQueueContainer.setPadding((14 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+        } else {
+            binding.mpQueueContainer.setPadding(0, 0, 0, 0)
+        }
 
         val cTop = dynamicAccentTop ?: ColorUtils.blendARGB(theme.bgTopColor, theme.accentColor, if (theme.isLight) 0.14f else 0.44f)
         val cMid = dynamicAccentMid ?: ColorUtils.blendARGB(theme.bgBottomColor, theme.accentEndColor, if (theme.isLight) 0.08f else 0.24f)
@@ -759,9 +817,9 @@ class MusicPlayerActivity : AppCompatActivity() {
         }
         binding.mpSeekBar.seekStyle = when {
             isNothingDots -> "nothing_dots"
-            playerStyle == "ember_glass" -> "apple_bar"
-            isVinylStudio -> "m3_wavy"
-            playerStyle == "violet_halo" || isLimeVolt || theme.uiArchitecture == "material_you" -> "m3_wavy"
+            playerStyle == "ember_glass" || isMinimalSlate -> "apple_bar"
+            isVinylStudio || isLiquidStyle -> "m3_wavy"
+            playerStyle == "violet_halo" || isLimeVolt || isMaterial -> "m3_wavy"
             else -> MusicThemeManager.getSeekBarStyle(this)
         }
         binding.mpBottomActionsBar.background = null
@@ -2049,7 +2107,7 @@ class MusicPlayerActivity : AppCompatActivity() {
             dialog.dismiss()
             DotWaveDialogs.showPlatformShareDialog(this)
         })
-        actions.add("✦ Vertical Music Flow Reels" to {
+        actions.add("✦ DotPulse Vertical Stage" to {
             dialog.dismiss()
             stopBgVideo()
             MusicFlowActivity.launch(this, stNow.queue, stNow.currentIndex)
@@ -2153,6 +2211,13 @@ class MusicPlayerActivity : AppCompatActivity() {
             },
             "Sleep Timer" to { dialog.dismiss(); showSleepTimerDialog() }
         ))
+        val maxSheetH = (resources.displayMetrics.heightPixels * 0.62f).toInt()
+        val scrollWrap = androidx.core.widget.NestedScrollView(this).apply {
+            isNestedScrollingEnabled = true
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxSheetH)
+        }
         val groupCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = MusicThemeManager.cardDrawable(theme, 20f, dp)
@@ -2176,12 +2241,19 @@ class MusicPlayerActivity : AppCompatActivity() {
                 })
             }
         }
-        root.addView(groupCard)
+        scrollWrap.addView(groupCard)
+        root.addView(scrollWrap)
 
         dialog.setContentView(root)
         dialog.setOnShowListener {
-            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+                sheet.setBackgroundColor(Color.TRANSPARENT)
+                runCatching {
+                    val beh = com.google.android.material.bottomsheet.BottomSheetBehavior.from(sheet)
+                    beh.skipCollapsed = true
+                    beh.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
         }
         dialog.show()
     }
@@ -2249,14 +2321,12 @@ class MusicPlayerActivity : AppCompatActivity() {
                             "spotify_bold", "typewriter_mono" -> Gravity.START
                             else -> Gravity.CENTER_HORIZONTAL
                         }
+                        val onDarkLyr = onVideo || !theme.isLight || (stageMode == StageMode.LYRICS && !theme.isNothingMono)
                         val tv = TextView(this@MusicPlayerActivity).apply {
                             text = line.text
                             setTextColor(
-                                when {
-                                    onVideo -> Color.parseColor("#99FFFFFF")
-                                    playerStyle == "vinyl_studio" -> Color.parseColor("#6B7280")
-                                    else -> ColorUtils.setAlphaComponent(theme.primaryTextColor, 120)
-                                }
+                                if (onDarkLyr) Color.parseColor("#8CFFFFFF")
+                                else ColorUtils.setAlphaComponent(theme.primaryTextColor, 130)
                             )
                             typeface = if (lStyle == "typewriter_mono") android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
                             textSize = if (lStyle == "spotify_bold") 20f else 18.5f

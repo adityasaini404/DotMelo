@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   'use strict';
 
   /* =========================================================================
@@ -180,7 +180,7 @@
       : chosen;
     document.documentElement.setAttribute('data-theme', resolved);
     const tb = $('themeBtn');
-    if (tb) tb.textContent = resolved === 'light' ? 'â˜¾' : 'â˜€';
+    if (tb) tb.textContent = (resolved === 'light' || resolved === 'glass-light') ? '☾' : '☀';
     const sel = $('setAppearanceSelect');
     if (sel && sel.value !== chosen) sel.value = chosen;
   }
@@ -203,9 +203,9 @@
       gDot.style.background = guest.color || hashColor(guest.name);
     }
     if (gLbl) gLbl.textContent = guest.name;
-    if (sSub) sSub.textContent = `${guest.name} â€¢ ID #${guest.sessionId.slice(0, 4)}`;
+    if (sSub) sSub.textContent = `${guest.name} • ID #${guest.sessionId.slice(0, 4)}`;
     if (nInp && !nInp.value.trim()) nInp.value = guest.customized ? guest.name : '';
-    if (greet) greet.textContent = `DOTMELO WEB BETA â€¢ ${guest.name.toUpperCase()}`;
+    if (greet) greet.textContent = `DOTMELO WEB BETA • ${guest.name.toUpperCase()}`;
   }
 
   function bindSettingsStudio() {
@@ -297,7 +297,7 @@
     });
 
     $('setAboutRow')?.addEventListener('click', () => {
-      toast('DotMelo v1.3 â€¢ Open-Source GPL-3.0 â€¢ MQTT Cross-Device Party');
+      toast('DotMelo v1.3 • Open-Source GPL-3.0 • MQTT Cross-Device Party');
     });
   }
 
@@ -325,7 +325,7 @@
     if (codeWrap) codeWrap.classList.toggle('hidden', opts.mode !== 'join');
     if (codeInp) codeInp.value = opts.prefillCode || '';
     if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
-    if (confirmBtn) confirmBtn.textContent = opts.confirmLabel || 'Continue â†’';
+    if (confirmBtn) confirmBtn.textContent = opts.confirmLabel || 'Continue →';
 
     if (palette) {
       palette.innerHTML = AVATAR_COLORS.map((hex) => `
@@ -617,7 +617,7 @@
             }, 24000);
           }
         } else if (type === 9) {
-          // SUBACK â€” broker subscription active, safe to announce presence & request history
+          // SUBACK — broker subscription active, safe to announce presence & request history
           if (this.connected) this.onStateChange();
         } else if (type === 3) {
           // PUBLISH
@@ -1073,7 +1073,7 @@
       if (ev.type === 'reaction' && !isSelf) {
         if (ev.id && this.seenIds.has(ev.id)) return;
         if (ev.id) this.seenIds.add(ev.id);
-        this.appendSystem(`${ev.sender || 'Guest'} reacted ${ev.kind || 'ðŸ”¥'}`);
+        this.appendSystem(`${ev.sender || 'Guest'} reacted ${ev.kind || '🔥'}`);
         return;
       }
 
@@ -1176,7 +1176,7 @@
       const badge = $('partyStatusBadge');
       const rtt = $('pSyncRttPill');
       if (badge) {
-        badge.textContent = !hasRoom ? 'OFFLINE' : (count > 0 ? `LIVE â€¢ ${count}x MQTT` : 'RECONNECTING...');
+        badge.textContent = !hasRoom ? 'OFFLINE' : (count > 0 ? `LIVE • ${count}x MQTT` : 'RECONNECTING...');
       }
       if (rtt) {
         rtt.classList.toggle('hidden', !hasRoom);
@@ -1193,7 +1193,7 @@
       const count = this.code ? Math.max(1, list.length) : 0;
 
       if ($('partyMembersText')) {
-        $('partyMembersText').textContent = `${count} listening â€¢ You: ${guest.name}`;
+        $('partyMembersText').textContent = `${count} listening • You: ${guest.name}`;
       }
       const sb = $('sidePartyBadge');
       const mb = $('mobilePartyBadge');
@@ -1204,7 +1204,7 @@
       if (strip) {
         strip.innerHTML = list.map((p) => {
           const youTag = p.sessionId === guest.sessionId ? ' (You)' : '';
-          const hostTag = p.isHost ? ' â˜…' : '';
+          const hostTag = p.isHost ? ' ★' : '';
           return `<span class="participant-chip ${p.isHost ? 'host' : ''}">${escapeHtml(labelOf(p) + youTag + hostTag)}</span>`;
         }).join('');
       }
@@ -1227,17 +1227,17 @@
         let statusGlyph = '';
         let statusClass = '';
         if (mine) {
-          if (m.deliveryState === 'failed') { statusGlyph = ' âš  Tap Retry'; statusClass = 'failed'; }
-          else if (m.deliveryState === 'delivered') { statusGlyph = ' âœ“âœ“'; statusClass = 'delivered'; }
-          else if (m.deliveryState === 'sending') { statusGlyph = ' â³'; }
-          else { statusGlyph = ' âœ“'; }
+          if (m.deliveryState === 'failed') { statusGlyph = ' ⚠ Tap Retry'; statusClass = 'failed'; }
+          else if (m.deliveryState === 'delivered') { statusGlyph = ' ✓✓'; statusClass = 'delivered'; }
+          else if (m.deliveryState === 'sending') { statusGlyph = ' ⏳'; }
+          else { statusGlyph = ' ✓'; }
         }
         const replyHtml = m.rt ? `<div class="chat-reply-quote"><strong>${escapeHtml(m.rs || 'Reply')}</strong>${escapeHtml(m.rt)}</div>` : '';
         const songHtml = m.track ? `
           <div class="chat-song-card" style="margin-top:6px;">
-            <strong style="font-size:0.82rem;">â™ª ${escapeHtml(m.track.title)}</strong>
+            <strong style="font-size:0.82rem;">♪ ${escapeHtml(m.track.title)}</strong>
             <span style="font-size:0.72rem;color:var(--muted);">${escapeHtml(m.track.artist)}</span>
-            <button class="btn primary" data-chat-play-id="${escapeHtml(m.track.id)}" style="padding:4px 10px;font-size:0.72rem;" type="button">â–¶ Suggest / Play</button>
+            <button class="btn primary" data-chat-play-id="${escapeHtml(m.track.id)}" style="padding:4px 10px;font-size:0.72rem;" type="button">▶ Suggest / Play</button>
           </div>` : '';
 
         return `
@@ -1291,7 +1291,7 @@
       if ($('pPlayerTitle')) $('pPlayerTitle').textContent = t?.title || 'Room Ready';
       if ($('pPlayerArtist')) $('pPlayerArtist').textContent = t?.artist || 'Waiting for music...';
       if ($('pPlayerStatus')) $('pPlayerStatus').textContent = state.isPlaying ? 'NOW PLAYING' : 'PAUSED';
-      if ($('pPlayBtn')) $('pPlayBtn').textContent = state.isPlaying ? 'â¸ Pause' : 'â–¶ Play';
+      if ($('pPlayBtn')) $('pPlayBtn').textContent = state.isPlaying ? '⏸ Pause' : '▶ Play';
     },
 
     renderQueue() {
@@ -1306,7 +1306,7 @@
         <div class="pending-item">
           <img src="${escapeHtml(t.imageUrl || 'icon.png')}" width="40" height="40" style="border-radius:8px;object-fit:cover;" alt="" />
           <div class="pending-item-meta">
-            <strong>${i === state.queueIndex ? 'â–¶ ' : ''}${escapeHtml(t.title)}</strong>
+            <strong>${i === state.queueIndex ? '▶ ' : ''}${escapeHtml(t.title)}</strong>
             <span>${escapeHtml(t.artist)}</span>
           </div>
           ${this.isHost ? `<button class="btn" data-q-play="${i}" type="button">Play</button>` : ''}
@@ -1356,7 +1356,7 @@
     showHostAlert(req) {
       if (!req || !this.isHost) return;
       const b = $('pHostAlertBanner');
-      if ($('pHostAlertText')) $('pHostAlertText').textContent = `ðŸŽµ ${req.sender}: ${req.track.title}`;
+      if ($('pHostAlertText')) $('pHostAlertText').textContent = `🎵 ${req.sender}: ${req.track.title}`;
       b?.classList.remove('hidden');
     }
   };
@@ -1483,7 +1483,7 @@
     const cache = loadJson(LS.CACHE, {});
     const cached = cache[cacheKey];
     if (cached && Array.isArray(cached.items) && (Date.now() - cached.ts < 600000)) {
-      applyCatalogResults(cached.items, `${cached.items.length} tracks â€¢ Cached`);
+      applyCatalogResults(cached.items, `${cached.items.length} tracks • Cached`);
       return cached.items;
     }
 
@@ -1557,7 +1557,7 @@
     listEl.innerHTML = state.tracks.map((t, i) => {
       const isLiked = state.liked.some((x) => x.id === t.id);
       const isActive = state.activeTrack && state.activeTrack.id === t.id;
-      const badgeTag = t.source ? ` â€¢ ${t.source}` : '';
+      const badgeTag = t.source ? ` • ${t.source}` : '';
       return `
         <div class="track-item ${isActive ? 'active' : ''}" data-track-idx="${i}">
           <img src="${escapeHtml(t.imageUrl || 'icon.png')}" loading="lazy" alt="" />
@@ -1567,7 +1567,7 @@
           </div>
           <div class="track-actions">
             ${party.code ? `<button class="suggest-chip-btn" data-suggest-idx="${i}" type="button">+ Party</button>` : ''}
-            <button class="mini-icon-btn ${isLiked ? 'liked' : ''}" data-like-idx="${i}" type="button">${isLiked ? 'â™¥' : 'â™¡'}</button>
+            <button class="mini-icon-btn ${isLiked ? 'liked' : ''}" data-like-idx="${i}" type="button">${isLiked ? '♥' : '♡'}</button>
           </div>
         </div>`;
     }).join('');
@@ -1613,12 +1613,12 @@
       <div class="carousel-slide" data-slide-idx="${i}">
         <img src="${escapeHtml(t.imageUrl)}" loading="${i === 0 ? 'eager' : 'lazy'}" alt="${escapeHtml(t.title)}" />
         <div class="carousel-scrim"></div>
-        <span class="carousel-tag">${t.videoUrl || t.ytId ? 'HD VIDEO â€¢ FEATURED' : escapeHtml(t.source || 'FEATURED')}</span>
+        <span class="carousel-tag">${t.videoUrl || t.ytId ? 'HD VIDEO • FEATURED' : escapeHtml(t.source || 'FEATURED')}</span>
         <div class="carousel-caption">
           <strong>${escapeHtml(t.title)}</strong>
           <span>${escapeHtml(t.artist)}</span>
         </div>
-        <button class="carousel-play-fab" data-slide-play="${i}" type="button" aria-label="Play ${escapeHtml(t.title)}">â–¶</button>
+        <button class="carousel-play-fab" data-slide-play="${i}" type="button" aria-label="Play ${escapeHtml(t.title)}">▶</button>
       </div>`).join('');
 
     dotsEl.innerHTML = slides.map((_, i) => `
@@ -1650,7 +1650,7 @@
     if (!n) return;
     state.carouselIdx = ((idx % n) + n) % n;
     const trackEl = $('heroCarouselTrack');
-    if (trackEl) trackEl.style.transform = `translate3d(-${state.carouselIdx * 100}%, 0, 0)`;
+    if (trackEl) trackEl.style.transform = `translate3d(calc(10% - ${state.carouselIdx * 80}%), 0, 0)`;
     trackEl?.querySelectorAll('.carousel-slide').forEach((sl, i) => {
       sl.classList.toggle('is-active-slide', i === state.carouselIdx);
     });
@@ -1737,7 +1737,7 @@
     if (!state.activeTrack) return;
     if (!state.ytErrorFallbackTried) {
       state.ytErrorFallbackTried = true;
-      toast(`Video embed restricted (${errCode}) â€” switching to direct HD stream...`);
+      toast(`Video embed restricted (${errCode}) — switching to direct HD stream...`);
       const recovered = await tryLoadDirectVideoForTrack(state.activeTrack);
       if (recovered) return;
     }
@@ -1903,7 +1903,7 @@
     $('videoStage')?.classList.toggle('open', state.videoMode);
     $('videoMuteBtn')?.classList.toggle('hidden', !state.videoMode);
     $('videoFullscreenBtn')?.classList.toggle('hidden', !state.videoMode);
-    $('toggleVideoBtn').textContent = state.videoMode ? 'ðŸŽµ Audio Mode' : 'â–¶ Video Mode';
+    $('toggleVideoBtn').textContent = state.videoMode ? '🎵 Audio Mode' : '▶ Video Mode';
 
     if (!state.videoMode) {
       const tPos = getActiveMediaCurrentTime();
@@ -1988,13 +1988,13 @@
     if ($('dockTitle')) $('dockTitle').textContent = t.title;
     if ($('dockArtist')) $('dockArtist').textContent = t.artist;
     const isLiked = state.liked.some((x) => x.id === t.id);
-    if ($('stageLikeBtn')) $('stageLikeBtn').textContent = isLiked ? 'â™¥ Liked' : 'â™¡ Like';
+    if ($('stageLikeBtn')) $('stageLikeBtn').textContent = isLiked ? '♥ Liked' : '♡ Like';
     if ($('totTime')) $('totTime').textContent = formatTime(t.durationSec);
     if ($('mTotTime')) $('mTotTime').textContent = formatTime(t.durationSec);
   }
 
   function syncPlayButtonsUi() {
-    const lbl = state.isPlaying ? 'â¸ Pause' : 'â–¶ Play';
+    const lbl = state.isPlaying ? '⏸ Pause' : '▶ Play';
     if ($('playBtn')) $('playBtn').textContent = lbl;
     if ($('mPlayBtn')) $('mPlayBtn').textContent = lbl;
     if ($('pPlayBtn')) $('pPlayBtn').textContent = lbl;
@@ -2112,9 +2112,9 @@
     };
 
     col.innerHTML = '';
-    btn('ðŸ“¤ Share Reel...', () => { modal.classList.remove('open'); openShareModal(track); });
-    btn('ðŸ”— Copy Track Link', () => { copyText(buildShareLink(track)); toast('Link copied!', 'ok'); });
-    btn(`ðŸŽž Quality: ${settings.videoQuality.toUpperCase()} (Tap to cycle)`, () => {
+    btn('📤 Share Reel...', () => { modal.classList.remove('open'); openShareModal(track); });
+    btn('🔗 Copy Track Link', () => { copyText(buildShareLink(track)); toast('Link copied!', 'ok'); });
+    btn(`🎞 Quality: ${settings.videoQuality.toUpperCase()} (Tap to cycle)`, () => {
       const order = ['auto', '1080', '720', '480', '360'];
       settings.videoQuality = order[(order.indexOf(settings.videoQuality) + 1) % order.length];
       saveJson(LS.SETTINGS, settings);
@@ -2122,40 +2122,40 @@
       modal.classList.remove('open');
       toast(`Video Quality: ${settings.videoQuality}`);
     });
-    btn(`âš¡ Playback Speed: ${state.reelsSpeed}x`, () => {
+    btn(`⚡ Playback Speed: ${state.reelsSpeed}x`, () => {
       const sOrder = [1.0, 1.25, 1.5, 0.75];
       state.reelsSpeed = sOrder[(sOrder.indexOf(state.reelsSpeed) + 1) % sOrder.length];
       syncReelsMuteState();
       modal.classList.remove('open');
       toast(`Reel Speed: ${state.reelsSpeed}x`);
     });
-    btn(settings.reelsMuted ? 'ðŸ”Š Unmute Reels' : 'ðŸ”‡ Mute Reels', () => {
+    btn(settings.reelsMuted ? '🔊 Unmute Reels' : '🔇 Mute Reels', () => {
       settings.reelsMuted = !settings.reelsMuted;
       saveJson(LS.SETTINGS, settings);
       if ($('setReelsMuted')) $('setReelsMuted').checked = settings.reelsMuted;
       syncReelsMuteState();
       modal.classList.remove('open');
     });
-    btn(`â­ Auto-Play Next: ${settings.reelsAutoNext ? 'ON' : 'OFF'}`, () => {
+    btn(`⏭ Auto-Play Next: ${settings.reelsAutoNext ? 'ON' : 'OFF'}`, () => {
       settings.reelsAutoNext = !settings.reelsAutoNext;
       saveJson(LS.SETTINGS, settings);
       if ($('setReelsAutoNext')) $('setReelsAutoNext').checked = settings.reelsAutoNext;
       modal.classList.remove('open');
       toast(`Auto-Play Next: ${settings.reelsAutoNext ? 'ON' : 'OFF'}`);
     });
-    btn(`ðŸ” Loop Current Reel: ${state.reelsLoopCurrent ? 'ON' : 'OFF'}`, () => {
+    btn(`🔁 Loop Current Reel: ${state.reelsLoopCurrent ? 'ON' : 'OFF'}`, () => {
       state.reelsLoopCurrent = !state.reelsLoopCurrent;
       renderReelsFeed();
       modal.classList.remove('open');
       toast(`Loop Reel: ${state.reelsLoopCurrent ? 'ON' : 'OFF'}`);
     });
-    btn('ðŸŽµ Open in Full Player Stage', () => {
+    btn('🎵 Open in Full Player Stage', () => {
       modal.classList.remove('open');
       pauseAllReels();
       playTrack(track, { queue: state.reelsTracks, index: idx });
       navigate('player');
     });
-    btn('âš‘ Report / Skip Track', () => {
+    btn('⚑ Report / Skip Track', () => {
       state.reelsTracks.splice(idx, 1);
       modal.classList.remove('open');
       renderReelsFeed();
@@ -2236,7 +2236,7 @@
       : `Listen to "${targetTrack?.title || 'DotMelo'}" on DotMelo: ${url}`;
 
     if ($('shareModalTitle')) $('shareModalTitle').textContent = targetTrack ? `Share "${targetTrack.title}"` : 'Share DotMelo';
-    if ($('shareModalSub')) $('shareModalSub').textContent = party.code ? `Active Party Room ${party.code} â€¢ Choose where to share:` : 'Share link cleanly across apps or copy URL:';
+    if ($('shareModalSub')) $('shareModalSub').textContent = party.code ? `Active Party Room ${party.code} • Choose where to share:` : 'Share link cleanly across apps or copy URL:';
 
     col.innerHTML = '';
     const addShareBtn = (label, primary, handler) => {
@@ -2250,26 +2250,26 @@
     };
 
     if (party.code && targetTrack) {
-      addShareBtn(`ðŸŽ‰ Send to Party Room ${party.code}`, true, () => {
+      addShareBtn(`🎉 Send to Party Room ${party.code}`, true, () => {
         party.suggestTrack(targetTrack);
         modal.classList.remove('open');
       });
     }
-    addShareBtn('ðŸ”— Copy Invite / Track Link', !party.code, async () => {
+    addShareBtn('🔗 Copy Invite / Track Link', !party.code, async () => {
       await copyText(url);
       modal.classList.remove('open');
       toast('Link copied to clipboard!', 'ok');
     });
-    addShareBtn('ðŸ’¬ Share to WhatsApp', false, () => {
+    addShareBtn('💬 Share to WhatsApp', false, () => {
       window.open(`https://wa.me/?text=${encodeURIComponent(shareMsg)}`, '_blank', 'noopener');
       modal.classList.remove('open');
     });
-    addShareBtn('âœˆ Share to Telegram', false, () => {
+    addShareBtn('✈ Share to Telegram', false, () => {
       window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(shareMsg)}`, '_blank', 'noopener');
       modal.classList.remove('open');
     });
     if (navigator.share) {
-      addShareBtn('ðŸ“± System Native Share Sheet', false, async () => {
+      addShareBtn('📱 System Native Share Sheet', false, async () => {
         try { await navigator.share({ title: 'DotMelo', text: shareMsg, url }); } catch (_) {}
         modal.classList.remove('open');
       });
@@ -2280,7 +2280,7 @@
   /* ---------- Synced Lyrics (LRCLIB) ---------- */
   async function fetchAndRenderLyrics(track) {
     state.lyricsLines = [];
-    if ($('lyricsTrackMeta')) $('lyricsTrackMeta').textContent = `${track.title} â€” ${track.artist}`;
+    if ($('lyricsTrackMeta')) $('lyricsTrackMeta').textContent = `${track.title} — ${track.artist}`;
     const box = $('lyricsBox');
     if (box) box.innerHTML = '<p class="lyric-line active">Fetching synced lyrics...</p>';
 
@@ -2294,7 +2294,7 @@
         state.lyricsLines = best.syncedLyrics.split('\n').map((ln) => {
           const m = ln.match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);
           if (!m) return null;
-          return { sec: Number(m[1]) * 60 + Number(m[2]), text: m[3].trim() || 'â™ª' };
+          return { sec: Number(m[1]) * 60 + Number(m[2]), text: m[3].trim() || '♪' };
         }).filter(Boolean);
       } else if (best?.plainLyrics) {
         state.lyricsLines = best.plainLyrics.split('\n').filter(Boolean).map((text, idx) => ({ sec: idx * 4, text }));
@@ -2339,7 +2339,7 @@
     else state.liked.unshift(track);
     saveJson(LS.LIKED, state.liked);
     if (state.activeTrack?.id === track.id && $('stageLikeBtn')) {
-      $('stageLikeBtn').textContent = idx < 0 ? 'â™¥ Liked' : 'â™¡ Like';
+      $('stageLikeBtn').textContent = idx < 0 ? '♥ Liked' : '♡ Like';
     }
     if ($('likedCount')) $('likedCount').textContent = String(state.liked.length);
     return idx < 0;
@@ -2371,7 +2371,7 @@
           <strong>${escapeHtml(t.title)}</strong>
           <span>${escapeHtml(t.artist)}</span>
         </div>
-        <button class="btn" type="button">â–¶ Play</button>
+        <button class="btn" type="button">▶ Play</button>
       </div>`).join('');
     box.querySelectorAll('[data-lib-idx]').forEach((row) => {
       row.addEventListener('click', () => {
@@ -2395,7 +2395,7 @@
         if (match?.browser_download_url) {
           card.href = match.browser_download_url;
           const sz = card.querySelector('[data-abi-size]');
-          if (sz && match.size) sz.textContent = `${(match.size / 1048576).toFixed(1)} MB â¬‡`;
+          if (sz && match.size) sz.textContent = `${(match.size / 1048576).toFixed(1)} MB ⬇`;
         }
       });
     } catch (_) {}
@@ -2487,7 +2487,7 @@
     const toggleShuf = () => { state.shuffle = !state.shuffle; toast(`Shuffle: ${state.shuffle ? 'ON' : 'OFF'}`); };
     const toggleRep = () => {
       state.repeat = !state.repeat;
-      if ($('mRepeatBtn')) $('mRepeatBtn').textContent = state.repeat ? 'ðŸ”‚ One' : 'ðŸ” Off';
+      if ($('mRepeatBtn')) $('mRepeatBtn').textContent = state.repeat ? '🔂 One' : '🔁 Off';
       toast(`Repeat: ${state.repeat ? 'One' : 'Off'}`);
     };
     const cycleVibe = () => {
@@ -2525,7 +2525,7 @@
       state.videoMuted = !state.videoMuted;
       if (state.pairedAdaptiveAudio && audioEl) audioEl.muted = state.videoMuted;
       else if ($('webVideoEl')) $('webVideoEl').muted = state.videoMuted;
-      if ($('videoMuteBtn')) $('videoMuteBtn').textContent = state.videoMuted ? 'ðŸ”‡ Unmute' : 'ðŸ”Š Mute';
+      if ($('videoMuteBtn')) $('videoMuteBtn').textContent = state.videoMuted ? '🔇 Unmute' : '🔊 Mute';
     });
     $('videoFullscreenBtn')?.addEventListener('click', () => {
       const stg = $('videoStage');
@@ -2567,7 +2567,7 @@
         renderGuestUi();
         party.connectRoom(code, true);
       } else if (!guest.customized) {
-        openGuestModal({ mode: 'host', title: 'Host Listening Party', confirmLabel: 'Start Room â†’', onConfirm: () => party.connectRoom(code, true) });
+        openGuestModal({ mode: 'host', title: 'Host Listening Party', confirmLabel: 'Start Room →', onConfirm: () => party.connectRoom(code, true) });
       } else {
         party.connectRoom(code, true);
       }
@@ -2588,7 +2588,7 @@
         mode: 'join',
         title: /^\d{4}$/.test(clean) ? `Join Party ${clean}` : 'Join Listening Party',
         prefillCode: clean,
-        confirmLabel: 'Join Room â†’',
+        confirmLabel: 'Join Room →',
         onConfirm: (_, validCode) => party.connectRoom(validCode, false)
       });
     };
@@ -2597,7 +2597,7 @@
     $('hostPartyBtn')?.addEventListener('click', startHostFlow);
     $('heroJoinBtn')?.addEventListener('click', () => startJoinFlow($('heroPartyInput')?.value));
     $('joinPartyBtn')?.addEventListener('click', () => startJoinFlow($('codeInput')?.value));
-    $('pChangeNameBtn')?.addEventListener('click', () => openGuestModal({ mode: 'rename', title: 'Edit Display Name', confirmLabel: 'Save â†’' }));
+    $('pChangeNameBtn')?.addEventListener('click', () => openGuestModal({ mode: 'rename', title: 'Edit Display Name', confirmLabel: 'Save →' }));
     $('leavePartyBtn')?.addEventListener('click', () => party.leave(false));
     $('copyInviteBtn')?.addEventListener('click', async () => {
       const url = buildShareLink();
@@ -2765,7 +2765,7 @@
         mode: 'join',
         title: `Join Party Room ${inviteCode}`,
         prefillCode: inviteCode,
-        confirmLabel: 'Join Party â†’',
+        confirmLabel: 'Join Party →',
         onConfirm: (_, validCode) => party.connectRoom(validCode, false)
       });
     }
