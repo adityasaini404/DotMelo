@@ -1,6 +1,6 @@
 {
   "maintenance": {
-    "enabled": false,
+    "enabled": true,
     "title": "DotMelo is Under Maintenance",
     "message": "We are upgrading our music servers and streaming pipeline for an even smoother experience. Please try after some hours!",
     "eta": "Expected back within a few hours",
