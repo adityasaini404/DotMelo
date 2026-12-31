@@ -1,6 +1,6 @@
 {
   "maintenance": {
-    "enabled": true,
+    "enabled": false,
     "title": "DotMelo is Under Maintenance",
     "message": "We are upgrading our music servers and streaming pipeline for an even smoother experience. Please try after some hours!",
     "eta": "Expected back within a few hours",
@@ -8,7 +8,7 @@
   },
   "pushNotification": {
     "id": "dotmelo_studio_150",
-    "enabled": false,
+    "enabled": true,
     "title": "DotMelo Studio • New Mixes Ready",
     "body": "Open DotMelo to enjoy refreshed Trending Mixes, Liquid Glass & Material 3 Expressive player themes!",
     "action": "discover",
