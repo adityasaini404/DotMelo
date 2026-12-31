@@ -1,11 +1,9 @@
 package com.dotmelo.music.music
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -27,9 +25,7 @@ import com.google.android.material.loadingindicator.LoadingIndicator
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -80,12 +76,6 @@ class PartyActivity : AppCompatActivity() {
     private var guestLikeBtn: TextView? = null
     private var userSeekingBar: Boolean = false
 
-    // Live Audio Bar Refs
-    private var audioHostToggleBtn: TextView? = null
-    private var audioJoinLeaveBtn: TextView? = null
-    private var audioMuteBtn: TextView? = null
-    private var audioStatusTv: TextView? = null
-
     // Live Request Banner (always visible if Host has unreviewed suggestions)
     private var alertBanner: LinearLayout? = null
     private var alertBannerTitle: TextView? = null
@@ -113,7 +103,6 @@ class PartyActivity : AppCompatActivity() {
     private var renderedReactionSig: String = ""
     private var renderedParticipantsSig: String = ""
     private var renderedQueueSig: String = ""
-    private var renderedLiveAudioSig: String = ""
     private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     private val senderPalette = listOf(
@@ -124,16 +113,6 @@ class PartyActivity : AppCompatActivity() {
         Color.parseColor("#D97706"),
         Color.parseColor("#0891B2")
     )
-
-    private val micPermLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            PartyRoomManager.joinLiveAudio(this)
-        } else {
-            Toast.makeText(this, "Mic permission needed for Live Audio — Text Chat remains active!", Toast.LENGTH_LONG).show()
-        }
-    }
 
     companion object {
         fun launch(context: Context) {
@@ -335,7 +314,6 @@ class PartyActivity : AppCompatActivity() {
         renderedPendingSig = ""
         renderedReactionSig = ""
         renderedQueueSig = ""
-        renderedLiveAudioSig = ""
         pendingReplyTo = null
         tabPills.clear()
         tabContainers.clear()
@@ -352,10 +330,6 @@ class PartyActivity : AppCompatActivity() {
         hostShuffleBtn = null
         hostDjOpenBtn = null
         guestLikeBtn = null
-        audioHostToggleBtn = null
-        audioJoinLeaveBtn = null
-        audioMuteBtn = null
-        audioStatusTv = null
         alertBanner = null
         alertBannerTitle = null
         alertPlayBtn = null
@@ -914,61 +888,6 @@ class PartyActivity : AppCompatActivity() {
             ctrlRow.addView(guestLikeBtn)
         }
         ctrlRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-        // Compact Live Audio Mic Controls tucked cleanly on same bar (no cramped extra card!)
-        audioStatusTv = TextView(this).apply {
-            textSize = 10f
-            setTextColor(theme.mutedTextColor)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = (5 * dp).toInt()
-            }
-        }
-        ctrlRow.addView(audioStatusTv)
-        if (st.isHost) {
-            audioHostToggleBtn = TextView(this).apply {
-                textSize = 10.5f
-                setTypeface(null, Typeface.BOLD)
-                setPadding((9 * dp).toInt(), (6 * dp).toInt(), (9 * dp).toInt(), (6 * dp).toInt())
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    marginEnd = (5 * dp).toInt()
-                }
-                setOnClickListener {
-                    MusicHaptics.confirm(it)
-                    PartyRoomManager.toggleLiveAudioAllowed(!PartyRoomManager.roomState.value.liveAudioAllowed)
-                }
-            }
-            ctrlRow.addView(audioHostToggleBtn)
-        }
-        audioMuteBtn = TextView(this).apply {
-            textSize = 10.5f
-            setTypeface(null, Typeface.BOLD)
-            setPadding((9 * dp).toInt(), (6 * dp).toInt(), (9 * dp).toInt(), (6 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = (5 * dp).toInt()
-            }
-            setOnClickListener { MusicHaptics.tick(it); PartyRoomManager.toggleLiveAudioMute() }
-        }
-        ctrlRow.addView(audioMuteBtn)
-        audioJoinLeaveBtn = TextView(this).apply {
-            textSize = 10.5f
-            setTypeface(null, Typeface.BOLD)
-            setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
-            setOnClickListener {
-                MusicHaptics.confirm(it)
-                val curSt = PartyRoomManager.roomState.value
-                if (curSt.liveAudioJoined) {
-                    PartyRoomManager.leaveLiveAudio()
-                } else {
-                    if (ContextCompat.checkSelfPermission(this@PartyActivity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    } else {
-                        PartyRoomManager.joinLiveAudio(this@PartyActivity)
-                    }
-                }
-            }
-        }
-        ctrlRow.addView(audioJoinLeaveBtn)
         playerCard.addView(ctrlRow)
         bodyHolder.addView(playerCard)
 
@@ -1562,37 +1481,6 @@ class PartyActivity : AppCompatActivity() {
             }
         } else {
             alertBanner?.visibility = View.GONE
-        }
-
-        // Live Audio Micro Strip
-        val liveSig = "${st.liveAudioAllowed}|${st.liveAudioJoined}|${st.liveAudioMuted}|${st.liveAudioPeers}|${st.liveAudioStatus}"
-        if (liveSig != renderedLiveAudioSig) {
-            renderedLiveAudioSig = liveSig
-            val canJoinAudio = PartyRoomManager.canUseLiveAudio(st)
-            audioStatusTv?.text = when {
-                st.liveAudioJoined -> "🎙️ ${st.liveAudioPeers}p"
-                canJoinAudio -> ""
-                else -> ""
-            }
-            audioHostToggleBtn?.let { hb ->
-                hb.text = if (st.liveAudioAllowed) "🎙 ON" else "🎙 OFF"
-                hb.background = if (st.liveAudioAllowed) MusicThemeManager.ctaDrawable(theme, 11f, dp)
-                else MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 11f, dp)
-                hb.setTextColor(if (st.liveAudioAllowed) MusicThemeManager.ctaTextColor(theme) else theme.primaryTextColor)
-            }
-            audioJoinLeaveBtn?.let { jb ->
-                jb.isVisible = canJoinAudio
-                jb.text = if (st.liveAudioJoined) "Leave Mic" else "🎙️ Talk"
-                jb.background = if (st.liveAudioJoined) MusicThemeManager.pillDrawable(Color.parseColor("#24EF4444"), Color.parseColor("#EF4444"), 11f, dp)
-                else MusicThemeManager.ctaDrawable(theme, 11f, dp)
-                jb.setTextColor(if (st.liveAudioJoined) Color.parseColor("#EF4444") else MusicThemeManager.ctaTextColor(theme))
-            }
-            audioMuteBtn?.let { mb ->
-                mb.isVisible = st.liveAudioJoined
-                mb.text = if (st.liveAudioMuted) "🔇" else "🎙️"
-                mb.background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 11f, dp)
-                mb.setTextColor(theme.primaryTextColor)
-            }
         }
 
         // Synced Playlist Tab

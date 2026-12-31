@@ -1,8 +1,9 @@
 package com.dotmelo.music.ui
 
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,6 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -25,12 +27,12 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.dotmelo.music.R
 import com.dotmelo.music.music.DotGridCardDrawable
-import com.dotmelo.music.music.LiquidGlassDrawable
 import com.dotmelo.music.music.MusicHaptics
 import com.dotmelo.music.music.MusicPlayerController
 import com.dotmelo.music.music.MusicThemeManager
 import com.dotmelo.music.utils.RemoteConfigAndPushManager
 import com.google.android.material.loadingindicator.LoadingIndicator
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.launch
 
 /**
@@ -97,127 +99,227 @@ class MaintenanceActivity : AppCompatActivity() {
         val root = FrameLayout(this).apply {
             background = MusicThemeManager.screenBackgroundDrawable(theme)
         }
-        val contentScroll = androidx.core.widget.NestedScrollView(this).apply {
-            isFillViewport = true
+        // Subtle ambient Material glow orbs spanning full screen background
+        val glowOrbTop = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 42 else 68),
+                    Color.TRANSPARENT
+                )
+            ).apply { shape = GradientDrawable.OVAL }
+            layoutParams = FrameLayout.LayoutParams((360 * dp).toInt(), (360 * dp).toInt(), Gravity.TOP or Gravity.END).apply {
+                topMargin = -(90 * dp).toInt()
+                marginEnd = -(90 * dp).toInt()
+            }
         }
-        val centerCol = LinearLayout(this).apply {
+        val glowOrbBottom = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(theme.accentEndColor, if (theme.isLight) 34 else 52),
+                    Color.TRANSPARENT
+                )
+            ).apply { shape = GradientDrawable.OVAL }
+            layoutParams = FrameLayout.LayoutParams((340 * dp).toInt(), (340 * dp).toInt(), Gravity.BOTTOM or Gravity.START).apply {
+                bottomMargin = -(110 * dp).toInt()
+                marginStart = -(110 * dp).toInt()
+            }
+        }
+        root.addView(glowOrbTop)
+        root.addView(glowOrbBottom)
+
+        val fullScreenPage = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding((24 * dp).toInt(), (36 * dp).toInt(), (24 * dp).toInt(), (36 * dp).toInt())
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = if (theme.isNothingMono) {
+                DotGridCardDrawable(Color.TRANSPARENT, Color.TRANSPARENT, theme.primaryTextColor, 0f, dp)
+            } else null
+            setPadding((24 * dp).toInt(), (32 * dp).toInt(), (24 * dp).toInt(), (28 * dp).toInt())
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         }
 
-        ViewCompat.setOnApplyWindowInsetsListener(centerCol) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(fullScreenPage) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding((24 * dp).toInt(), bars.top + (24 * dp).toInt(), (24 * dp).toInt(), bars.bottom + (24 * dp).toInt())
+            v.setPadding((24 * dp).toInt(), bars.top + (20 * dp).toInt(), (24 * dp).toInt(), bars.bottom + (24 * dp).toInt())
             insets
         }
 
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding((24 * dp).toInt(), (28 * dp).toInt(), (24 * dp).toInt(), (26 * dp).toInt())
-            background = when {
-                theme.isNothingMono -> DotGridCardDrawable(theme.surfaceColor, theme.accentColor, theme.primaryTextColor, 26f, dp)
-                theme.isGlass -> LiquidGlassDrawable(theme, 28f, dp, highlighted = true)
-                else -> MusicThemeManager.cardDrawable(theme, 28f, dp, highlighted = true)
-            }
+        // Top Bar with DotMelo Brand Identity
+        val topBrandRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         }
-
-        val badgeIconWrap = FrameLayout(this).apply {
-            background = MusicThemeManager.pillDrawable(
-                ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 28 else 46),
-                ColorUtils.setAlphaComponent(theme.accentColor, 165),
-                28f,
-                dp
-            )
-            layoutParams = LinearLayout.LayoutParams((76 * dp).toInt(), (76 * dp).toInt()).apply {
-                bottomMargin = (18 * dp).toInt()
-            }
-        }
-        badgeIconWrap.addView(ImageView(this).apply {
+        topBrandRow.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_dotwave_badge)
-            layoutParams = FrameLayout.LayoutParams((52 * dp).toInt(), (52 * dp).toInt(), Gravity.CENTER)
+            layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), (34 * dp).toInt()).apply {
+                marginEnd = (10 * dp).toInt()
+            }
         })
-        card.addView(badgeIconWrap)
-
-        card.addView(TextView(this).apply {
-            text = if (isPreviewMode) "MAINTENANCE PREVIEW" else "SYSTEM // MAINTENANCE"
-            textSize = 10.5f
-            letterSpacing = 0.12f
+        topBrandRow.addView(TextView(this).apply {
+            text = if (theme.isNothingMono) "DOTMELO // SYSTEM" else "DotMelo Studio"
+            textSize = 15.5f
+            typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(theme.primaryTextColor)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        topBrandRow.addView(TextView(this).apply {
+            text = if (isPreviewMode) "PREVIEW" else "UPDATING"
+            textSize = 10f
+            letterSpacing = 0.1f
             typeface = Typeface.MONOSPACE
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(MusicThemeManager.ctaTextColor(theme))
             background = MusicThemeManager.ctaDrawable(theme, 12f, dp)
-            setPadding((12 * dp).toInt(), (5 * dp).toInt(), (12 * dp).toInt(), (5 * dp).toInt())
+            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+        })
+        fullScreenPage.addView(topBrandRow)
+
+        fullScreenPage.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
         })
 
-        card.addView(TextView(this).apply {
+        // Animated Material 3 Expressive Morphing Icon + Breathing Halo Centerpiece
+        val m3Tokens = MusicThemeManager.m3Tokens(theme)
+        val centerHeroBox = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams((132 * dp).toInt(), (132 * dp).toInt()).apply {
+                bottomMargin = (22 * dp).toInt()
+            }
+        }
+        val haloPulse = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 34 else 48))
+                setStroke((1.5f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.accentColor, 145))
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        centerHeroBox.addView(haloPulse)
+
+        // Continuously Animated Material 3 Expressive LoadingIndicator
+        statusLoader = MusicThemeManager.createExpressiveLoader(this, theme, sizeDp = 96).apply {
+            isVisible = true
+            layoutParams = FrameLayout.LayoutParams((96 * dp).toInt(), (96 * dp).toInt(), Gravity.CENTER)
+        }
+        centerHeroBox.addView(statusLoader)
+
+        val centerEmblem = ImageView(this).apply {
+            setImageResource(R.drawable.ic_dotwave_badge)
+            layoutParams = FrameLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt(), Gravity.CENTER)
+        }
+        centerHeroBox.addView(centerEmblem)
+        fullScreenPage.addView(centerHeroBox)
+
+        if (!MusicThemeManager.isReducedMotion(this)) {
+            AnimatorSet().apply {
+                playTogether(
+                    ObjectAnimator.ofFloat(haloPulse, View.SCALE_X, 0.92f, 1.12f).apply {
+                        repeatMode = ObjectAnimator.REVERSE
+                        repeatCount = ObjectAnimator.INFINITE
+                        duration = 1700L
+                    },
+                    ObjectAnimator.ofFloat(haloPulse, View.SCALE_Y, 0.92f, 1.12f).apply {
+                        repeatMode = ObjectAnimator.REVERSE
+                        repeatCount = ObjectAnimator.INFINITE
+                        duration = 1700L
+                    },
+                    ObjectAnimator.ofFloat(haloPulse, View.ALPHA, 0.45f, 1f).apply {
+                        repeatMode = ObjectAnimator.REVERSE
+                        repeatCount = ObjectAnimator.INFINITE
+                        duration = 1700L
+                    },
+                    ObjectAnimator.ofFloat(centerEmblem, View.ROTATION, -6f, 6f).apply {
+                        repeatMode = ObjectAnimator.REVERSE
+                        repeatCount = ObjectAnimator.INFINITE
+                        duration = 2400L
+                        interpolator = DecelerateInterpolator()
+                    }
+                )
+                start()
+            }
+        }
+
+        fullScreenPage.addView(TextView(this).apply {
             text = titleStr
-            textSize = 22f
+            textSize = 26f
             gravity = Gravity.CENTER
             typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(theme.primaryTextColor)
-            setPadding(0, (16 * dp).toInt(), 0, (10 * dp).toInt())
+            setPadding((6 * dp).toInt(), 0, (6 * dp).toInt(), (10 * dp).toInt())
         })
 
-        card.addView(TextView(this).apply {
+        fullScreenPage.addView(TextView(this).apply {
             text = messageStr
-            textSize = 14.5f
+            textSize = 15f
             gravity = Gravity.CENTER
             setLineSpacing(5f * dp, 1f)
             setTextColor(theme.mutedTextColor)
-            setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), (18 * dp).toInt())
+            setPadding((10 * dp).toInt(), 0, (10 * dp).toInt(), (20 * dp).toInt())
         })
 
-        card.addView(TextView(this).apply {
-            text = "⏱  $etaStr"
-            textSize = 12.5f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(theme.accentColor)
-            background = MusicThemeManager.pillDrawable(
-                ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 20 else 36),
-                ColorUtils.setAlphaComponent(theme.accentColor, 130),
-                14f,
-                dp
-            )
-            setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
-        })
-
-        statusLoader = MusicThemeManager.createExpressiveLoader(this, theme, sizeDp = 40).apply {
-            isVisible = false
-            layoutParams = LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply {
-                topMargin = (16 * dp).toInt()
+        // Continuous Animated Material 3 Expressive Wavy Linear Progress Bar
+        val waveProgress = LinearProgressIndicator(this).apply {
+            isIndeterminate = true
+            trackCornerRadius = (6 * dp).toInt()
+            layoutParams = LinearLayout.LayoutParams((220 * dp).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (18 * dp).toInt()
             }
         }
-        card.addView(statusLoader)
+        MusicThemeManager.styleLinearProgress(waveProgress, theme, dp, forceWavy = true)
+        fullScreenPage.addView(waveProgress)
+
+        fullScreenPage.addView(TextView(this).apply {
+            text = "⏱  $etaStr"
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(m3Tokens.onPrimaryContainer)
+            background = MusicThemeManager.pillDrawable(
+                m3Tokens.primaryContainer,
+                ColorUtils.setAlphaComponent(theme.accentColor, 120),
+                16f,
+                dp
+            )
+            setPadding((18 * dp).toInt(), (9 * dp).toInt(), (18 * dp).toInt(), (9 * dp).toInt())
+        })
 
         statusHint = TextView(this).apply {
             text = ""
-            textSize = 12f
+            textSize = 12.5f
             gravity = Gravity.CENTER
             setTextColor(theme.mutedTextColor)
             isVisible = false
-            setPadding(0, (8 * dp).toInt(), 0, 0)
+            setPadding(0, (12 * dp).toInt(), 0, 0)
         }
-        card.addView(statusHint)
+        fullScreenPage.addView(statusHint)
+
+        fullScreenPage.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
+        })
 
         retryBtn = TextView(this).apply {
             text = if (isPreviewMode) "Close Preview" else "↻ Check Server Status"
-            textSize = 14f
+            textSize = 15f
             gravity = Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
             setTextColor(MusicThemeManager.ctaTextColor(theme))
-            background = MusicThemeManager.ctaDrawable(theme, 18f, dp)
-            setPadding((22 * dp).toInt(), (13 * dp).toInt(), (22 * dp).toInt(), (13 * dp).toInt())
+            background = MusicThemeManager.ctaDrawable(theme, 24f, dp)
+            setPadding((22 * dp).toInt(), (15 * dp).toInt(), (22 * dp).toInt(), (15 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = (20 * dp).toInt() }
+            )
             setOnClickListener {
                 MusicHaptics.confirm(it)
                 if (isPreviewMode) {
@@ -227,16 +329,21 @@ class MaintenanceActivity : AppCompatActivity() {
                 }
             }
         }
-        card.addView(retryBtn)
+        fullScreenPage.addView(retryBtn)
 
-        card.addView(TextView(this).apply {
+        fullScreenPage.addView(TextView(this).apply {
             text = "Check Releases on GitHub ↗"
-            textSize = 12.5f
+            textSize = 13f
             gravity = Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
             setTextColor(theme.primaryTextColor)
-            background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 16f, dp)
-            setPadding((18 * dp).toInt(), (11 * dp).toInt(), (18 * dp).toInt(), (11 * dp).toInt())
+            background = MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 240 else 200),
+                theme.strokeColor,
+                22f,
+                dp
+            )
+            setPadding((18 * dp).toInt(), (13 * dp).toInt(), (18 * dp).toInt(), (13 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -249,9 +356,7 @@ class MaintenanceActivity : AppCompatActivity() {
             }
         })
 
-        centerCol.addView(card)
-        contentScroll.addView(centerCol)
-        root.addView(contentScroll)
+        root.addView(fullScreenPage)
         setContentView(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -268,13 +373,11 @@ class MaintenanceActivity : AppCompatActivity() {
     private fun recheckMaintenanceStatus() {
         retryBtn.isEnabled = false
         retryBtn.alpha = 0.65f
-        statusLoader.isVisible = true
         statusHint.isVisible = true
         statusHint.text = "Checking DotMelo status..."
         lifecycleScope.launch {
             val cfg = RemoteConfigAndPushManager.checkRemoteConfig(this@MaintenanceActivity, force = true)
             if (isFinishing || isDestroyed) return@launch
-            statusLoader.isVisible = false
             retryBtn.isEnabled = true
             retryBtn.alpha = 1f
             if (cfg != null && !cfg.maintenance.enabled) {

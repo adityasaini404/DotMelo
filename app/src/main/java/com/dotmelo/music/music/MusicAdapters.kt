@@ -112,16 +112,18 @@ class MusicArtistAdapter(
         val theme = MusicThemeManager.current(ctx)
         val dp = ctx.resources.displayMetrics.density
         holder.b.artistArtCard.radius = when (theme.uiArchitecture) {
-            "nothing_dots" -> 12f * dp
-            "material_you" -> 22f * dp
-            else -> 42f * dp
+            "nothing_dots" -> 10f * dp
+            "material_you" -> 42f * dp
+            else -> 22f * dp
         }
         holder.b.artistArtCard.strokeColor = when {
             theme.isNothingMono -> Color.parseColor("#D71921")
-            theme.isGlass -> if (theme.isLight) Color.parseColor("#EEFFFFFF") else Color.parseColor("#88FFFFFF")
-            theme.uiArchitecture == "material_you" -> ColorUtils.setAlphaComponent(theme.accentColor, 175)
+            theme.isGlass -> if (theme.isLight) Color.parseColor("#EEFFFFFF") else Color.parseColor("#99FFFFFF")
+            theme.uiArchitecture == "material_you" -> theme.accentColor
             else -> theme.strokeColor
         }
+        holder.b.artistArtCard.strokeWidth = ((if (theme.uiArchitecture == "material_you" || theme.isGlass) 1.6f else 1.1f) * dp).toInt().coerceAtLeast(1)
+        holder.b.artistName.typeface = if (theme.isNothingMono) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT_BOLD
         holder.b.artistName.text = artist.name
         holder.b.artistName.setTextColor(theme.primaryTextColor)
         holder.b.artistArt.loadHdArtwork(artist.imageUrl, R.drawable.ic_nexplay_music, theme.accentColor)
@@ -159,53 +161,76 @@ class MusicHeroAdapter(
         val item = items[realPos]
         val ctx = holder.itemView.context
         val theme = MusicThemeManager.current(ctx)
+        val m3 = MusicThemeManager.m3Tokens(theme)
         val dp = ctx.resources.displayMetrics.density
 
-        holder.b.heroCard.radius = when (theme.uiArchitecture) {
-            "nothing_dots" -> 18f * dp
-            "material_you" -> 28f * dp
-            else -> 26f * dp
+        holder.b.heroCard.radius = when {
+            theme.isNothingMono -> 14f * dp
+            theme.uiArchitecture == "material_you" -> 30f * dp
+            theme.isGlass -> 26f * dp
+            else -> 24f * dp
         }
+        holder.b.heroCard.strokeWidth = ((if (theme.isGlass || theme.uiArchitecture == "material_you") 1.5f else 1.1f) * dp).toInt().coerceAtLeast(1)
         holder.b.heroCard.strokeColor = when {
-            theme.isNothingMono -> theme.strokeColor
-            theme.isGlass -> Color.parseColor("#80FFFFFF")
-            theme.uiArchitecture == "material_you" -> ColorUtils.setAlphaComponent(theme.accentColor, 120)
+            theme.isNothingMono -> ColorUtils.setAlphaComponent(Color.parseColor("#D71921"), 165)
+            theme.isGlass -> Color.parseColor("#A6FFFFFF")
+            theme.uiArchitecture == "material_you" -> ColorUtils.setAlphaComponent(theme.accentColor, 165)
             else -> ColorUtils.setAlphaComponent(theme.strokeColor, 175)
         }
+        val m3TintWash = ColorUtils.blendARGB(m3.primaryContainer, Color.parseColor("#0B0F1A"), if (theme.isLight) 0.55f else 0.35f)
         holder.b.heroScrim.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
                 Color.TRANSPARENT,
-                if (theme.uiArchitecture == "material_you") ColorUtils.setAlphaComponent(Color.parseColor("#081226"), 145) else Color.parseColor("#7A06080E"),
-                if (theme.uiArchitecture == "material_you") ColorUtils.setAlphaComponent(Color.parseColor("#081226"), 238) else Color.parseColor("#ED06080E")
+                when {
+                    theme.uiArchitecture == "material_you" -> ColorUtils.setAlphaComponent(m3TintWash, 168)
+                    theme.isGlass -> Color.parseColor("#6609101C")
+                    else -> Color.parseColor("#7A06080E")
+                },
+                when {
+                    theme.uiArchitecture == "material_you" -> ColorUtils.setAlphaComponent(m3TintWash, 245)
+                    theme.isGlass -> Color.parseColor("#DE050810")
+                    else -> Color.parseColor("#EE06080E")
+                }
             )
         )
-        holder.b.heroBadge.background = GradientDrawable().apply {
-            cornerRadius = 12f * dp
-            setColor(
-                if (theme.uiArchitecture == "material_you") ColorUtils.setAlphaComponent(theme.accentColor, 225)
-                else Color.parseColor("#8C060912")
-            )
-            setStroke((1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.accentColor, 165))
+        holder.b.heroBadge.background = when {
+            theme.isNothingMono -> MusicThemeManager.pillDrawable(Color.parseColor("#B30A0A0D"), Color.parseColor("#D71921"), 8f, dp)
+            theme.uiArchitecture == "material_you" -> MusicThemeManager.pillDrawable(m3.primaryContainer, ColorUtils.setAlphaComponent(theme.accentColor, 190), 14f, dp)
+            theme.isGlass -> MusicThemeManager.pillDrawable(Color.parseColor("#55FFFFFF"), Color.parseColor("#88FFFFFF"), 14f, dp)
+            else -> MusicThemeManager.pillDrawable(Color.parseColor("#8C060912"), ColorUtils.setAlphaComponent(theme.accentColor, 165), 12f, dp)
         }
         holder.b.heroBadge.setTextColor(
-            if (theme.uiArchitecture == "material_you") MusicThemeManager.ctaTextColor(theme) else Color.WHITE
+            if (theme.uiArchitecture == "material_you") m3.onPrimaryContainer else Color.WHITE
         )
+        holder.b.heroBadge.typeface = if (theme.isNothingMono) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT_BOLD
         holder.b.heroBadge.text = when {
-            theme.isNothingMono -> "DOTMELO • ${item.displayQualityBadge()}"
-            theme.uiArchitecture == "material_you" -> "M3 STUDIO • ${item.displayQualityBadge()}"
+            theme.isNothingMono -> "CONSOLE // ${item.displayQualityBadge()}"
+            theme.uiArchitecture == "material_you" -> "✦ M3 MIX • ${item.displayQualityBadge()}"
+            theme.isGlass -> "FROSTED • ${item.displayQualityBadge()}"
             else -> "FEATURED • ${item.displayQualityBadge()}"
         }
-        holder.b.heroDurationBadge.background = GradientDrawable().apply {
-            cornerRadius = 12f * dp
-            setColor(Color.parseColor("#80060912"))
-            setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#4DFFFFFF"))
+        holder.b.heroDurationBadge.background = when {
+            theme.isNothingMono -> MusicThemeManager.pillDrawable(Color.parseColor("#B30A0A0D"), Color.parseColor("#44FFFFFF"), 8f, dp)
+            theme.isGlass -> MusicThemeManager.pillDrawable(Color.parseColor("#40FFFFFF"), Color.parseColor("#75FFFFFF"), 14f, dp)
+            else -> MusicThemeManager.pillDrawable(Color.parseColor("#80060912"), Color.parseColor("#4DFFFFFF"), 12f, dp)
         }
         holder.b.heroDurationBadge.text = if (item.durationSec > 0) item.formattedDuration() else "HD"
+        holder.b.heroTitle.typeface = if (theme.isNothingMono) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT_BOLD
         holder.b.heroTitle.text = item.title
         holder.b.heroArtist.text = item.artist
-        holder.b.heroPlayWrap.background = MusicThemeManager.playButtonDrawable(theme, 23f, dp)
-        holder.b.heroPlayIcon.imageTintList = ColorStateList.valueOf(MusicThemeManager.playButtonIconColor(theme))
+        holder.b.heroPlayWrap.background = when {
+            theme.uiArchitecture == "material_you" -> PolygonCookieDrawable(m3.primaryContainer, strokeColor = theme.accentColor, strokeWidthPx = 1.5f * dp, sides = 12, indent = 0.08f)
+            theme.isGlass -> LiquidGlassDrawable(theme.copy(isLight = false), 24f, dp, highlighted = true)
+            else -> MusicThemeManager.playButtonDrawable(theme, 23f, dp)
+        }
+        holder.b.heroPlayIcon.imageTintList = ColorStateList.valueOf(
+            when {
+                theme.uiArchitecture == "material_you" -> m3.onPrimaryContainer
+                theme.isGlass -> Color.WHITE
+                else -> MusicThemeManager.playButtonIconColor(theme)
+            }
+        )
 
         holder.b.heroArt.loadHdArtwork(item.imageUrl, R.drawable.ic_music, theme.accentColor)
         holder.b.root.setOnClickListener {
@@ -247,13 +272,24 @@ class MusicCollectionAdapter(
         val theme = MusicThemeManager.current(ctx)
         val dp = ctx.resources.displayMetrics.density
 
-        holder.b.collectionArtCard.radius = when (theme.uiArchitecture) {
-            "nothing_dots" -> 10f * dp
-            "material_you" -> 22f * dp
+        holder.b.collectionArtCard.radius = when {
+            theme.isNothingMono -> 10f * dp
+            theme.uiArchitecture == "material_you" -> 26f * dp
+            theme.isGlass -> 22f * dp
             else -> 18f * dp
         }
-        holder.b.collectionArtCard.strokeColor = if (theme.isGlass) Color.parseColor("#66FFFFFF") else theme.strokeColor
-        holder.b.collectionPlayBadge.background = MusicThemeManager.playButtonDrawable(theme, 18f, dp)
+        holder.b.collectionArtCard.strokeWidth = ((if (theme.isGlass || theme.uiArchitecture == "material_you") 1.5f else 1f) * dp).toInt().coerceAtLeast(1)
+        holder.b.collectionArtCard.strokeColor = when {
+            theme.isGlass -> Color.parseColor("#88FFFFFF")
+            theme.uiArchitecture == "material_you" -> ColorUtils.setAlphaComponent(theme.accentColor, 145)
+            else -> theme.strokeColor
+        }
+        holder.b.collectionPlayBadge.background = when {
+            theme.uiArchitecture == "material_you" -> PolygonCookieDrawable(theme.accentColor, sides = 10, indent = 0.08f)
+            theme.isGlass -> LiquidGlassDrawable(theme.copy(isLight = false), 18f, dp, highlighted = true)
+            else -> MusicThemeManager.playButtonDrawable(theme, 18f, dp)
+        }
+        holder.b.collectionTitle.typeface = if (theme.isNothingMono) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT_BOLD
         holder.b.collectionTitle.text = item.title
         holder.b.collectionTitle.setTextColor(theme.primaryTextColor)
         holder.b.collectionSub.text = item.subtitle.ifBlank { item.type.uppercase() }

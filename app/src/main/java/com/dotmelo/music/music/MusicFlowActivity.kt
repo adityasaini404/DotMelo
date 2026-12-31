@@ -707,7 +707,7 @@ class MusicFlowActivity : AppCompatActivity() {
             it.shimmerOverlay.isVisible = true
             it.shimmerOverlay.alpha = 1f
             it.loadingPill.isVisible = true
-            it.loadingPill.text = "✦ Loading ${pick.height}p Video..."
+            it.loadingPill.text = "✦ Loading Video..."
         }
         val rpSpeed = MusicThemeManager.getReelsSpeed(this)
         rp.setPlaybackSpeed(rpSpeed)
@@ -797,7 +797,6 @@ class MusicFlowActivity : AppCompatActivity() {
         val isAutoNext = MusicThemeManager.isReelsAutoplayNext(this)
         flowTitlePill.text = when {
             !videoEnabled -> "DotPulse • Art"
-            activeQualityHeight > 0 && isAutoNext -> "DotPulse • ${activeQualityHeight}p"
             isAutoNext -> "DotPulse • Auto-Next"
             else -> "DotPulse"
         }
@@ -1707,7 +1706,7 @@ class MusicFlowActivity : AppCompatActivity() {
             root.addView(artCard)
 
             val loadingPill = TextView(parent.context).apply {
-                text = "✦ Loading HD Video..."
+                text = "✦ Loading Video..."
                 textSize = 11.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.WHITE)
@@ -1812,6 +1811,7 @@ class MusicFlowActivity : AppCompatActivity() {
                 setPadding(0, (2 * dp).toInt(), 0, (8 * dp).toInt())
             }
             val badgeTv = TextView(parent.context).apply {
+                visibility = View.GONE
                 setTextColor(Color.WHITE)
                 textSize = 10.5f
                 setTypeface(null, Typeface.BOLD)
@@ -2061,7 +2061,7 @@ class MusicFlowActivity : AppCompatActivity() {
                 MusicHaptics.tick(it)
                 ArtistProfileActivity.launchByName(root.context, tr.artist, tr.imageUrl)
             }
-            badgeTv.text = tr.displayQualityBadge()
+            badgeTv.visibility = View.GONE
             blurBg.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, currentTheme.accentColor)
             artBackdrop.visibility = View.GONE
             artImg.scaleType = ImageView.ScaleType.CENTER_CROP

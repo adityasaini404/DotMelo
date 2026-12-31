@@ -19,6 +19,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -445,6 +446,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     private fun updateDynamicHeaderLogo(theme: MusicTheme) {
         if (_binding == null) return
         val dp = resources.displayMetrics.density
+        val m3 = MusicThemeManager.m3Tokens(theme)
         binding.musicLogoWrap.isVisible = true
         binding.musicLogoWrap.isClickable = false
         binding.musicLogoWrap.isFocusable = false
@@ -452,17 +454,55 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicLogoCard.isClickable = false
         binding.musicLogoCard.isFocusable = false
         binding.musicLogoIcon.isVisible = true
-        binding.musicLogoCard.radius = when {
-            theme.isNothingMono -> 10f * dp
-            theme.uiArchitecture == "material_you" -> 18f * dp
-            else -> 13f * dp
+        when {
+            theme.uiArchitecture == "material_you" -> {
+                binding.musicLogoWrap.background = PolygonCookieDrawable(
+                    fillColor = m3.primaryContainer,
+                    strokeColor = theme.accentColor,
+                    strokeWidthPx = 1.6f * dp,
+                    sides = 12,
+                    indent = 0.08f
+                )
+                binding.musicLogoCard.radius = 20f * dp
+                binding.musicLogoCard.strokeWidth = 0
+                binding.musicLogoCard.setCardBackgroundColor(Color.TRANSPARENT)
+                binding.musicLogoCard.cardElevation = 0f
+                binding.musicLogoIcon.setImageResource(R.drawable.ic_dotwave_badge)
+                binding.musicLogoIcon.imageTintList = ColorStateList.valueOf(m3.onPrimaryContainer)
+                binding.musicLogoLiveDot.isVisible = false
+            }
+            theme.isGlass -> {
+                binding.musicLogoWrap.background = LiquidGlassDrawable(theme, 16f, dp, highlighted = true)
+                binding.musicLogoCard.radius = 14f * dp
+                binding.musicLogoCard.strokeWidth = 0
+                binding.musicLogoCard.setCardBackgroundColor(Color.TRANSPARENT)
+                binding.musicLogoCard.cardElevation = 0f
+                binding.musicLogoIcon.setImageResource(R.drawable.ic_dotwave_badge)
+                binding.musicLogoIcon.imageTintList = ColorStateList.valueOf(
+                    if (theme.isLight) Color.parseColor("#0F172A") else Color.WHITE
+                )
+                binding.musicLogoLiveDot.isVisible = true
+                binding.musicLogoLiveDot.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(theme.accentColor)
+                }
+            }
+            else -> {
+                binding.musicLogoWrap.background = null
+                binding.musicLogoCard.radius = 12f * dp
+                binding.musicLogoCard.strokeWidth = (1.3f * dp).toInt().coerceAtLeast(1)
+                binding.musicLogoCard.strokeColor = if (theme.isLight) Color.parseColor("#CBD5E1") else Color.parseColor("#D71921")
+                binding.musicLogoCard.setCardBackgroundColor(Color.parseColor("#0A0A0D"))
+                binding.musicLogoCard.cardElevation = 2f * dp
+                binding.musicLogoIcon.setImageResource(R.drawable.ic_dotwave_badge)
+                binding.musicLogoIcon.imageTintList = null
+                binding.musicLogoLiveDot.isVisible = true
+                binding.musicLogoLiveDot.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#D71921"))
+                }
+            }
         }
-        binding.musicLogoCard.strokeColor = if (theme.isLight) Color.parseColor("#CBD5E1") else theme.strokeColor
-        binding.musicLogoCard.setCardBackgroundColor(Color.parseColor("#0D0D10"))
-        // Always keep crisp brand dot-matrix badge visible (no click hijack or overlay dot)
-        binding.musicLogoIcon.setImageResource(R.drawable.ic_dotwave_badge)
-        binding.musicLogoIcon.imageTintList = null
-        binding.musicLogoLiveDot.isVisible = false
     }
 
     private fun applySectionVisibility() {
@@ -681,29 +721,52 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.btnQuickLiked.imageTintList = ColorStateList.valueOf(theme.accentColor)
         val ctaText = MusicThemeManager.ctaTextColor(theme)
         updateHeaderForSection()
-        binding.musicLogoIcon.imageTintList = null
         binding.btnLocalMp3.background = MusicThemeManager.ctaDrawable(theme, 17f, dp)
         binding.btnLocalMp3.setTextColor(ctaText)
+
+        // Differentiate Hero Carousel height & section header styling cleanly across all 3 Home themes
+        binding.musicHeroWrap.layoutParams = binding.musicHeroWrap.layoutParams.apply {
+            height = when {
+                theme.uiArchitecture == "material_you" -> (264 * dp).toInt()
+                theme.isGlass -> (250 * dp).toInt()
+                else -> (226 * dp).toInt()
+            }
+        }
+        binding.musicArtistsTitle.typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+        binding.musicArtistsTitle.text = when {
+            theme.isNothingMono -> "ARTISTS // ROSTER"
+            theme.uiArchitecture == "material_you" -> "Popular Artists"
+            else -> "Featured Artists"
+        }
+        binding.musicCollectionsTitle.typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+        binding.musicCollectionsTitle.text = when {
+            theme.isNothingMono -> "CHARTS // MATRIX"
+            theme.uiArchitecture == "material_you" -> "Curated Charts & Mixes"
+            else -> "Glass Collections"
+        }
 
         when {
             theme.uiArchitecture == "material_you" -> {
                 val m3 = MusicThemeManager.m3Tokens(theme)
                 binding.musicMixStrip.background = GradientDrawable().apply {
                     setColor(m3.primaryContainer)
-                    cornerRadius = 26f * dp
-                    setStroke((1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.accentColor, 95))
+                    cornerRadius = 28f * dp
+                    setStroke((1.5f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.accentColor, 115))
                 }
-                binding.musicMixStrip.setPadding((14 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt())
-                binding.musicQuickDialTitle.text = "EXPRESSIVE MIXES"
+                binding.musicMixStrip.setPadding((16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt())
+                binding.musicQuickDialTitle.typeface = Typeface.DEFAULT_BOLD
+                binding.musicQuickDialTitle.text = "Expressive Quick Dial"
             }
             theme.isGlass -> {
-                binding.musicMixStrip.background = LiquidGlassDrawable(theme, 24f, dp, highlighted = false)
-                binding.musicMixStrip.setPadding((14 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt())
-                binding.musicQuickDialTitle.text = "FROSTED QUICK DIAL"
+                binding.musicMixStrip.background = LiquidGlassDrawable(theme, 24f, dp, highlighted = true)
+                binding.musicMixStrip.setPadding((15 * dp).toInt(), (15 * dp).toInt(), (15 * dp).toInt(), (15 * dp).toInt())
+                binding.musicQuickDialTitle.typeface = Typeface.DEFAULT_BOLD
+                binding.musicQuickDialTitle.text = "Frosted Quick Dial"
             }
             else -> {
-                binding.musicMixStrip.background = null
-                binding.musicMixStrip.setPadding((2 * dp).toInt(), (4 * dp).toInt(), (2 * dp).toInt(), (4 * dp).toInt())
+                binding.musicMixStrip.background = MusicThemeManager.dotCardDrawable(theme, 14f, dp)
+                binding.musicMixStrip.setPadding((12 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt())
+                binding.musicQuickDialTitle.typeface = Typeface.MONOSPACE
                 binding.musicQuickDialTitle.text = "QUICK DIAL // INSTANT SPIN"
             }
         }
@@ -2768,75 +2831,6 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             MusicThemeManager.isPartyNotificationsEnabled(ctx)
         ) { MusicThemeManager.setPartyNotificationsEnabled(ctx, it) }
 
-        addSectionHeader("PUSH NOTIFICATIONS & REMOTE CONTROL", "video")
-
-        val hasNotifPerm = RemoteConfigAndPushManager.hasNotificationPermission(ctx)
-        addToggleRow(
-            "Push Notifications",
-            if (hasNotifPerm) "Receive new releases, Trending mixes & DotMelo broadcasts"
-            else "Tap to grant notification permission for releases & alerts",
-            MusicThemeManager.isPushNotificationsEnabled(ctx) && hasNotifPerm,
-            iconOverride = R.drawable.ic_notifications
-        ) { enabled ->
-            if (enabled && !RemoteConfigAndPushManager.hasNotificationPermission(ctx)) {
-                (activity as? MainActivity)?.requestPushNotificationPermission { granted ->
-                    MusicThemeManager.setPushNotificationsEnabled(ctx, granted)
-                    if (isAdded && _binding != null) setupMusicSettingsUi()
-                    Toast.makeText(
-                        ctx,
-                        if (granted) "Push Notifications enabled!" else "Allow Notifications in system settings to receive alerts",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            } else {
-                MusicThemeManager.setPushNotificationsEnabled(ctx, enabled)
-            }
-        }
-
-        addDialogRow(
-            "Send Test Push Notification",
-            "Test system notification banner & tap deep-link right now",
-            iconOverride = R.drawable.ic_notifications
-        ) {
-            val fireTest = {
-                val ok = RemoteConfigAndPushManager.sendTestPushNotification(ctx)
-                Toast.makeText(
-                    ctx,
-                    if (ok) "Test notification delivered!" else "Enable notification permission first",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-            if (RemoteConfigAndPushManager.hasNotificationPermission(ctx)) {
-                fireTest()
-            } else {
-                (activity as? MainActivity)?.requestPushNotificationPermission { granted ->
-                    if (granted) fireTest() else Toast.makeText(ctx, "Notification permission denied", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-
-        val cachedMaint = RemoteConfigAndPushManager.getCachedMaintenance(ctx)
-        addDialogRow(
-            "Maintenance Mode & Remote Gate",
-            if (cachedMaint.enabled) "ACTIVE • App locked until server re-enabled" else "Ready • Preview Under Maintenance screen or check status",
-            iconOverride = R.drawable.ic_shield
-        ) {
-            Toast.makeText(ctx, "Checking remote server config...", Toast.LENGTH_SHORT).show()
-            viewLifecycleOwner.lifecycleScope.launch {
-                val cfg = RemoteConfigAndPushManager.checkRemoteConfig(ctx, force = true)
-                if (!isAdded) return@launch
-                val status = cfg?.maintenance ?: RemoteConfigAndPushManager.getCachedMaintenance(ctx)
-                DotWaveDialogs.showConfirmDialog(
-                    ctx = ctx,
-                    title = if (status.enabled) "Maintenance Active" else "Remote Maintenance Control",
-                    message = "Remote config reads docs/app-config.json on GitHub.\n\nSet \"maintenance.enabled\": true & push when you want the app to show the Maintenance screen to users.\n\nWant to preview the Maintenance screen now?",
-                    confirmLabel = "Preview Screen"
-                ) {
-                    MaintenanceActivity.launch(ctx, status, previewMode = true)
-                }
-            }
-        }
-
         addToggleRow(
             "Private Listening Mode",
             "Pause saving songs into your Listening History",
@@ -3593,6 +3587,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         collectionAdapter.notifyDataSetChanged()
         videoAdapter.notifyDataSetChanged()
         trackAdapter.notifyDataSetChanged()
+        if (activeSection == "discover" && !inlineDetailActive && visibleTracks.isNotEmpty() && homeCategory != "videos") {
+            renderEndlessHomeShelves(visibleTracks)
+        }
     }
 
     private fun setupChips() {
@@ -4876,16 +4873,25 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             ).apply { bottomMargin = (14 * dp).toInt() }
         }
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val m3Shelves = MusicThemeManager.m3Tokens(theme)
         items.forEachIndexed { idx, tr ->
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                background = MusicThemeManager.expressiveSurfaceDrawable(
-                    theme,
-                    if (theme.uiArchitecture == "material_you") 22f else 16f,
-                    dp
-                )
+                background = when {
+                    theme.isNothingMono -> MusicThemeManager.dotCardDrawable(theme, 12f, dp)
+                    theme.isGlass -> LiquidGlassDrawable(theme, 22f, dp, highlighted = false)
+                    theme.uiArchitecture == "material_you" -> GradientDrawable().apply {
+                        setColor(m3Shelves.surfaceContainerHigh)
+                        cornerRadius = 26f * dp
+                        setStroke((1f * dp).toInt().coerceAtLeast(1), m3Shelves.outlineVariant)
+                    }
+                    else -> MusicThemeManager.expressiveSurfaceDrawable(theme, 18f, dp)
+                }
                 setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt())
-                layoutParams = LinearLayout.LayoutParams((132 * dp).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ((if (theme.uiArchitecture == "material_you") 142 else 132) * dp).toInt(),
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
                     if (idx < items.lastIndex) marginEnd = (10 * dp).toInt()
                 }
                 setOnClickListener {
@@ -4895,32 +4901,51 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                     NowPlayingSheet.show(ctx, viewLifecycleOwner)
                 }
             }
+            val artFrame = FrameLayout(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    ((if (theme.uiArchitecture == "material_you") 126 else 116) * dp).toInt()
+                )
+            }
             val artCard = com.google.android.material.card.MaterialCardView(ctx).apply {
                 radius = when {
-                    theme.isNothingMono -> 10f * dp
-                    theme.uiArchitecture == "material_you" -> 18f * dp
+                    theme.isNothingMono -> 8f * dp
+                    theme.uiArchitecture == "material_you" -> 22f * dp
+                    theme.isGlass -> 16f * dp
                     else -> 14f * dp
                 }
                 cardElevation = 0f
                 strokeWidth = 0
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (116 * dp).toInt())
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
             }
             val artIv = ImageView(ctx).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                load(tr.imageUrl) {
-                    crossfade(true)
-                    placeholder(R.drawable.ic_music)
-                    error(R.drawable.ic_music)
-                }
+                loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
             }
             artCard.addView(artIv)
-            card.addView(artCard)
+            artFrame.addView(artCard)
+            if (theme.uiArchitecture == "material_you") {
+                artFrame.addView(ImageView(ctx).apply {
+                    setImageResource(R.drawable.ic_play_arrow_solid)
+                    imageTintList = ColorStateList.valueOf(m3Shelves.onPrimaryContainer)
+                    background = PolygonCookieDrawable(m3Shelves.primaryContainer, sides = 10, indent = 0.08f)
+                    setPadding((7 * dp).toInt(), (7 * dp).toInt(), (7 * dp).toInt(), (7 * dp).toInt())
+                    layoutParams = FrameLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt(), Gravity.BOTTOM or Gravity.END).apply {
+                        setMargins(0, 0, (6 * dp).toInt(), (6 * dp).toInt())
+                    }
+                })
+            }
+            card.addView(artFrame)
             card.addView(TextView(ctx).apply {
                 text = tr.title
                 textSize = 12.5f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setTypeface(null, Typeface.BOLD)
+                typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+                setTypeface(typeface, Typeface.BOLD)
                 setTextColor(theme.primaryTextColor)
                 setPadding(0, (8 * dp).toInt(), 0, 0)
             })

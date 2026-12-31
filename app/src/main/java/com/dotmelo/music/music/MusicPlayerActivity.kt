@@ -30,6 +30,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -410,10 +411,18 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpNothingDotMatrix.isVisible = isDotConsole && inArt
         binding.mpArtGlow.isVisible = (isDotConsole || isLiquidGlass) && inArt
 
-        val stageSidePad = ((if (showRail) 78 else 44) * dp).toInt()
+        val stageSidePad = if (isDotConsole) (118 * dp).toInt() else ((if (showRail) 78 else 48) * dp).toInt()
+        val maxHeightFrac = if (isDotConsole) 0.34f else 0.42f
+        val minCardDp = if (isDotConsole) 196 else 238
         val fillCardSize = (screenW - stageSidePad)
-            .coerceAtMost((screenH * 0.43f).toInt())
-            .coerceAtLeast((244 * dp).toInt())
+            .coerceAtMost((screenH * maxHeightFrac).toInt())
+            .coerceAtLeast((minCardDp * dp).toInt())
+
+        binding.mpArtGlow.layoutParams = binding.mpArtGlow.layoutParams.apply {
+            val glowSize = (fillCardSize * 1.15f).toInt()
+            width = glowSize
+            height = glowSize
+        }
 
         val (playWdp, playHdp) = when {
             ctrlMode == "dots_console" || isDotConsole -> 62 to 62
@@ -568,35 +577,50 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpEdgeBleedArtWrap.isVisible = showEdgeArtNow
         binding.mpTurntableVinylView.isVisible = isTurntable && stageMode == StageMode.ARTWORK && !isVideoActive
         if (showEdgeArtNow) {
+            val vibColor = dynamicAccentTop ?: theme.accentColor
             val bleedCanvas = if (theme.isLight) {
-                ColorUtils.blendARGB(theme.bgBottomColor, dynamicAccentTop ?: theme.accentColor, 0.14f)
+                ColorUtils.blendARGB(theme.bgBottomColor, vibColor, 0.24f)
             } else {
-                ColorUtils.blendARGB(theme.bgBottomColor, dynamicAccentMid ?: theme.accentColor, if (isMaterial) 0.28f else 0.22f)
+                ColorUtils.blendARGB(theme.bgBottomColor, vibColor, if (isMaterial) 0.36f else 0.28f)
             }
             binding.mpOuterRoot.setBackgroundColor(bleedCanvas)
             binding.mpRoot.setBackgroundColor(Color.TRANSPARENT)
             binding.mpEdgeBleedTopScrim.background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    ColorUtils.setAlphaComponent(bleedCanvas, if (theme.isLight) 215 else 210),
-                    ColorUtils.setAlphaComponent(bleedCanvas, if (theme.isLight) 110 else 118),
+                    ColorUtils.setAlphaComponent(bleedCanvas, if (theme.isLight) 190 else 196),
+                    ColorUtils.setAlphaComponent(bleedCanvas, if (theme.isLight) 95 else 96),
                     Color.TRANSPARENT
                 )
             )
-            binding.mpEdgeBleedFade.background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    Color.TRANSPARENT,
-                    Color.TRANSPARENT,
-                    ColorUtils.setAlphaComponent(bleedCanvas, 88),
-                    ColorUtils.setAlphaComponent(bleedCanvas, 196),
-                    ColorUtils.setAlphaComponent(bleedCanvas, 246),
-                    bleedCanvas
-                )
-            )
+            // Exact proportional multi-stop gradient overlay reaching 100% solid BEFORE image ends so no edge ever shows
+            val solidCutoff = if (isMaterial) 0.62f else 0.57f
+            val fadeStart = if (isMaterial) 0.22f else 0.20f
+            binding.mpEdgeBleedFade.background = android.graphics.drawable.ShapeDrawable(
+                android.graphics.drawable.shapes.RectShape()
+            ).apply {
+                shaderFactory = object : android.graphics.drawable.ShapeDrawable.ShaderFactory() {
+                    override fun resize(width: Int, height: Int): Shader {
+                        val h = height.coerceAtLeast(1).toFloat()
+                        return android.graphics.LinearGradient(
+                            0f, 0f, 0f, h,
+                            intArrayOf(
+                                ColorUtils.setAlphaComponent(vibColor, if (theme.isLight) 24 else 40),
+                                ColorUtils.setAlphaComponent(bleedCanvas, if (theme.isLight) 42 else 52),
+                                ColorUtils.setAlphaComponent(bleedCanvas, 165),
+                                ColorUtils.setAlphaComponent(bleedCanvas, 238),
+                                bleedCanvas,
+                                bleedCanvas
+                            ),
+                            floatArrayOf(0f, fadeStart, (fadeStart + solidCutoff) * 0.5f, solidCutoff - 0.08f, solidCutoff, 1.0f),
+                            Shader.TileMode.CLAMP
+                        )
+                    }
+                }
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 binding.mpEdgeBleedBackdrop.setRenderEffect(
-                    RenderEffect.createBlurEffect(46f, 46f, Shader.TileMode.CLAMP)
+                    RenderEffect.createBlurEffect(48f, 48f, Shader.TileMode.CLAMP)
                 )
             }
         } else if (isTurntable && stageMode == StageMode.ARTWORK && !isVideoActive) {
@@ -2501,102 +2525,171 @@ class MusicPlayerActivity : AppCompatActivity() {
 
     private fun showOptionsBottomSheet() {
         val tr = MusicPlayerController.state.value.currentTrack ?: return
+        val stNow = MusicPlayerController.state.value
         val dp = resources.displayMetrics.density
         val dialog = BottomSheetDialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val r = 24f * dp
+            val r = 28f * dp
             background = GradientDrawable().apply {
                 setColor(MusicThemeManager.modalColor(theme))
                 cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
                 setStroke((1f * dp).toInt().coerceAtLeast(1), theme.strokeColor)
             }
-            setPadding((20 * dp).toInt(), (18 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt())
+            setPadding((18 * dp).toInt(), (10 * dp).toInt(), (18 * dp).toInt(), (22 * dp).toInt())
         }
-        root.addView(TextView(this).apply {
-            text = "${tr.title} • ${tr.artist}"
-            setTextColor(theme.primaryTextColor)
-            textSize = 15.5f
-            setTypeface(null, Typeface.BOLD)
-            setPadding(0, 0, 0, (12 * dp).toInt())
+
+        // Handle bar
+        root.addView(View(this).apply {
+            background = MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(theme.primaryTextColor, 72), Color.TRANSPARENT, 3f, dp
+            )
+            layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (4 * dp).toInt()).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = (14 * dp).toInt()
+            }
         })
 
-        // Top 3 Echo Quick Action Pills: Radio Mix | Add to Playlist | Share
-        val topBar = LinearLayout(this).apply {
+        // Sleek Track Hero Summary Card
+        val heroRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = when {
+                theme.isNothingMono -> DotGridCardDrawable(theme.elevatedColor, theme.strokeColor, theme.primaryTextColor, 18f, dp)
+                theme.isGlass -> LiquidGlassDrawable(theme, 20f, dp, highlighted = false)
+                else -> MusicThemeManager.expressiveSurfaceDrawable(theme, 20f, dp)
+            }
+            setPadding((10 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = (12 * dp).toInt() }
         }
-        listOf(
-            "Radio Mix" to { dialog.dismiss(); playRandomFromPlayer() },
-            "Add to Playlist" to { dialog.dismiss(); showAddToPlaylistDialog(tr) },
-            "Song Details" to {
-                dialog.dismiss()
-                DotWaveDialogs.showSongDetailsDialog(this, tr, MusicPlayerController.state.value.videoOptions.isNotEmpty())
+        val artBox = com.google.android.material.card.MaterialCardView(this).apply {
+            radius = if (theme.isNothingMono) 10f * dp else 14f * dp
+            strokeWidth = 0
+            cardElevation = 0f
+            layoutParams = LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt()).apply {
+                marginEnd = (12 * dp).toInt()
             }
-        ).forEachIndexed { idx, (label, act) ->
-            topBar.addView(TextView(this).apply {
-                text = label
+        }
+        artBox.addView(ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
+        })
+        heroRow.addView(artBox)
+        val infoCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (8 * dp).toInt()
+            }
+        }
+        infoCol.addView(TextView(this).apply {
+            text = tr.title
+            textSize = 15f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.primaryTextColor)
+        })
+        infoCol.addView(TextView(this).apply {
+            text = tr.artist
+            textSize = 12f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(theme.mutedTextColor)
+            setPadding(0, (2 * dp).toInt(), 0, 0)
+        })
+        heroRow.addView(infoCol)
+        heroRow.addView(TextView(this).apply {
+            text = "Info ⓘ"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(theme.accentColor)
+            background = MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(theme.accentColor, 26),
+                ColorUtils.setAlphaComponent(theme.accentColor, 130),
+                12f,
+                dp
+            )
+            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+            setOnClickListener {
+                MusicHaptics.tick(it)
+                dialog.dismiss()
+                DotWaveDialogs.showSongDetailsDialog(this@MusicPlayerActivity, tr, stNow.videoOptions.isNotEmpty())
+            }
+        })
+        root.addView(heroRow)
+
+        // Top 3 Quick Action Tiles with Crisp Vector Icons
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (14 * dp).toInt() }
+        }
+        data class QuickTile(val icon: Int, val label: String, val act: () -> Unit)
+        listOf(
+            QuickTile(R.drawable.ic_shuffle, "Radio Mix") { dialog.dismiss(); playRandomFromPlayer() },
+            QuickTile(R.drawable.ic_bookmark, "Add Playlist") { dialog.dismiss(); showAddToPlaylistDialog(tr) },
+            QuickTile(R.drawable.ic_info, "Song DNA") { dialog.dismiss(); DotWaveDialogs.showSongDnaDialog(this, tr) }
+        ).forEachIndexed { idx, qt ->
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setTextColor(theme.primaryTextColor)
-                textSize = 12.5f
-                setTypeface(null, Typeface.BOLD)
-                background = MusicThemeManager.cardDrawable(theme, 16f, dp)
-                setPadding((8 * dp).toInt(), (12 * dp).toInt(), (8 * dp).toInt(), (12 * dp).toInt())
+                background = MusicThemeManager.expressiveSurfaceDrawable(theme, if (theme.isNothingMono) 14f else 18f, dp)
+                setPadding((8 * dp).toInt(), (11 * dp).toInt(), (8 * dp).toInt(), (11 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx < 2) marginEnd = (8 * dp).toInt()
                 }
-                setOnClickListener { MusicHaptics.tick(it); act() }
+                setOnClickListener { MusicHaptics.confirm(it); qt.act() }
+            }
+            tile.addView(ImageView(this).apply {
+                setImageResource(qt.icon)
+                imageTintList = ColorStateList.valueOf(theme.accentColor)
+                layoutParams = LinearLayout.LayoutParams((20 * dp).toInt(), (20 * dp).toInt()).apply {
+                    bottomMargin = (5 * dp).toInt()
+                }
             })
+            tile.addView(TextView(this).apply {
+                text = qt.label
+                gravity = Gravity.CENTER
+                setTextColor(theme.primaryTextColor)
+                textSize = 11.5f
+                setTypeface(null, Typeface.BOLD)
+            })
+            topBar.addView(tile)
         }
         root.addView(topBar)
 
+        data class OptionRow(
+            val iconRes: Int,
+            val title: String,
+            val valuePill: String = "",
+            val onClick: () -> Unit
+        )
+
         val seekStyles = listOf("m3_wavy", "m3_pill", "apple_bar", "nothing_dots")
-        val actions = mutableListOf<Pair<String, () -> Unit>>()
-        val stNow = MusicPlayerController.state.value
-        actions.add("ⓘ Song Details & Telemetry" to {
-            dialog.dismiss()
-            DotWaveDialogs.showSongDetailsDialog(this, tr, stNow.videoOptions.isNotEmpty())
-        })
         val partySt = PartyRoomManager.roomState.value
-        if (partySt.active) {
-            val partyActionLabel = if (partySt.isHost) {
-                "▶ Broadcast Track to Party #${partySt.roomCode}"
-            } else {
-                "♪ Suggest Current Track to Party #${partySt.roomCode}"
-            }
-            actions.add(partyActionLabel to {
-                dialog.dismiss()
-                PartyRoomManager.suggestOrPlayTrack(tr)
-                val toastTxt = if (partySt.isHost) {
-                    "Synced '${tr.title}' with Party #${partySt.roomCode}"
-                } else {
-                    "Sent '${tr.title}' for Host approval in #${partySt.roomCode}"
-                }
-                Toast.makeText(this, toastTxt, Toast.LENGTH_SHORT).show()
-            })
-        }
-        actions.add("↗ Share DotMelo (Android / Windows / Web)" to {
-            dialog.dismiss()
-            DotWaveDialogs.showPlatformShareDialog(this)
-        })
-        actions.add("✦ DotPulse Vertical Stage" to {
-            dialog.dismiss()
-            stopBgVideo()
-            MusicFlowActivity.launch(this, stNow.queue, stNow.currentIndex)
-        })
-        actions.add("▶ Watch Fullscreen HD Video" to {
-            dialog.dismiss()
-            enterVideoMode(stNow.videoOptions)
-        })
-        actions.addAll(listOf(
-            "Now Playing Layout (${layoutStyleLabel(playerStyle)})" to {
+        val sections = mutableListOf<Pair<String, List<OptionRow>>>()
+
+        val visualSection = mutableListOf(
+            OptionRow(R.drawable.ic_palette, "Now Playing Layout", layoutStyleLabel(playerStyle)) {
                 dialog.dismiss()
                 openPlayerStyleStudio()
             },
-            "Lyrics Display Style (${lyricsStyleLabel(MusicThemeManager.getLyricsStyle(this))})" to {
+            OptionRow(R.drawable.ic_reels_flow, "DotPulse Stage", "Vertical") {
+                dialog.dismiss()
+                stopBgVideo()
+                MusicFlowActivity.launch(this, stNow.queue, stNow.currentIndex)
+            },
+            OptionRow(R.drawable.ic_video_cam, "Fullscreen HD Video", if (stNow.videoOptions.isNotEmpty()) "HD" else "Search") {
+                dialog.dismiss()
+                enterVideoMode(stNow.videoOptions)
+            },
+            OptionRow(R.drawable.ic_lyrics, "Lyrics Style", lyricsStyleLabel(MusicThemeManager.getLyricsStyle(this))) {
                 dialog.dismiss()
                 val items = MusicThemeManager.lyricsStyles
                 DotWaveDialogs.showSingleChoiceDialog(
@@ -2616,9 +2709,29 @@ class MusicPlayerActivity : AppCompatActivity() {
                     }
                 }
             },
-            "Audio Stream Quality" to { dialog.dismiss(); showQualityDialog() },
-            "Audio Lab • Equalizer & Loudness" to { dialog.dismiss(); MusicAudioFx.showSheet(this) },
-            "Crossfade (${MusicThemeManager.getCrossfadeSec(this).let { if (it == 0) "Off" else "${it}s" }})" to {
+            OptionRow(R.drawable.ic_p_tune, "Seekbar Wave Style", seekStyleLabel(MusicThemeManager.getSeekBarStyle(this))) {
+                dialog.dismiss()
+                val cur = MusicThemeManager.getSeekBarStyle(this)
+                val next = seekStyles[(seekStyles.indexOf(cur) + 1) % seekStyles.size]
+                MusicThemeManager.setSeekBarStyle(this, next)
+                binding.mpSeekBar.seekStyle = next
+                Toast.makeText(this, "Seekbar: ${seekStyleLabel(next)}", Toast.LENGTH_SHORT).show()
+            }
+        )
+        sections.add("APPEARANCE & VIDEO" to visualSection)
+
+        val audioSection = mutableListOf(
+            OptionRow(R.drawable.ic_p_audio, "Audio Lab • Equalizer & FX") {
+                dialog.dismiss(); MusicAudioFx.showSheet(this)
+            },
+            OptionRow(R.drawable.ic_speed, "Audio Stream Quality", MusicThemeManager.getAudioQuality(this).uppercase()) {
+                dialog.dismiss(); showQualityDialog()
+            },
+            OptionRow(
+                R.drawable.ic_loop,
+                "Smooth Crossfade",
+                MusicThemeManager.getCrossfadeSec(this).let { if (it == 0) "Off" else "${it}s" }
+            ) {
                 dialog.dismiss()
                 val choices = listOf(0, 2, 4, 6)
                 val curCf = MusicThemeManager.getCrossfadeSec(this)
@@ -2630,84 +2743,171 @@ class MusicPlayerActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             },
-            "Show Synced Lyrics" to { dialog.dismiss(); setStageMode(StageMode.LYRICS) },
-            "Playback Queue (${MusicPlayerController.state.value.queue.size})" to { dialog.dismiss(); showQueueDialog() },
-            "Reload HD Stream" to {
-                dialog.dismiss()
-                if (tr.youtubeUrl.isNotBlank()) YouTubeNewPipeSource.invalidateCache(tr.youtubeUrl)
-                val q = MusicPlayerController.state.value.queue
-                val idx = MusicPlayerController.state.value.currentIndex.coerceAtLeast(0)
-                MusicPlayerController.playQueue(this, q.ifEmpty { listOf(tr) }, idx, MusicPlayerController.state.value.positionMs)
-            },
-            "View Artist (${tr.artist.substringBefore(",")})" to {
-                dialog.dismiss()
-                binding.mpArtist.performClick()
-            },
-            "Song DNA (Story & Bio)" to {
-                dialog.dismiss()
-                DotWaveDialogs.showSongDnaDialog(this, tr)
-            },
-            "Save Queue as Playlist" to {
-                dialog.dismiss()
-                val q = MusicPlayerController.state.value.queue
-                if (q.isEmpty()) {
-                    Toast.makeText(this, "Queue is empty", Toast.LENGTH_SHORT).show()
-                } else {
-                    val defaultName = "${tr.title.take(18)} Mix"
-                    DotWaveDialogs.showTextInputDialog(
-                        ctx = this,
-                        title = "Save Queue as Playlist",
-                        subtitle = "${q.size} tracks will be saved to Library",
-                        hint = "Playlist name",
-                        initialValue = defaultName,
-                        positiveLabel = "Save Mix"
-                    ) { name ->
-                        val pl = MusicLibraryStore.createPlaylist(this, name)
-                        q.forEach { song -> MusicLibraryStore.addTrackToPlaylist(this, pl.id, song) }
-                        Toast.makeText(this, "Saved ${q.size} songs to \"$name\"", Toast.LENGTH_SHORT).show()
+            OptionRow(R.drawable.ic_timer, "Sleep Timer", if (MusicPlayerController.sleepTimerRemainingMs() > 0L) "Active" else "Off") {
+                dialog.dismiss(); showSleepTimerDialog()
+            }
+        )
+        sections.add("AUDIO & TIMERS" to audioSection)
+
+        val toolsSection = mutableListOf<OptionRow>()
+        if (partySt.active) {
+            toolsSection.add(
+                OptionRow(
+                    R.drawable.ic_party,
+                    if (partySt.isHost) "Broadcast to Party" else "Suggest to Party Host",
+                    "#${partySt.roomCode}"
+                ) {
+                    dialog.dismiss()
+                    PartyRoomManager.suggestOrPlayTrack(tr)
+                    val toastTxt = if (partySt.isHost) {
+                        "Synced '${tr.title}' with Party #${partySt.roomCode}"
+                    } else {
+                        "Sent '${tr.title}' for Host approval in #${partySt.roomCode}"
                     }
+                    Toast.makeText(this, toastTxt, Toast.LENGTH_SHORT).show()
                 }
-            },
-            "Seekbar Style (${seekStyleLabel(MusicThemeManager.getSeekBarStyle(this))})" to {
-                dialog.dismiss()
-                val cur = MusicThemeManager.getSeekBarStyle(this)
-                val next = seekStyles[(seekStyles.indexOf(cur) + 1) % seekStyles.size]
-                MusicThemeManager.setSeekBarStyle(this, next)
-                binding.mpSeekBar.seekStyle = next
-            },
-            "Sleep Timer" to { dialog.dismiss(); showSleepTimerDialog() }
-        ))
-        val maxSheetH = (resources.displayMetrics.heightPixels * 0.62f).toInt()
+            )
+        }
+        toolsSection.addAll(
+            listOf(
+                OptionRow(R.drawable.ic_queue_music, "Playback Queue", "${stNow.queue.size}") {
+                    dialog.dismiss(); showQueueDialog()
+                },
+                OptionRow(R.drawable.ic_bookmark, "Save Queue as Playlist") {
+                    dialog.dismiss()
+                    val q = MusicPlayerController.state.value.queue
+                    if (q.isEmpty()) {
+                        Toast.makeText(this, "Queue is empty", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val defaultName = "${tr.title.take(18)} Mix"
+                        DotWaveDialogs.showTextInputDialog(
+                            ctx = this,
+                            title = "Save Queue as Playlist",
+                            subtitle = "${q.size} tracks will be saved to Library",
+                            hint = "Playlist name",
+                            initialValue = defaultName,
+                            positiveLabel = "Save Mix"
+                        ) { name ->
+                            val pl = MusicLibraryStore.createPlaylist(this, name)
+                            q.forEach { song -> MusicLibraryStore.addTrackToPlaylist(this, pl.id, song) }
+                            Toast.makeText(this, "Saved ${q.size} songs to \"$name\"", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                OptionRow(R.drawable.ic_person, "Artist Profile", tr.artist.substringBefore(",")) {
+                    dialog.dismiss(); binding.mpArtist.performClick()
+                },
+                OptionRow(R.drawable.ic_refresh, "Reload Stream", "Fix Audio") {
+                    dialog.dismiss()
+                    if (tr.youtubeUrl.isNotBlank()) YouTubeNewPipeSource.invalidateCache(tr.youtubeUrl)
+                    val q = MusicPlayerController.state.value.queue
+                    val idx = MusicPlayerController.state.value.currentIndex.coerceAtLeast(0)
+                    MusicPlayerController.playQueue(this, q.ifEmpty { listOf(tr) }, idx, MusicPlayerController.state.value.positionMs)
+                },
+                OptionRow(R.drawable.ic_share, "Share DotMelo App") {
+                    dialog.dismiss(); DotWaveDialogs.showPlatformShareDialog(this)
+                }
+            )
+        )
+        sections.add("QUEUE & TOOLS" to toolsSection)
+
+        val maxSheetH = (resources.displayMetrics.heightPixels * 0.56f).toInt()
         val scrollWrap = androidx.core.widget.NestedScrollView(this).apply {
             isNestedScrollingEnabled = true
-            isVerticalScrollBarEnabled = true
+            isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxSheetH)
         }
-        val groupCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = MusicThemeManager.cardDrawable(theme, 20f, dp)
-        }
-        actions.forEachIndexed { idx, (label, onClick) ->
-            groupCard.addView(TextView(this).apply {
-                text = label
-                setTextColor(theme.primaryTextColor)
-                textSize = 14f
-                setTypeface(null, Typeface.BOLD)
-                setPadding((16 * dp).toInt(), (13 * dp).toInt(), (16 * dp).toInt(), (13 * dp).toInt())
-                setOnClickListener { MusicHaptics.tick(it); onClick() }
+        val sectionsCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        sections.forEach { (hdr, rows) ->
+            sectionsCol.addView(TextView(this).apply {
+                text = hdr
+                textSize = 10.5f
+                letterSpacing = 0.08f
+                typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(theme.accentColor)
+                setPadding((4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt())
             })
-            if (idx < actions.lastIndex) {
-                groupCard.addView(View(this).apply {
-                    setBackgroundColor(ColorUtils.setAlphaComponent(theme.strokeColor, 145))
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt().coerceAtLeast(1)).apply {
-                        marginStart = (16 * dp).toInt()
-                        marginEnd = (16 * dp).toInt()
+            val groupCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = MusicThemeManager.cardDrawable(theme, if (theme.isNothingMono) 16f else 20f, dp)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (12 * dp).toInt() }
+            }
+            rows.forEachIndexed { idx, rowSpec ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding((12 * dp).toInt(), (11 * dp).toInt(), (14 * dp).toInt(), (11 * dp).toInt())
+                    setOnClickListener { MusicHaptics.tick(it); rowSpec.onClick() }
+                }
+                val iconBox = FrameLayout(this).apply {
+                    background = MusicThemeManager.pillDrawable(
+                        ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 22 else 34),
+                        ColorUtils.setAlphaComponent(theme.strokeColor, 100),
+                        11f,
+                        dp
+                    )
+                    layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), (34 * dp).toInt()).apply {
+                        marginEnd = (12 * dp).toInt()
+                    }
+                }
+                iconBox.addView(ImageView(this).apply {
+                    setImageResource(rowSpec.iconRes)
+                    imageTintList = ColorStateList.valueOf(theme.accentColor)
+                    layoutParams = FrameLayout.LayoutParams((17 * dp).toInt(), (17 * dp).toInt(), Gravity.CENTER)
+                })
+                row.addView(iconBox)
+                row.addView(TextView(this).apply {
+                    text = rowSpec.title
+                    textSize = 13.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(theme.primaryTextColor)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = (8 * dp).toInt()
                     }
                 })
+                if (rowSpec.valuePill.isNotBlank()) {
+                    row.addView(TextView(this).apply {
+                        text = rowSpec.valuePill
+                        textSize = 10.5f
+                        maxLines = 1
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(theme.mutedTextColor)
+                        background = MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 10f, dp)
+                        setPadding((8 * dp).toInt(), (3 * dp).toInt(), (8 * dp).toInt(), (3 * dp).toInt())
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { marginEnd = (6 * dp).toInt() }
+                    })
+                }
+                row.addView(TextView(this).apply {
+                    text = "›"
+                    textSize = 16f
+                    setTextColor(theme.mutedTextColor)
+                })
+                groupCard.addView(row)
+                if (idx < rows.lastIndex) {
+                    groupCard.addView(View(this).apply {
+                        setBackgroundColor(ColorUtils.setAlphaComponent(theme.strokeColor, 120))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            (1 * dp).toInt().coerceAtLeast(1)
+                        ).apply {
+                            marginStart = (58 * dp).toInt()
+                            marginEnd = (14 * dp).toInt()
+                        }
+                    })
+                }
             }
+            sectionsCol.addView(groupCard)
         }
-        scrollWrap.addView(groupCard)
+        scrollWrap.addView(sectionsCol)
         root.addView(scrollWrap)
 
         dialog.setContentView(root)
@@ -2729,28 +2929,21 @@ class MusicPlayerActivity : AppCompatActivity() {
         val screenH = resources.displayMetrics.heightPixels
         val isArcDial = playerStyle == "arc_dial"
         val isMaterial = playerStyle == "material_you"
-        val bleedH = (screenH * (if (isMaterial) 0.56f else 0.52f)).toInt().coerceAtLeast((350 * dp).toInt())
+        val bleedH = (screenH * (if (isMaterial) 0.68f else 0.63f)).toInt().coerceAtLeast((420 * dp).toInt())
 
         val backdropLp = binding.mpEdgeBleedBackdrop.layoutParams as android.widget.FrameLayout.LayoutParams
-        backdropLp.height = (screenH * 0.62f).toInt().coerceAtLeast((390 * dp).toInt())
+        backdropLp.height = (screenH * 0.72f).toInt().coerceAtLeast((450 * dp).toInt())
         binding.mpEdgeBleedBackdrop.layoutParams = backdropLp
 
+        // Keep Material 3 & Arc Horizon full-width edge-bleed with zero hard edges (gradient hides bottom seam completely)
         val bleedArtLp = binding.mpEdgeBleedArt.layoutParams as android.widget.FrameLayout.LayoutParams
-        if (isWideArtwork) {
-            bleedArtLp.height = (screenH * (if (isMaterial) 0.36f else 0.33f)).toInt().coerceAtLeast((240 * dp).toInt())
-            bleedArtLp.topMargin = (78 * dp).toInt()
-            val hPad = (16 * dp).toInt()
-            binding.mpEdgeBleedArt.setPadding(hPad, 0, hPad, 0)
-            binding.mpEdgeBleedArt.scaleType = ImageView.ScaleType.FIT_CENTER
-        } else {
-            bleedArtLp.height = bleedH
-            bleedArtLp.topMargin = 0
-            binding.mpEdgeBleedArt.setPadding(0, 0, 0, 0)
-            binding.mpEdgeBleedArt.scaleType = ImageView.ScaleType.CENTER_CROP
-        }
+        bleedArtLp.height = bleedH
+        bleedArtLp.topMargin = 0
+        binding.mpEdgeBleedArt.setPadding(0, 0, 0, 0)
+        binding.mpEdgeBleedArt.scaleType = ImageView.ScaleType.CENTER_CROP
         binding.mpEdgeBleedArt.layoutParams = bleedArtLp
 
-        if (isWideArtwork) {
+        if (isWideArtwork && !isMaterial && !isArcDial) {
             val pad = (6 * dp).toInt()
             binding.mpArtwork.scaleType = ImageView.ScaleType.FIT_CENTER
             binding.mpArtwork.setPadding(pad, pad, pad, pad)
