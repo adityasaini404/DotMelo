@@ -102,6 +102,7 @@ object MusicThemeManager {
     private const val KEY_PRIVACY_INCOGNITO = "music_privacy_incognito"
     private const val KEY_PUSH_NOTIFS = "music_push_notifications_enabled"
     private const val KEY_MUSIC_DIGEST_NOTIFS = "music_digest_alerts_enabled"
+    private const val KEY_THEME_PLAYER_BIND = "music_bind_theme_player"
 
     val accentColorSwatches = listOf(
         0 to "Nothing Red",
@@ -146,25 +147,19 @@ object MusicThemeManager {
     )
 
     val nowPlayingStyles = listOf(
-        "vinyl_turntable" to "Turntable Tonearm Stage",
-        "arc_dial" to "Curved Arc & Lyrics Stage",
-        "m3_expressive_full" to "M3 Full-Bleed Pill Studio",
-        "liquid_glass" to "Liquid Glass Immersive",
-        "nothing_dots" to "Nothing Dot Console",
-        "material_you" to "Material 3 Expressive",
-        "vinyl_studio" to "Studio Turntable Card",
-        "ember_glass" to "Cinema Full-Bleed",
-        "minimal_slate" to "Minimal Zen",
-        "violet_halo" to "Halo Orbit",
-        "lime_volt" to "Volt Studio"
+        "nothing_dots" to "Dot Console",
+        "material_you" to "Material 3 Studio",
+        "vinyl_turntable" to "Turntable Studio",
+        "arc_dial" to "Arc Horizon",
+        "liquid_glass" to "Liquid Glass"
     )
 
     val controlLayerStyles = listOf(
         "auto" to "Auto Match Stage",
-        "pill_expressive" to "M3 3-Pill + Split Row",
-        "vertical_rail" to "Vertical Side Stack + Next",
-        "classic_dock" to "Floating Studio Deck",
-        "dots_console" to "Nothing Dot Console"
+        "pill_expressive" to "M3 3-Pill",
+        "vertical_rail" to "Side Rail",
+        "classic_dock" to "Studio Deck",
+        "dots_console" to "Dot Console"
     )
 
     val themes: List<MusicTheme> = listOf(
@@ -270,73 +265,6 @@ object MusicThemeManager {
             isGlass = true,
             modeBadge = "GLASS LIGHT",
             uiArchitecture = "liquid_glass"
-        ),
-        MusicTheme(
-            id = "vinyl_studio",
-            name = "Studio Turntable",
-            tagline = "Paper White • Spinning Vinyl Record & Clean Ink",
-            bgTopColor = Color.parseColor("#F5F6FA"),
-            bgBottomColor = Color.parseColor("#EAEDF6"),
-            surfaceColor = Color.parseColor("#FFFFFF"),
-            elevatedColor = Color.parseColor("#EDEFF7"),
-            accentColor = Color.parseColor("#111318"),
-            accentEndColor = Color.parseColor("#2B2F3A"),
-            strokeColor = Color.parseColor("#DCE1EC"),
-            primaryTextColor = Color.parseColor("#111318"),
-            mutedTextColor = Color.parseColor("#5B6275"),
-            isLight = true,
-            modeBadge = "LIGHT",
-            uiArchitecture = "vinyl_studio"
-        ),
-        MusicTheme(
-            id = "ember_glass",
-            name = "Ember Frosted",
-            tagline = "Twilight Plum • Violet-to-Sunset Frosted Glass",
-            bgTopColor = Color.parseColor("#170F21"),
-            bgBottomColor = Color.parseColor("#0B0810"),
-            surfaceColor = Color.parseColor("#1E1529"),
-            elevatedColor = Color.parseColor("#2A1E38"),
-            accentColor = Color.parseColor("#F97316"),
-            accentEndColor = Color.parseColor("#8B5CF6"),
-            strokeColor = Color.parseColor("#3E2E54"),
-            primaryTextColor = Color.parseColor("#FFFFFF"),
-            mutedTextColor = Color.parseColor("#B6A8C9"),
-            isGlass = true,
-            modeBadge = "EMBER",
-            uiArchitecture = "ember_glass"
-        ),
-        MusicTheme(
-            id = "violet_halo",
-            name = "Violet Halo",
-            tagline = "Midnight Plum • Circular Amethyst Ring Stage",
-            bgTopColor = Color.parseColor("#100A19"),
-            bgBottomColor = Color.parseColor("#170E29"),
-            surfaceColor = Color.parseColor("#1A122B"),
-            elevatedColor = Color.parseColor("#261A3E"),
-            accentColor = Color.parseColor("#A855F7"),
-            accentEndColor = Color.parseColor("#7C3AED"),
-            strokeColor = Color.parseColor("#38265E"),
-            primaryTextColor = Color.parseColor("#F8FAFC"),
-            mutedTextColor = Color.parseColor("#A898C7"),
-            isGlass = true,
-            modeBadge = "HALO",
-            uiArchitecture = "violet_halo"
-        ),
-        MusicTheme(
-            id = "lime_volt",
-            name = "Lime Studio",
-            tagline = "Graphite Noir • Electric Lime High Contrast",
-            bgTopColor = Color.parseColor("#0A0C0B"),
-            bgBottomColor = Color.parseColor("#111612"),
-            surfaceColor = Color.parseColor("#151917"),
-            elevatedColor = Color.parseColor("#202622"),
-            accentColor = Color.parseColor("#C8F526"),
-            accentEndColor = Color.parseColor("#9EE818"),
-            strokeColor = Color.parseColor("#2D362B"),
-            primaryTextColor = Color.parseColor("#F9FAFB"),
-            mutedTextColor = Color.parseColor("#9CA3AF"),
-            modeBadge = "LIME",
-            uiArchitecture = "lime_volt"
         )
     )
 
@@ -784,26 +712,52 @@ object MusicThemeManager {
     fun setTheme(ctx: Context, themeId: String) {
         val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val matched = themes.firstOrNull { it.id == themeId }
-        val edit = prefs.edit().putString(KEY_THEME, themeId)
-        // Automatically switch the full UI/UX architecture to match the chosen concept
-        val arch = when {
-            themeId == "follow_system" -> "nothing_dots"
-            matched != null -> matched.uiArchitecture
-            else -> null
-        }
-        if (arch != null) {
-            edit.putString(KEY_PLAYER_STYLE, arch)
-            val bottom = when (arch) {
-                "vinyl_studio" -> "edge_dock"
-                "ember_glass" -> "liquid_glass"
-                "violet_halo" -> "aurora_pill"
-                "lime_volt" -> "signature"
-                "nothing_dots" -> "minimal"
-                else -> "minimal"
+        val edit = prefs.edit()
+            .putString(KEY_THEME, themeId)
+            .putBoolean(KEY_CUSTOM_THEME_ON, false)
+        when {
+            themeId == "follow_system" -> {
+                edit.putString(KEY_APPEARANCE_MODE, "system")
             }
-            edit.putString(KEY_BOTTOM_STYLE, bottom)
+            matched != null -> {
+                edit.putString(KEY_APPEARANCE_MODE, if (matched.isLight) "light" else "dark")
+                val layoutId = when (matched.uiArchitecture) {
+                    "material_you" -> "material_you"
+                    "liquid_glass" -> "liquid_glass"
+                    else -> "nothing_os"
+                }
+                edit.putString(KEY_HOME_LAYOUT, layoutId)
+                when (layoutId) {
+                    "material_you" -> {
+                        edit.putString(KEY_PLAYER_STYLE, "material_you")
+                        edit.putString(KEY_BOTTOM_STYLE, "echo_orb")
+                        edit.putString(KEY_SEEKBAR_STYLE, "m3_wavy")
+                        edit.putString(KEY_LYRICS_STYLE, "apple_float")
+                    }
+                    "liquid_glass" -> {
+                        edit.putString(KEY_PLAYER_STYLE, "liquid_glass")
+                        edit.putString(KEY_BOTTOM_STYLE, "liquid_glass")
+                        edit.putString(KEY_SEEKBAR_STYLE, "apple_bar")
+                        edit.putString(KEY_LYRICS_STYLE, "glass_halo")
+                    }
+                    else -> {
+                        edit.putString(KEY_PLAYER_STYLE, "nothing_dots")
+                        edit.putString(KEY_BOTTOM_STYLE, "minimal")
+                        edit.putString(KEY_SEEKBAR_STYLE, "nothing_dots")
+                        edit.putString(KEY_LYRICS_STYLE, "typewriter_mono")
+                    }
+                }
+            }
         }
         edit.apply()
+    }
+
+    fun isThemeBoundToPlayer(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_THEME_PLAYER_BIND, true)
+
+    fun setThemeBoundToPlayer(ctx: Context, bound: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_THEME_PLAYER_BIND, bound).apply()
     }
 
     fun getAudioQuality(ctx: Context): String =
@@ -818,20 +772,59 @@ object MusicThemeManager {
         val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_PLAYER_STYLE, "nothing_dots") ?: "nothing_dots"
         return when (raw) {
-            "vinyl_pop", "echo_vinyl", "cassette_retro" -> "vinyl_studio"
+            "vinyl_turntable", "vinyl_studio", "vinyl_pop", "echo_vinyl", "cassette_retro" -> "vinyl_turntable"
+            "arc_dial" -> "arc_dial"
+            "m3_expressive_full", "material_you" -> "material_you"
+            "liquid_glass", "ember_glass", "minimal_slate", "violet_halo",
             "apple_music", "cinema_stage", "jiohotstar", "netflix_noir", "amazon_music",
             "youtube_music", "magazine_editorial", "spatial_3d", "minimal_simple",
-            "spectrum_aura", "material_mist" -> "ember_glass"
-            "spotify", "spotify_card", "jiosaavn", "aurora_disc" -> "violet_halo"
-            "volt_neon" -> "lime_volt"
-            "nothing_mono", "nothing_os" -> "nothing_dots"
-            else -> if (nowPlayingStyles.any { it.first == raw }) raw else "nothing_dots"
+            "spectrum_aura", "material_mist", "spotify", "spotify_card", "jiosaavn", "aurora_disc" -> "liquid_glass"
+            "nothing_dots", "lime_volt", "volt_neon", "nothing_mono", "nothing_os" -> "nothing_dots"
+            else -> "nothing_dots"
         }
     }
 
     fun setPlayerStyle(ctx: Context, style: String) {
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_PLAYER_STYLE, style).apply()
+        val clean = when (style) {
+            "vinyl_turntable", "arc_dial", "material_you", "liquid_glass", "nothing_dots" -> style
+            "m3_expressive_full" -> "material_you"
+            "vinyl_studio" -> "vinyl_turntable"
+            "ember_glass", "minimal_slate", "violet_halo" -> "liquid_glass"
+            else -> "nothing_dots"
+        }
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val edit = prefs.edit().putString(KEY_PLAYER_STYLE, clean)
+        if (isThemeBoundToPlayer(ctx)) {
+            when (clean) {
+                "material_you" -> {
+                    if (!isCustomThemeEnabled(ctx)) edit.putString(KEY_HOME_LAYOUT, "material_you")
+                    edit.putString(KEY_SEEKBAR_STYLE, "m3_wavy")
+                    edit.putString(KEY_BOTTOM_STYLE, "echo_orb")
+                    edit.putString(KEY_LYRICS_STYLE, "apple_float")
+                }
+                "liquid_glass" -> {
+                    if (!isCustomThemeEnabled(ctx)) edit.putString(KEY_HOME_LAYOUT, "liquid_glass")
+                    edit.putString(KEY_SEEKBAR_STYLE, "apple_bar")
+                    edit.putString(KEY_BOTTOM_STYLE, "liquid_glass")
+                    edit.putString(KEY_LYRICS_STYLE, "glass_halo")
+                }
+                "nothing_dots" -> {
+                    if (!isCustomThemeEnabled(ctx)) edit.putString(KEY_HOME_LAYOUT, "nothing_os")
+                    edit.putString(KEY_SEEKBAR_STYLE, "nothing_dots")
+                    edit.putString(KEY_BOTTOM_STYLE, "minimal")
+                    edit.putString(KEY_LYRICS_STYLE, "typewriter_mono")
+                }
+                "vinyl_turntable" -> {
+                    edit.putString(KEY_SEEKBAR_STYLE, "apple_bar")
+                    edit.putString(KEY_LYRICS_STYLE, "apple_float")
+                }
+                "arc_dial" -> {
+                    edit.putString(KEY_SEEKBAR_STYLE, "m3_wavy")
+                    edit.putString(KEY_LYRICS_STYLE, "apple_float")
+                }
+            }
+        }
+        edit.apply()
     }
 
     fun getControlLayerStyle(ctx: Context): String =
@@ -848,7 +841,7 @@ object MusicThemeManager {
         if (explicit != "auto" && controlLayerStyles.any { it.first == explicit }) return explicit
         return when (playerStyle) {
             "vinyl_turntable", "arc_dial" -> "vertical_rail"
-            "m3_expressive_full", "material_you" -> "pill_expressive"
+            "material_you" -> "pill_expressive"
             "nothing_dots" -> "dots_console"
             else -> "classic_dock"
         }

@@ -65,6 +65,12 @@ class CurvedArcDialSeekBar @JvmOverloads constructor(
             invalidate()
         }
 
+    var labelColor: Int = Color.WHITE
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     var onSeekListener: ((progress: Int, fromUser: Boolean, isFinished: Boolean) -> Unit)? = null
 
     private var isDragging = false
@@ -171,7 +177,7 @@ class CurvedArcDialSeekBar @JvmOverloads constructor(
         canvas.drawCircle(pos[0], pos[1], if (isDragging) 7.5f * dp else 5.5f * dp, fillPaint)
 
         // Endpoint elapsed / total timestamps hugging ends cleanly
-        textPaint.color = ColorUtils.setAlphaComponent(activeColor, 225)
+        textPaint.color = ColorUtils.setAlphaComponent(labelColor, 225)
         textPaint.textAlign = Paint.Align.LEFT
         canvas.drawText(elapsedText, 12f * dp, h * 0.62f + 18f * dp, textPaint)
         textPaint.textAlign = Paint.Align.RIGHT

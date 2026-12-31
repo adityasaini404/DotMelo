@@ -2054,22 +2054,18 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicPreviewSub.text = "$styleLabel • $seekLabel • ${MusicThemeManager.getThumbCornerDp(ctx)}dp" +
             if (MusicThemeManager.isLiquidGlassEnabled(ctx)) " • Liquid Glass" else ""
 
-        binding.musicPreviewMiniPhone.background = if (style == "vinyl_studio") {
-            MusicThemeManager.pillDrawable(Color.parseColor("#FFFFFF"), Color.parseColor("#E3E7EF"), 16f, dp)
-        } else {
-            GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(ColorUtils.blendARGB(theme.bgTopColor, theme.accentColor, 0.36f), theme.bgBottomColor)
-            ).apply {
-                cornerRadius = 16f * dp
-                setStroke((1.2f * dp).toInt().coerceAtLeast(1), theme.strokeColor)
-            }
+        binding.musicPreviewMiniPhone.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(ColorUtils.blendARGB(theme.bgTopColor, theme.accentColor, if (theme.isLight) 0.14f else 0.32f), theme.bgBottomColor)
+        ).apply {
+            cornerRadius = 16f * dp
+            setStroke((1.2f * dp).toInt().coerceAtLeast(1), theme.strokeColor)
         }
         val artLp = binding.musicPreviewArtBox.layoutParams
-        artLp.height = ((if (style == "ember_glass") 72 else 56) * dp).toInt()
+        artLp.height = ((if (style == "material_you" || style == "arc_dial") 72 else 56) * dp).toInt()
         binding.musicPreviewArtBox.layoutParams = artLp
         val previewRadius = when (style) {
-            "violet_halo" -> 32f
+            "vinyl_turntable" -> 32f
             "nothing_dots" -> 8f
             else -> (MusicThemeManager.getThumbCornerDp(ctx) * 0.65f).coerceIn(4f, 22f)
         }
@@ -2551,7 +2547,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
 
         val curPlayerStyleId = MusicThemeManager.getPlayerStyle(ctx)
-        val curPlayerStyleLabel = MusicThemeManager.nowPlayingStyles.firstOrNull { it.first == curPlayerStyleId }?.second ?: "Nothing Dot Console"
+        val curPlayerStyleLabel = MusicThemeManager.nowPlayingStyles.firstOrNull { it.first == curPlayerStyleId }?.second ?: "Dot Console"
         addDialogRow("Player Screen & Control Layer", curPlayerStyleLabel) {
             DotWaveDialogs.showPlayerStyleStudioDialog(
                 ctx = ctx,
@@ -2559,6 +2555,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                     applyMusicThemeEverywhere()
                 },
                 onSeekStyleSelected = {
+                    applyMusicThemeEverywhere()
+                },
+                onThemeChanged = {
                     applyMusicThemeEverywhere()
                 }
             )

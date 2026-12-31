@@ -58,13 +58,13 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Compact Floating Jewel Pill Mini-Player -->
+    <!-- Compact Floating Jewel Capsule Mini-Player -->
     <LinearLayout
         android:id="@+id/miniPlayerCard"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="20dp"
-        android:layout_marginEnd="20dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
         android:layout_marginBottom="6dp"
         android:elevation="16dp"
         android:orientation="vertical"
@@ -75,15 +75,15 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="46dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="8dp"
+            android:paddingStart="7dp"
             android:paddingEnd="6dp">
 
             <FrameLayout
-                android:layout_width="38dp"
-                android:layout_height="38dp">
+                android:layout_width="36dp"
+                android:layout_height="36dp">
 
                 <com.dotmelo.music.music.CircularRingProgressView
                     android:id="@+id/miniArtRing"
@@ -92,10 +92,10 @@
 
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/miniArtCard"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
                     android:layout_gravity="center"
-                    app:cardCornerRadius="16dp"
+                    app:cardCornerRadius="15dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp">
 
@@ -138,11 +138,11 @@
 
             <ImageButton
                 android:id="@+id/miniPrev"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="Previous Song"
-                android:padding="6dp"
+                android:padding="5dp"
                 android:src="@drawable/ic_p_prev" />
 
             <FrameLayout
@@ -164,33 +164,33 @@
 
             <ImageButton
                 android:id="@+id/miniNext"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="Next Song"
-                android:padding="6dp"
+                android:padding="5dp"
                 android:src="@drawable/ic_p_next" />
 
             <ImageButton
                 android:id="@+id/miniClose"
-                android:layout_width="26dp"
-                android:layout_height="26dp"
-                android:layout_marginStart="2dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="1dp"
                 android:background="@android:color/transparent"
                 android:clickable="true"
                 android:contentDescription="Close Mini Player"
                 android:focusable="true"
-                android:padding="6dp"
+                android:padding="5dp"
                 android:src="@drawable/ic_close" />
         </LinearLayout>
 
         <com.dotmelo.music.music.MusicWaveSeekBar
             android:id="@+id/miniWaveProgress"
             android:layout_width="match_parent"
-            android:layout_height="10dp"
+            android:layout_height="8dp"
             android:layout_marginStart="14dp"
             android:layout_marginEnd="14dp"
-            android:layout_marginBottom="3dp"
+            android:layout_marginBottom="2dp"
             android:visibility="gone" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator

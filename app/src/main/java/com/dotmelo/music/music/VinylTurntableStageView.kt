@@ -50,6 +50,26 @@ class VinylTurntableStageView @JvmOverloads constructor(
             invalidate()
         }
 
+    var isLightTheme: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    var plinthSurfaceColor: Int = Color.parseColor("#111319")
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var plinthStrokeColor: Int = Color.parseColor("#44FFFFFF")
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     private var labelBitmap: Bitmap? = null
     private var labelShader: BitmapShader? = null
     private val shaderMatrix = Matrix()
@@ -107,22 +127,22 @@ class VinylTurntableStageView @JvmOverloads constructor(
         val armStep = (dt * 4.5f).coerceAtMost(1f)
         armEngageFrac += (targetEngage - armEngageFrac) * armStep
 
-        // Off-center oversized platter anchored top-left like a closeup analog deck
-        val cx = w * 0.16f
-        val cy = h * 0.34f
-        val outerR = (w * 0.72f).coerceAtMost(h * 0.44f)
-        val labelR = outerR * 0.42f
+        // Keep turntable platter & tonearm neatly below top header + clear of right edge rail
+        val cx = w * 0.34f
+        val cy = maxOf(190f * dp, h * 0.33f)
+        val outerR = minOf(w * 0.44f, h * 0.24f)
+        val labelR = outerR * 0.43f
 
         canvas.save()
         canvas.rotate(discAngleDeg, cx, cy)
 
         // Outer vinyl platter drop shadow
         discPaint.shader = null
-        discPaint.color = Color.parseColor("#66000000")
-        canvas.drawCircle(cx + 6f * dp, cy + 10f * dp, outerR + 4f * dp, discPaint)
+        discPaint.color = if (isLightTheme) Color.parseColor("#280F172A") else Color.parseColor("#66000000")
+        canvas.drawCircle(cx + 5f * dp, cy + 9f * dp, outerR + 3f * dp, discPaint)
 
-        // Deep charcoal-graphite vinyl body
-        discPaint.color = Color.parseColor("#18191D")
+        // Satin charcoal vinyl platter body
+        discPaint.color = if (isLightTheme) Color.parseColor("#1F242D") else Color.parseColor("#18191D")
         canvas.drawCircle(cx, cy, outerR, discPaint)
 
         // Rotating iridescent sweep reflections across grooves
@@ -131,9 +151,9 @@ class VinylTurntableStageView @JvmOverloads constructor(
             cy,
             intArrayOf(
                 Color.parseColor("#08FFFFFF"),
-                Color.parseColor("#2AFFFFFF"),
-                Color.parseColor("#06FFFFFF"),
-                Color.parseColor("#22FFFFFF"),
+                Color.parseColor("#32FFFFFF"),
+                Color.parseColor("#08FFFFFF"),
+                Color.parseColor("#28FFFFFF"),
                 Color.parseColor("#08FFFFFF")
             ),
             floatArrayOf(0f, 0.18f, 0.45f, 0.72f, 1f)
@@ -141,20 +161,20 @@ class VinylTurntableStageView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, outerR * 0.985f, sheenPaint)
 
         // Fine concentric vinyl record grooves
-        val grooveCount = 26
+        val grooveCount = 24
         val startGroove = labelR * 1.10f
         val endGroove = outerR * 0.96f
         for (i in 0..grooveCount) {
             val f = i.toFloat() / grooveCount
             val r = startGroove + (endGroove - startGroove) * f
-            groovePaint.color = if (i % 5 == 0) Color.parseColor("#32FFFFFF") else Color.parseColor("#16FFFFFF")
-            groovePaint.strokeWidth = if (i % 5 == 0) 1.3f * dp else 0.75f * dp
+            groovePaint.color = if (i % 5 == 0) Color.parseColor("#34FFFFFF") else Color.parseColor("#18FFFFFF")
+            groovePaint.strokeWidth = if (i % 5 == 0) 1.25f * dp else 0.75f * dp
             canvas.drawCircle(cx, cy, r, groovePaint)
         }
 
         // Outer rim lip
         ringPaint.strokeWidth = 2.2f * dp
-        ringPaint.color = Color.parseColor("#44FFFFFF")
+        ringPaint.color = if (isLightTheme) Color.parseColor("#70FFFFFF") else Color.parseColor("#44FFFFFF")
         canvas.drawCircle(cx, cy, outerR - 1.5f * dp, ringPaint)
 
         // Rotating center album label
@@ -197,22 +217,22 @@ class VinylTurntableStageView @JvmOverloads constructor(
     }
 
     private fun drawTonearm(canvas: Canvas, w: Float, discCx: Float, discCy: Float, outerR: Float, labelR: Float) {
-        val pivotX = w - 38f * dp
-        val pivotY = maxOf(54f * dp, discCy - outerR * 0.72f)
+        val pivotX = w - 42f * dp
+        val pivotY = maxOf(134f * dp, discCy - outerR * 0.68f)
 
-        // Base plinth
-        armFillPaint.color = Color.parseColor("#111319")
-        tempRect.set(pivotX - 24f * dp, pivotY - 22f * dp, pivotX + 24f * dp, pivotY + 40f * dp)
-        canvas.drawRoundRect(tempRect, 20f * dp, 20f * dp, armFillPaint)
-        ringPaint.strokeWidth = 1.1f * dp
-        ringPaint.color = Color.parseColor("#44FFFFFF")
-        canvas.drawRoundRect(tempRect, 20f * dp, 20f * dp, ringPaint)
+        // Base plinth adapts to Light & Dark theme
+        armFillPaint.color = if (isLightTheme) plinthSurfaceColor else Color.parseColor("#141720")
+        tempRect.set(pivotX - 22f * dp, pivotY - 20f * dp, pivotX + 22f * dp, pivotY + 36f * dp)
+        canvas.drawRoundRect(tempRect, 18f * dp, 18f * dp, armFillPaint)
+        ringPaint.strokeWidth = 1.2f * dp
+        ringPaint.color = if (isLightTheme) plinthStrokeColor else Color.parseColor("#44FFFFFF")
+        canvas.drawRoundRect(tempRect, 18f * dp, 18f * dp, ringPaint)
 
         // Gimbal disc
-        armFillPaint.color = Color.parseColor("#CBD5E1")
-        canvas.drawCircle(pivotX, pivotY, 18f * dp, armFillPaint)
-        armFillPaint.color = Color.parseColor("#1E293B")
-        canvas.drawCircle(pivotX, pivotY, 9f * dp, armFillPaint)
+        armFillPaint.color = if (isLightTheme) Color.parseColor("#94A3B8") else Color.parseColor("#CBD5E1")
+        canvas.drawCircle(pivotX, pivotY, 16f * dp, armFillPaint)
+        armFillPaint.color = if (isLightTheme) Color.parseColor("#334155") else Color.parseColor("#1E293B")
+        canvas.drawCircle(pivotX, pivotY, 8f * dp, armFillPaint)
 
         // Sweep tonearm angle across groove (parked outside platter -> active tracking radius)
         val grooveSpanR = labelR + (outerR - labelR) * (0.78f - progressFraction * 0.56f)
@@ -228,36 +248,37 @@ class VinylTurntableStageView @JvmOverloads constructor(
         val elbowY = pivotY + (needleY - pivotY) * 0.72f
 
         armPath.reset()
-        armPath.moveTo(pivotX + 8f * dp, pivotY - 20f * dp)
+        armPath.moveTo(pivotX + 8f * dp, pivotY - 18f * dp)
         armPath.lineTo(pivotX, pivotY)
         armPath.lineTo(elbowX, elbowY)
         armPath.lineTo(needleX, needleY)
 
         // Arm shadow
-        armShadowPaint.strokeWidth = 8.5f * dp
+        armShadowPaint.strokeWidth = 8.0f * dp
+        armShadowPaint.color = if (isLightTheme) Color.parseColor("#2A0F172A") else Color.parseColor("#66000000")
         canvas.save()
-        canvas.translate(-4f * dp, 6f * dp)
+        canvas.translate(-3.5f * dp, 5.5f * dp)
         canvas.drawPath(armPath, armShadowPaint)
         canvas.restore()
 
         // Brushed aluminum tube
-        armPaint.strokeWidth = 6.5f * dp
-        armPaint.color = Color.parseColor("#E2E8F0")
+        armPaint.strokeWidth = 6.0f * dp
+        armPaint.color = if (isLightTheme) Color.parseColor("#64748B") else Color.parseColor("#CBD5E1")
         canvas.drawPath(armPath, armPaint)
         armPaint.strokeWidth = 2.2f * dp
-        armPaint.color = Color.WHITE
+        armPaint.color = if (isLightTheme) Color.parseColor("#F1F5F9") else Color.WHITE
         canvas.drawPath(armPath, armPaint)
 
         // Counterweight block top-right
-        armFillPaint.color = Color.parseColor("#94A3B8")
+        armFillPaint.color = if (isLightTheme) Color.parseColor("#64748B") else Color.parseColor("#94A3B8")
         canvas.save()
         val tailAngle = Math.toDegrees(kotlin.math.atan2((elbowY - pivotY).toDouble(), (elbowX - pivotX).toDouble())).toFloat()
         canvas.rotate(tailAngle - 90f, pivotX, pivotY)
-        tempRect.set(pivotX - 9f * dp, pivotY - 30f * dp, pivotX + 9f * dp, pivotY - 13f * dp)
+        tempRect.set(pivotX - 8.5f * dp, pivotY - 28f * dp, pivotX + 8.5f * dp, pivotY - 12f * dp)
         canvas.drawRoundRect(tempRect, 4f * dp, 4f * dp, armFillPaint)
         canvas.restore()
 
-        // Black cartridge headshell at stylus tip
+        // Accent-tipped cartridge headshell at stylus tip
         val dx = needleX - elbowX
         val dy = needleY - elbowY
         val headAngle = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
@@ -265,15 +286,15 @@ class VinylTurntableStageView @JvmOverloads constructor(
         canvas.translate(needleX, needleY)
         canvas.rotate(headAngle - 90f)
         armFillPaint.color = Color.parseColor("#0B0D12")
-        tempRect.set(-6.5f * dp, -14f * dp, 6.5f * dp, 11f * dp)
+        tempRect.set(-6.0f * dp, -13f * dp, 6.0f * dp, 10f * dp)
         canvas.drawRoundRect(tempRect, 4f * dp, 4f * dp, armFillPaint)
-        armFillPaint.color = Color.parseColor("#E2E8F0")
-        canvas.drawCircle(-2.3f * dp, -2f * dp, 1.3f * dp, armFillPaint)
-        canvas.drawCircle(2.3f * dp, -2f * dp, 1.3f * dp, armFillPaint)
+        armFillPaint.color = accentColor
+        canvas.drawCircle(-2.2f * dp, -2f * dp, 1.3f * dp, armFillPaint)
+        canvas.drawCircle(2.2f * dp, -2f * dp, 1.3f * dp, armFillPaint)
         // Finger lift hook
-        armPaint.strokeWidth = 1.6f * dp
+        armPaint.strokeWidth = 1.5f * dp
         armPaint.color = Color.WHITE
-        canvas.drawLine(-5.5f * dp, 6f * dp, -12f * dp, 10f * dp, armPaint)
+        canvas.drawLine(-5.0f * dp, 5.5f * dp, -11f * dp, 9.5f * dp, armPaint)
         canvas.restore()
     }
 }
