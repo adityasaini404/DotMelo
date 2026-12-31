@@ -500,24 +500,24 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Compact Active Track Pill Inside Lyrics Stage -->
+                <!-- Compact Active Track Pill Inside Borderless Lyrics Stage -->
                 <LinearLayout
                     android:id="@+id/mpLyricsMiniTrackCard"
                     android:layout_width="match_parent"
-                    android:layout_height="46dp"
+                    android:layout_height="48dp"
                     android:layout_gravity="top"
                     android:layout_marginTop="42dp"
                     android:elevation="10dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="8dp"
+                    android:paddingStart="10dp"
                     android:paddingEnd="10dp">
 
                     <com.google.android.material.card.MaterialCardView
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
                         android:layout_marginEnd="10dp"
-                        app:cardCornerRadius="8dp"
+                        app:cardCornerRadius="10dp"
                         app:cardElevation="0dp"
                         app:strokeWidth="0dp">
 
@@ -544,7 +544,7 @@
                             android:maxLines="1"
                             android:text="Now Playing"
                             android:textColor="#FFFFFF"
-                            android:textSize="12.5sp"
+                            android:textSize="13sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -577,9 +577,9 @@
                     android:layout_height="match_parent"
                     android:layout_marginTop="94dp"
                     android:clipToPadding="false"
-                    android:fadingEdgeLength="64dp"
-                    android:paddingTop="32dp"
-                    android:paddingBottom="96dp"
+                    android:fadingEdgeLength="84dp"
+                    android:paddingTop="40dp"
+                    android:paddingBottom="108dp"
                     android:requiresFadingEdge="vertical"
                     android:scrollbars="none">
 

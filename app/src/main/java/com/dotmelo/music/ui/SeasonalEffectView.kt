@@ -236,13 +236,25 @@ class SeasonalEffectView @JvmOverloads constructor(
                 "fireflies" -> particles.add(
                     Particle(
                         x, y,
-                        vx = (Random.nextFloat() * 18f - 9f) * dp,
-                        vy = (Random.nextFloat() * 16f - 8f) * dp,
-                        size = (2.6f + Random.nextFloat() * 3.0f) * dp,
-                        alpha = 0.42f + Random.nextFloat() * 0.55f,
+                        vx = (Random.nextFloat() * 14f - 7f) * dp,
+                        vy = (Random.nextFloat() * 12f - 6f) * dp,
+                        size = (2.2f + Random.nextFloat() * 2.4f) * dp,
+                        alpha = if (isLightBg) 0.28f + Random.nextFloat() * 0.34f else 0.34f + Random.nextFloat() * 0.42f,
                         phase = Random.nextFloat() * (2f * PI.toFloat()),
                         rot = 0f, vrot = 0f,
-                        color = if (i % 3 == 0) Color.parseColor("#FF2E54") else Color.parseColor("#FDE047")
+                        color = if (isLightBg) {
+                            when (i % 3) {
+                                0 -> Color.parseColor("#D71921")
+                                1 -> Color.parseColor("#2563EB")
+                                else -> Color.parseColor("#D97706")
+                            }
+                        } else {
+                            when (i % 3) {
+                                0 -> Color.parseColor("#FF2E54")
+                                1 -> Color.parseColor("#FDE047")
+                                else -> Color.parseColor("#38BDF8")
+                            }
+                        }
                     )
                 )
             }

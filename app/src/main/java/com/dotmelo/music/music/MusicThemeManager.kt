@@ -1038,7 +1038,7 @@ object MusicThemeManager {
     }
 
     fun getSeasonalEffect(ctx: Context): String =
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_SEASONAL_EFFECT, "off") ?: "off"
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_SEASONAL_EFFECT, "fireflies") ?: "fireflies"
 
     fun setSeasonalEffect(ctx: Context, effect: String) {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

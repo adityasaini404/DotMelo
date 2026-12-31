@@ -658,11 +658,11 @@ class MainActivity : AppCompatActivity() {
         val studioInk = Color.parseColor("#111318")
 
         binding.miniPlayerCard.background = when {
-            miniStyle == "oled" -> MusicThemeManager.pillDrawable(Color.parseColor("#000000"), Color.parseColor("#2A2A32"), 28f, density)
-            theme.isNothingMono -> MusicThemeManager.dotCardDrawable(theme, 28f, density, highlighted = true)
-            isVinylStudio -> MusicThemeManager.pillDrawable(studioPaper, Color.parseColor("#E3E7EF"), 24f, density)
-            isGlassMini -> LiquidGlassDrawable(theme, 28f, density, highlighted = true)
-            else -> MusicThemeManager.cardDrawable(theme, 28f, density, highlighted = true)
+            miniStyle == "oled" -> MusicThemeManager.pillDrawable(Color.parseColor("#000000"), Color.parseColor("#2A2A32"), 24f, density)
+            theme.isNothingMono -> MusicThemeManager.dotCardDrawable(theme, 18f, density, highlighted = true)
+            isVinylStudio -> MusicThemeManager.pillDrawable(studioPaper, Color.parseColor("#E3E7EF"), 20f, density)
+            isGlassMini -> LiquidGlassDrawable(theme, 24f, density, highlighted = true)
+            else -> MusicThemeManager.cardDrawable(theme, 22f, density, highlighted = true)
         }
         binding.miniArtCard.strokeColor = if (isVinylStudio) studioInk else ColorUtils.setAlphaComponent(theme.accentColor, 200)
         binding.miniArtRing.dotMatrixMode = theme.isNothingMono
@@ -671,22 +671,20 @@ class MainActivity : AppCompatActivity() {
         binding.miniTitle.setTextColor(theme.primaryTextColor)
         binding.miniArtist.setTextColor(theme.mutedTextColor)
         binding.miniPrev.imageTintList = ColorStateList.valueOf(theme.primaryTextColor)
-        binding.miniPrev.background = if (theme.isNothingMono) {
-            DotBorderDrawable(Color.TRANSPARENT, theme.strokeColor, 16f, density, 1.3f, 3.0f)
-        } else null
+        binding.miniPrev.background = null
         val useCookieMini = MusicThemeManager.isWavyPlayPause(this) && !theme.isNothingMono
         binding.miniPlayPauseWrap.background = when {
             useCookieMini -> PolygonCookieDrawable(if (isVinylStudio) studioInk else theme.accentColor, sides = 10, indent = 0.085f)
-            isVinylStudio -> MusicThemeManager.pillDrawable(studioInk, Color.TRANSPARENT, 19f, density)
+            isVinylStudio -> MusicThemeManager.pillDrawable(studioInk, Color.TRANSPARENT, 17f, density)
             theme.isNothingMono -> DotBorderDrawable(
                 fillColor = if (theme.isLight) Color.parseColor("#0A0A0C") else Color.WHITE,
                 dotStrokeColor = Color.parseColor("#D71921"),
-                radiusDp = 19f,
+                radiusDp = 17f,
                 density = density,
-                dotSizeDp = 1.8f,
-                dotGapDp = 3.2f
+                dotSizeDp = 1.6f,
+                dotGapDp = 3.0f
             )
-            else -> MusicThemeManager.ctaDrawable(theme, 19f, density)
+            else -> MusicThemeManager.ctaDrawable(theme, 17f, density)
         }
         binding.miniPlayPause.imageTintList = ColorStateList.valueOf(
             when {
@@ -696,9 +694,7 @@ class MainActivity : AppCompatActivity() {
             }
         )
         binding.miniNext.imageTintList = ColorStateList.valueOf(theme.primaryTextColor)
-        binding.miniNext.background = if (theme.isNothingMono) {
-            DotBorderDrawable(Color.TRANSPARENT, theme.strokeColor, 16f, density, 1.3f, 3.0f)
-        } else null
+        binding.miniNext.background = null
         binding.miniClose.imageTintList = ColorStateList.valueOf(theme.mutedTextColor)
         MusicThemeManager.styleLinearProgress(binding.miniProgress, theme, density, forceWavy = theme.uiArchitecture == "material_you")
         binding.miniProgress.visibility = View.GONE
@@ -718,11 +714,11 @@ class MainActivity : AppCompatActivity() {
         binding.miniArtRing.visibility = if (showMiniWave) View.GONE else View.VISIBLE
         val lpArtCard = binding.miniArtCard.layoutParams as? ViewGroup.LayoutParams
         if (lpArtCard != null) {
-            val sizePx = ((if (showMiniWave) 42 else 38) * density).toInt()
+            val sizePx = ((if (showMiniWave) 35 else 32) * density).toInt()
             lpArtCard.width = sizePx
             lpArtCard.height = sizePx
             binding.miniArtCard.layoutParams = lpArtCard
-            binding.miniArtCard.radius = (if (theme.uiArchitecture == "material_you") 13f else 19f) * density
+            binding.miniArtCard.radius = (if (theme.uiArchitecture == "material_you") 11f else if (theme.isNothingMono) 9f else 17f) * density
         }
     }
 }

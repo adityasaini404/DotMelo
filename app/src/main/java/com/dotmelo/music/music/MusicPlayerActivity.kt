@@ -353,35 +353,42 @@ class MusicPlayerActivity : AppCompatActivity() {
 
     private fun applyPlayerStyleGeometry() {
         val dp = resources.displayMetrics.density
+        val screenW = resources.displayMetrics.widthPixels
+        val screenH = resources.displayMetrics.heightPixels
         binding.mpStyleSwitcherPill.text = shortStyleBadge(playerStyle)
         val ctrlMode = effectiveControlMode()
         val isTurntable = playerStyle == "vinyl_turntable"
         val isArcDial = playerStyle == "arc_dial"
         val isM3Full = playerStyle == "m3_expressive_full"
-        val inArt = stageMode == StageMode.ARTWORK && !bgVideoFrameRendered
+        val onArtworkTab = stageMode == StageMode.ARTWORK
+        val inArt = onArtworkTab && !bgVideoFrameRendered
 
         binding.mpTurntableVinylView.isVisible = isTurntable && inArt
         binding.mpEdgeBleedArtWrap.isVisible = (isArcDial || isM3Full) && inArt
-        binding.mpArcDialOverlay.isVisible = isArcDial && inArt
-        binding.mpInlineLyricSnippet.isVisible = isTurntable && inArt
+        binding.mpEdgeBleedArt.layoutParams = binding.mpEdgeBleedArt.layoutParams.apply {
+            height = (screenH * 0.56f).toInt().coerceAtLeast((360 * dp).toInt())
+        }
+        binding.mpArcDialOverlay.isVisible = isArcDial && onArtworkTab
+        binding.mpInlineLyricSnippet.isVisible = isTurntable && onArtworkTab
 
-        val showRail = ctrlMode == "vertical_rail" && stageMode == StageMode.ARTWORK
-        val showPillDeck = ctrlMode == "pill_expressive" && stageMode == StageMode.ARTWORK
+        val showRail = ctrlMode == "vertical_rail" && onArtworkTab
+        val showPillDeck = ctrlMode == "pill_expressive" && onArtworkTab
         val showClassicDeck = !showRail && !showPillDeck
 
         binding.mpRightVerticalRail.isVisible = showRail
         binding.mpTransportClassicRow.isVisible = showClassicDeck
-        binding.mpBottomActionsBar.isVisible = showClassicDeck
+        binding.mpBottomActionsBar.isVisible = showClassicDeck && stageMode != StageMode.LYRICS
         binding.mpTransportM3PillWrap.isVisible = showPillDeck
         binding.mpM3BottomSplitRow.isVisible = showPillDeck
         binding.mpNextUpBar.isVisible = showRail
-        binding.mpVolumeRow.isVisible = (showRail || showPillDeck) && stageMode == StageMode.ARTWORK
+        binding.mpVolumeRow.isVisible = (showRail || showPillDeck) && onArtworkTab
+        binding.mpMetaRow.isVisible = stageMode != StageMode.LYRICS
 
-        val showLinearSeek = !(isArcDial && stageMode == StageMode.ARTWORK)
+        val showLinearSeek = !(isArcDial && onArtworkTab)
         binding.mpSeekBar.isVisible = showLinearSeek
         binding.mpElapsed.isVisible = showLinearSeek
         binding.mpRemaining.isVisible = showLinearSeek
-        binding.mpSourcePill.isVisible = MusicThemeManager.isShowCodecBadge(this)
+        binding.mpSourcePill.isVisible = MusicThemeManager.isShowCodecBadge(this) && stageMode != StageMode.LYRICS
 
         val railPad = if (showRail) (58 * dp).toInt() else 0
         binding.mpMetaRow.setPadding(0, 0, railPad, 0)
@@ -398,12 +405,17 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpNothingDotMatrix.isVisible = playerStyle == "nothing_dots" && inArt
         binding.mpArtGlow.isVisible = playerStyle != "minimal_slate" && !isTurntable && !isArcDial && !isM3Full && inArt
 
-        val (playWdp, playHdp) = when (playerStyle) {
-            "material_you" -> 76 to 60
-            "vinyl_studio" -> 68 to 56
-            "minimal_slate" -> 58 to 58
-            "violet_halo" -> 66 to 66
-            else -> 62 to 62
+        val sidePadPx = ((if (showRail) 104 else 38) * dp).toInt()
+        val fillCardSize = (screenW - sidePadPx).coerceAtMost((screenH * 0.45f).toInt()).coerceAtLeast((244 * dp).toInt())
+        val compactZenSize = (screenW - ((if (showRail) 118 else 64) * dp).toInt()).coerceAtMost((screenH * 0.40f).toInt()).coerceAtLeast((232 * dp).toInt())
+
+        val (playWdp, playHdp) = when {
+            ctrlMode == "dots_console" -> 62 to 62
+            playerStyle == "material_you" -> 76 to 60
+            playerStyle == "vinyl_studio" -> 68 to 56
+            playerStyle == "minimal_slate" -> 58 to 58
+            playerStyle == "violet_halo" -> 66 to 66
+            else -> 64 to 64
         }
         binding.mpPlayPauseBtn.layoutParams = (binding.mpPlayPauseBtn.layoutParams).apply {
             width = (playWdp * dp).toInt()
@@ -418,74 +430,74 @@ class MusicPlayerActivity : AppCompatActivity() {
                 binding.mpArtCard.translationX = -32f * dp
                 binding.mpArtCard.translationY = 0f
                 binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
-                    width = (214 * dp).toInt()
-                    height = (214 * dp).toInt()
+                    width = (224 * dp).toInt()
+                    height = (224 * dp).toInt()
                 }
             }
             "violet_halo" -> {
-                binding.mpArtCard.radius = 136f * dp
+                binding.mpArtCard.radius = fillCardSize / 2f
                 binding.mpArtCard.strokeWidth = (2.8f * dp).toInt()
                 binding.mpArtCard.rotation = 0f
                 binding.mpArtCard.translationX = 0f
                 binding.mpArtCard.translationY = 0f
                 binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
-                    width = (272 * dp).toInt()
-                    height = (272 * dp).toInt()
+                    width = compactZenSize
+                    height = compactZenSize
                 }
             }
             "lime_volt" -> {
-                binding.mpArtCard.radius = 22f * dp
+                binding.mpArtCard.radius = 24f * dp
                 binding.mpArtCard.strokeWidth = (2.0f * dp).toInt()
                 binding.mpArtCard.rotation = 0f
                 binding.mpArtCard.translationX = 0f
                 binding.mpArtCard.translationY = 0f
                 binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
-                    width = (272 * dp).toInt()
-                    height = (272 * dp).toInt()
+                    width = fillCardSize
+                    height = fillCardSize
                 }
             }
             "nothing_dots" -> {
-                binding.mpArtCard.radius = 14f * dp
+                binding.mpArtCard.radius = 18f * dp
                 binding.mpArtCard.strokeWidth = (1.8f * dp).toInt()
                 binding.mpArtCard.rotation = 0f
                 binding.mpArtCard.translationX = 0f
                 binding.mpArtCard.translationY = 0f
                 binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
-                    width = (260 * dp).toInt()
-                    height = (260 * dp).toInt()
+                    width = fillCardSize
+                    height = fillCardSize
                 }
             }
             "liquid_glass" -> {
                 binding.mpArtCard.radius = 28f * dp
-                binding.mpArtCard.strokeWidth = (1.5f * dp).toInt().coerceAtLeast(1)
+                binding.mpArtCard.strokeWidth = (1.6f * dp).toInt().coerceAtLeast(1)
                 binding.mpArtCard.rotation = 0f
                 binding.mpArtCard.translationX = 0f
                 binding.mpArtCard.translationY = 0f
                 binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
-                    width = (284 * dp).toInt()
-                    height = (284 * dp).toInt()
+                    width = fillCardSize
+                    height = fillCardSize
                 }
             }
             "minimal_slate" -> {
-                binding.mpArtCard.radius = 12f * dp
+                binding.mpArtCard.radius = 16f * dp
                 binding.mpArtCard.strokeWidth = (1f * dp).toInt().coerceAtLeast(1)
                 binding.mpArtCard.rotation = 0f
                 binding.mpArtCard.translationX = 0f
                 binding.mpArtCard.translationY = 0f
                 binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
-                    width = (256 * dp).toInt()
-                    height = (256 * dp).toInt()
+                    width = compactZenSize
+                    height = compactZenSize
                 }
             }
             "material_you" -> {
-                binding.mpArtCard.radius = 30f * dp
-                binding.mpArtCard.strokeWidth = (2.0f * dp).toInt()
+                binding.mpArtCard.radius = 32f * dp
+                binding.mpArtCard.strokeWidth = (1.8f * dp).toInt()
                 binding.mpArtCard.rotation = 0f
                 binding.mpArtCard.translationX = 0f
                 binding.mpArtCard.translationY = 0f
                 binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
-                    width = (274 * dp).toInt()
-                    height = (274 * dp).toInt()
+                    width = fillCardSize
+                    height = fillCardSize
                 }
             }
             else -> { // "ember_glass"
@@ -495,8 +507,8 @@ class MusicPlayerActivity : AppCompatActivity() {
                 binding.mpArtCard.translationX = 0f
                 binding.mpArtCard.translationY = 0f
                 binding.mpArtCard.layoutParams = (binding.mpArtCard.layoutParams).apply {
-                    width = (276 * dp).toInt()
-                    height = (276 * dp).toInt()
+                    width = fillCardSize
+                    height = fillCardSize
                 }
             }
         }
@@ -577,32 +589,27 @@ class MusicPlayerActivity : AppCompatActivity() {
         val baseTheme = MusicThemeManager.current(this)
         val isLyricsDarkScrim = stageMode == StageMode.LYRICS && !baseTheme.isNothingMono
         theme = if ((isVideoActive || isLyricsDarkScrim) && baseTheme.isLight) MusicThemeManager.themes.first() else baseTheme
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            val lightBars = !isVideoActive && !isLyricsDarkScrim && theme.isLight
-            isAppearanceLightStatusBars = lightBars
-            isAppearanceLightNavigationBars = lightBars
-        }
         val dp = resources.displayMetrics.density
         val isTurntable = playerStyle == "vinyl_turntable" && !isVideoActive
         val isArcDial = playerStyle == "arc_dial" && !isVideoActive
         val isM3Full = playerStyle == "m3_expressive_full" && !isVideoActive
-        val isEdgeStageDark = isTurntable || isArcDial || isM3Full
-        val isFullBleed = (playerStyle == "ember_glass" || playerStyle == "liquid_glass" || theme.isGlass || stageMode == StageMode.LYRICS) && !theme.isNothingMono && !isEdgeStageDark
+        val isEdgeStageDark = !isVideoActive && !baseTheme.isLight && (isTurntable || isArcDial || isM3Full)
+        val isLightEdgeStage = !isVideoActive && baseTheme.isLight && !isLyricsDarkScrim && (isTurntable || isArcDial || isM3Full)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            val lightBars = !isVideoActive && !isLyricsDarkScrim && theme.isLight && !isEdgeStageDark
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
+        }
+        val isFullBleed = !isVideoActive && (playerStyle == "ember_glass" || playerStyle == "liquid_glass" || theme.isGlass || stageMode == StageMode.LYRICS) && !theme.isNothingMono && !isTurntable && !isArcDial && !isM3Full
         val isVinylStudio = playerStyle == "vinyl_studio" && !isVideoActive
-        val isNothingDots = (theme.isNothingMono || playerStyle == "nothing_dots") && playerStyle != "liquid_glass" && !isEdgeStageDark
+        val isNothingDots = (theme.isNothingMono || playerStyle == "nothing_dots") && playerStyle != "liquid_glass" && !isTurntable && !isArcDial && !isM3Full
         val isMinimalSlate = playerStyle == "minimal_slate" && !isVideoActive
-        val isLiquidStyle = (playerStyle == "liquid_glass" || theme.isGlass) && !isEdgeStageDark
+        val isLiquidStyle = (playerStyle == "liquid_glass" || theme.isGlass) && !isTurntable && !isArcDial && !isM3Full
         val isMaterial = (theme.uiArchitecture == "material_you" || playerStyle == "material_you" || isM3Full) && !isVideoActive
         val isLimeVolt = playerStyle == "lime_volt"
         val ctrlMode = effectiveControlMode()
         val primaryInk = if (isVideoActive || isLyricsDarkScrim || isEdgeStageDark) Color.WHITE else theme.primaryTextColor
         val mutedInk = if (isVideoActive || isLyricsDarkScrim || isEdgeStageDark) Color.parseColor("#CBD5E1") else theme.mutedTextColor
-        if (isEdgeStageDark) {
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
-            }
-        }
         binding.mpSeasonalOverlay.setEffect(
             MusicThemeManager.getSeasonalEffect(this),
             !isVideoActive && !isLyricsDarkScrim && theme.isLight
@@ -635,12 +642,19 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpEdgeBleedArtWrap.isVisible = showEdgeArtNow
         binding.mpTurntableVinylView.isVisible = isTurntable && stageMode == StageMode.ARTWORK && !isVideoActive
         if (showEdgeArtNow) {
-            val bleedCanvas = ColorUtils.blendARGB(Color.parseColor("#18110E"), dynamicAccentMid ?: theme.accentColor, if (isM3Full) 0.34f else 0.24f)
+            val bleedCanvas = if (isLightEdgeStage) {
+                ColorUtils.blendARGB(theme.bgBottomColor, dynamicAccentTop ?: theme.accentColor, 0.14f)
+            } else {
+                ColorUtils.blendARGB(Color.parseColor("#18110E"), dynamicAccentMid ?: theme.accentColor, if (isM3Full) 0.34f else 0.24f)
+            }
             binding.mpOuterRoot.setBackgroundColor(bleedCanvas)
             binding.mpRoot.setBackgroundColor(Color.TRANSPARENT)
             binding.mpEdgeBleedTopScrim.background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#88000000"), Color.TRANSPARENT)
+                intArrayOf(
+                    if (isLightEdgeStage) Color.parseColor("#55000000") else Color.parseColor("#88000000"),
+                    Color.TRANSPARENT
+                )
             )
             binding.mpEdgeBleedFade.background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -652,12 +666,19 @@ class MusicPlayerActivity : AppCompatActivity() {
                 )
             )
         } else if (isTurntable && stageMode == StageMode.ARTWORK && !isVideoActive) {
-            val turntableBg = Color.parseColor("#1D1E22")
+            val turntableBg = if (isLightEdgeStage) theme.bgTopColor else Color.parseColor("#1D1E22")
             binding.mpOuterRoot.setBackgroundColor(turntableBg)
-            binding.mpRoot.background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.TRANSPARENT, Color.parseColor("#141518"), Color.parseColor("#121316"))
-            )
+            binding.mpRoot.background = if (isLightEdgeStage) {
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.TRANSPARENT, theme.bgTopColor, theme.bgBottomColor)
+                )
+            } else {
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.TRANSPARENT, Color.parseColor("#141518"), Color.parseColor("#121316"))
+                )
+            }
             binding.mpTurntableVinylView.accentColor = theme.accentColor
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -1199,46 +1220,27 @@ class MusicPlayerActivity : AppCompatActivity() {
             else -> null
         }
 
-        binding.mpLyricsFrame.background = when {
-            stageMode != StageMode.LYRICS -> null
-            isNothingDots -> DotGridCardDrawable(theme.surfaceColor, theme.strokeColor, theme.primaryTextColor, 22f, dp)
-            isLiquidStyle -> LiquidGlassDrawable(theme, 26f, dp, highlighted = false)
-            isMaterial -> GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(Color.parseColor("#0D1526"), dynamicAccentTop ?: theme.accentColor, 0.56f), 230),
-                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(Color.parseColor("#070A12"), dynamicAccentMid ?: theme.accentEndColor, 0.40f), 244)
-                )
-            ).apply {
-                cornerRadius = 28f * dp
-                setStroke((1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(Color.WHITE, 42))
-            }
-            else -> GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(Color.parseColor("#090C14"), dynamicAccentTop ?: theme.accentColor, 0.48f), 220),
-                    ColorUtils.setAlphaComponent(Color.parseColor("#05070C"), 240)
-                )
-            ).apply {
-                cornerRadius = 26f * dp
-                setStroke((1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(Color.WHITE, 32))
-            }
-        }
-        val padLyr = if (stageMode == StageMode.LYRICS) (14 * dp).toInt() else 0
-        binding.mpLyricsFrame.setPadding(padLyr, padLyr, padLyr, (6 * dp).toInt())
+        binding.mpLyricsFrame.background = null
+        val padLyr = if (stageMode == StageMode.LYRICS) (4 * dp).toInt() else 0
+        binding.mpLyricsFrame.setPadding(padLyr, 0, padLyr, 0)
         binding.mpLyricsMiniTrackCard.background = when {
-            isNothingDots -> DotBorderDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp, 1.3f, 3.0f)
-            isLiquidStyle -> LiquidGlassDrawable(theme, 16f, dp, highlighted = false)
-            else -> MusicThemeManager.pillDrawable(Color.parseColor("#4D000000"), Color.parseColor("#38FFFFFF"), 16f, dp)
+            isNothingDots -> DotBorderDrawable(theme.elevatedColor, theme.strokeColor, 16f, dp, 1.3f, 3.0f)
+            isLiquidStyle -> LiquidGlassDrawable(theme, 18f, dp, highlighted = false)
+            else -> MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(Color.BLACK, 92),
+                ColorUtils.setAlphaComponent(Color.WHITE, 46),
+                18f,
+                dp
+            )
         }
         val lyrHeaderInk = if (isNothingDots) theme.primaryTextColor else Color.WHITE
-        val lyrHeaderMuted = if (isNothingDots) theme.mutedTextColor else Color.parseColor("#CBD5E1")
+        val lyrHeaderMuted = if (isNothingDots) theme.mutedTextColor else Color.parseColor("#D6DFEE")
         binding.mpLyricsTrackTitle.setTextColor(lyrHeaderInk)
         binding.mpLyricsTrackSub.setTextColor(lyrHeaderMuted)
         binding.mpLyricsCopyAllBtn.background = MusicThemeManager.pillDrawable(
-            if (isNothingDots) theme.surfaceColor else ColorUtils.setAlphaComponent(theme.accentColor, 165),
-            if (isNothingDots) theme.strokeColor else Color.parseColor("#44FFFFFF"),
-            12f,
+            if (isNothingDots) theme.surfaceColor else ColorUtils.setAlphaComponent(theme.accentColor, 175),
+            if (isNothingDots) theme.strokeColor else Color.parseColor("#52FFFFFF"),
+            13f,
             dp
         )
         binding.mpLyricsCopyAllBtn.setTextColor(
@@ -1307,17 +1309,22 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpRoot.setBackgroundColor(Color.TRANSPARENT)
         binding.mpBgVideoWrap.isVisible = true
         binding.mpFullBleedWrap.isVisible = false
-        binding.mpLyricsFrame.background = if (stageMode == StageMode.LYRICS) {
-            MusicThemeManager.pillDrawable(Color.parseColor("#8A000000"), Color.parseColor("#24FFFFFF"), 22f, dp)
-        } else {
-            null
-        }
-        binding.mpControlDeckCard.background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.parseColor("#AA090C14"), Color.parseColor("#DA050609"))
-        ).apply {
-            cornerRadius = 26f * dp
-            setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#42FFFFFF"))
+        binding.mpLyricsFrame.background = null
+        val ctrlMode = effectiveControlMode()
+        val isTurntable = playerStyle == "vinyl_turntable"
+        val isArcDial = playerStyle == "arc_dial"
+        val isM3Full = playerStyle == "m3_expressive_full"
+        binding.mpControlDeckCard.background = when {
+            isTurntable || isArcDial || isM3Full || ctrlMode == "vertical_rail" || ctrlMode == "pill_expressive" || playerStyle == "ember_glass" -> null
+            ctrlMode == "dots_console" -> DotGridCardDrawable(Color.parseColor("#A6050507"), Color.parseColor("#D71921"), Color.WHITE, 22f, dp)
+            playerStyle == "liquid_glass" || theme.isGlass -> LiquidGlassDrawable(theme.copy(isLight = false), 26f, dp, highlighted = false)
+            else -> GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#78090C14"), Color.parseColor("#B8050609"))
+            ).apply {
+                cornerRadius = 26f * dp
+                setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#38FFFFFF"))
+            }
         }
         binding.mpDeckAudioLabLabel.setTextColor(Color.WHITE)
         val partyOn = PartyRoomManager.roomState.value.active
@@ -1374,15 +1381,35 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpBottomLyricsBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
         binding.mpBottomEqBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
         binding.mpBottomTimerBtn.imageTintList = ColorStateList.valueOf(Color.WHITE)
-        binding.mpPlayPauseBg.background = MusicThemeManager.ctaDrawable(theme, 32f, dp)
-        binding.mpPlayPauseIcon.imageTintList = ColorStateList.valueOf(MusicThemeManager.ctaTextColor(theme))
+        if (ctrlMode == "dots_console" || playerStyle == "nothing_dots") {
+            binding.mpPlayPauseBg.background = DotBorderDrawable(Color.WHITE, Color.parseColor("#D71921"), 32f, dp, 2f, 3.6f)
+            binding.mpPlayPauseIcon.imageTintList = ColorStateList.valueOf(Color.BLACK)
+        } else if (playerStyle == "material_you" || ctrlMode == "pill_expressive") {
+            binding.mpPlayPauseBg.background = PolygonCookieDrawable(theme.accentColor, sides = 12, indent = 0.07f)
+            binding.mpPlayPauseIcon.imageTintList = ColorStateList.valueOf(MusicThemeManager.ctaTextColor(theme))
+        } else {
+            binding.mpPlayPauseBg.background = MusicThemeManager.ctaDrawable(theme, 32f, dp)
+            binding.mpPlayPauseIcon.imageTintList = ColorStateList.valueOf(MusicThemeManager.ctaTextColor(theme))
+        }
         binding.mpLyricsStylePill.background = MusicThemeManager.pillDrawable(
             Color.parseColor("#99000000"), ColorUtils.setAlphaComponent(theme.accentColor, 180), 12f, dp
         )
         binding.mpLyricsStylePill.setTextColor(Color.WHITE)
+        binding.mpSeekBar.seekStyle = when {
+            ctrlMode == "dots_console" || playerStyle == "nothing_dots" -> "nothing_dots"
+            ctrlMode == "pill_expressive" || playerStyle == "material_you" || isM3Full -> "m3_wavy"
+            else -> MusicThemeManager.getSeekBarStyle(this)
+        }
         binding.mpSeekBar.activeColor = theme.accentColor
         binding.mpSeekBar.trackColor = Color.parseColor("#55FFFFFF")
         binding.mpSeekBar.thumbColor = Color.WHITE
+        binding.mpArcDialSeekBar.activeColor = Color.WHITE
+        binding.mpArcDialSeekBar.trackColor = Color.parseColor("#55FFFFFF")
+        binding.mpStageInlineLyricPrimary.setTextColor(Color.WHITE)
+        binding.mpStageInlineLyricSub.setTextColor(Color.parseColor("#CBD5E1"))
+        binding.mpInlineLyricSnippet.setTextColor(Color.WHITE)
+        binding.mpNextUpLabel.setTextColor(Color.parseColor("#CBD5E1"))
+        binding.mpNextUpTitle.setTextColor(Color.WHITE)
     }
 
     private fun updateSegmentPillsUi() {
@@ -1913,20 +1940,22 @@ class MusicPlayerActivity : AppCompatActivity() {
 
     private fun syncM3SplitButtons(st: MusicPlaybackState, dp: Float) {
         val isVideoActive = videoBgEnabled && bgVideoFrameRendered
-        val isLyricsDarkScrim = stageMode == StageMode.LYRICS && !theme.isNothingMono
+        val baseTheme = MusicThemeManager.current(this)
+        val isLyricsDarkScrim = stageMode == StageMode.LYRICS && !baseTheme.isNothingMono
         val isTurntable = playerStyle == "vinyl_turntable" && !isVideoActive
         val isArcDial = playerStyle == "arc_dial" && !isVideoActive
         val isM3Full = playerStyle == "m3_expressive_full" && !isVideoActive
-        val isEdgeStageDark = isTurntable || isArcDial || isM3Full
-        val mutedInk = if (isVideoActive || isLyricsDarkScrim || isEdgeStageDark) Color.parseColor("#CBD5E1") else theme.mutedTextColor
+        val isEdgeStageDark = !isVideoActive && !baseTheme.isLight && (isTurntable || isArcDial || isM3Full)
+        val onDarkSurface = isVideoActive || isLyricsDarkScrim || isEdgeStageDark
+        val mutedInk = if (onDarkSurface) Color.parseColor("#CBD5E1") else theme.mutedTextColor
         val m3ToneDark = ColorUtils.blendARGB(Color.parseColor("#2B211C"), dynamicAccentMid ?: theme.accentColor, 0.25f)
-        val inactiveFill = if (isEdgeStageDark) m3ToneDark else MusicThemeManager.m3Tokens(theme).surfaceContainerHigh
-        val activeFill = if (isEdgeStageDark) {
+        val inactiveFill = if (onDarkSurface) m3ToneDark else MusicThemeManager.m3Tokens(theme).surfaceContainerHigh
+        val activeFill = if (onDarkSurface) {
             ColorUtils.blendARGB(m3ToneDark, theme.accentColor, 0.56f)
         } else {
             theme.accentColor
         }
-        val activeInk = if (isEdgeStageDark) Color.WHITE else MusicThemeManager.ctaTextColor(theme)
+        val activeInk = if (onDarkSurface) Color.WHITE else MusicThemeManager.ctaTextColor(theme)
 
         val rOuter = 21f * dp
         val rInner = 4f * dp
@@ -2263,7 +2292,9 @@ class MusicPlayerActivity : AppCompatActivity() {
                         rp.text = if (st.repeatMode == MusicRepeatMode.ONE) "Repeat 1" else "Repeat"
                     }
 
-                    val effectiveInk = if (videoBgEnabled && bgVideoFrameRendered) Color.WHITE else theme.primaryTextColor
+                    val baseThemeNow = MusicThemeManager.current(this@MusicPlayerActivity)
+                    val isEdgeDarkStage = !baseThemeNow.isLight && playerStyle in listOf("vinyl_turntable", "arc_dial", "m3_expressive_full")
+                    val effectiveInk = if ((videoBgEnabled && bgVideoFrameRendered) || isEdgeDarkStage) Color.WHITE else theme.primaryTextColor
                     val isLiked = st.likedIds.contains(tr.id)
                     val likedHeartTint = if (theme.isNothingMono) Color.parseColor("#D71921") else Color.parseColor("#EC4899")
                     binding.mpLikeBtn.setImageResource(if (isLiked) R.drawable.ic_heart else R.drawable.ic_heart_outline)
@@ -2271,9 +2302,8 @@ class MusicPlayerActivity : AppCompatActivity() {
                         if (isLiked) likedHeartTint else effectiveInk
                     )
                     binding.mpRailLikeBtn.setImageResource(if (isLiked) R.drawable.ic_heart else R.drawable.ic_heart_outline)
-                    val edgeDarkNow = playerStyle in listOf("vinyl_turntable", "arc_dial", "m3_expressive_full") && !(videoBgEnabled && bgVideoFrameRendered)
                     binding.mpRailLikeBtn.imageTintList = ColorStateList.valueOf(
-                        if (isLiked) likedHeartTint else if (edgeDarkNow) Color.WHITE else effectiveInk
+                        if (isLiked) likedHeartTint else effectiveInk
                     )
                     binding.mpDownloadBtn.imageTintList = ColorStateList.valueOf(effectiveInk)
                     binding.mpShuffleBtn.imageTintList = ColorStateList.valueOf(
@@ -3177,13 +3207,20 @@ class MusicPlayerActivity : AppCompatActivity() {
                 ).apply { cornerRadius = 18f * dp }
                 lStyle == "cinema_sub" -> GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.TRANSPARENT, Color.parseColor("#D8060912"), Color.TRANSPARENT)
+                    intArrayOf(Color.TRANSPARENT, Color.parseColor("#CC05070E"), Color.TRANSPARENT)
                 ).apply { cornerRadius = 16f * dp }
+                lStyle == "apple_float" -> GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(dynArtTint, if (onDarkSurface) 34 else 24),
+                        ColorUtils.setAlphaComponent(theme.accentEndColor, if (onDarkSurface) 16 else 10)
+                    )
+                ).apply { cornerRadius = 22f * dp }
                 else -> GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
                     intArrayOf(
-                        ColorUtils.setAlphaComponent(dynArtTint, if (onDarkSurface) 68 else 42),
-                        ColorUtils.setAlphaComponent(theme.accentEndColor, if (onDarkSurface) 32 else 18),
+                        ColorUtils.setAlphaComponent(dynArtTint, if (onDarkSurface) 52 else 34),
+                        ColorUtils.setAlphaComponent(theme.accentEndColor, if (onDarkSurface) 22 else 14),
                         Color.TRANSPARENT
                     )
                 ).apply { cornerRadius = 22f * dp }
@@ -3191,10 +3228,10 @@ class MusicPlayerActivity : AppCompatActivity() {
             if (active && autoScroll && lineChanged) {
                 binding.mpLyricsScroll.post {
                     if (!isDestroyed && binding.mpLyricsScroll.height > 0) {
-                        val targetY = (tv.top + (tv.height / 2) - (binding.mpLyricsScroll.height * 0.42f).toInt()).coerceAtLeast(0)
+                        val targetY = (tv.top + (tv.height / 2) - (binding.mpLyricsScroll.height * 0.38f).toInt()).coerceAtLeast(0)
                         ObjectAnimator.ofInt(binding.mpLyricsScroll, "scrollY", binding.mpLyricsScroll.scrollY, targetY).apply {
-                            duration = 380L
-                            interpolator = DecelerateInterpolator(1.6f)
+                            duration = 400L
+                            interpolator = DecelerateInterpolator(1.65f)
                             start()
                         }
                     }
@@ -3401,7 +3438,7 @@ class MusicPlayerActivity : AppCompatActivity() {
         val waitingForVideo = videoBgEnabled && !isVideoMode && !bgVideoFrameRendered && stNow.currentTrack?.localUri.isNullOrBlank() &&
             (stNow.isVideoSearching || stNow.videoOptions.isNotEmpty())
         val isEdgeStage = playerStyle in listOf("vinyl_turntable", "arc_dial", "m3_expressive_full") && !bgVideoFrameRendered
-        val isFullBleed = (playerStyle == "ember_glass" || playerStyle == "liquid_glass" || theme.isGlass || stageMode == StageMode.LYRICS) && !theme.isNothingMono && !isEdgeStage
+        val isFullBleed = !bgVideoFrameRendered && (playerStyle == "ember_glass" || playerStyle == "liquid_glass" || theme.isGlass || stageMode == StageMode.LYRICS) && !theme.isNothingMono && !isEdgeStage
         val showArt = stageMode == StageMode.ARTWORK && !bgVideoFrameRendered
         applyPlayerStyleGeometry()
         binding.mpBgVideoShimmer.isVisible = showArt && waitingForVideo && !isEdgeStage
@@ -3449,8 +3486,7 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpFullBleedWrap.isVisible = false
         binding.mpEdgeBleedArtWrap.isVisible = false
         binding.mpTurntableVinylView.isVisible = false
-        binding.mpArcDialOverlay.isVisible = false
-        binding.mpInlineLyricSnippet.isVisible = false
+        applyPlayerStyleGeometry()
         binding.mpBgVideoWrap.animate().cancel()
         if (binding.mpBgVideoWrap.visibility != View.VISIBLE) {
             binding.mpBgVideoWrap.alpha = 0f
