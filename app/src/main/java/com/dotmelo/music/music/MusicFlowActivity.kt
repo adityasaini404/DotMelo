@@ -5,11 +5,17 @@ import android.animation.ObjectAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -180,6 +186,13 @@ class MusicFlowActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
+            setPageTransformer { page, position ->
+                val absPos = kotlin.math.abs(position).coerceIn(0f, 1f)
+                page.alpha = 1f - absPos * 0.28f
+                val s = 1f - absPos * 0.055f
+                page.scaleX = s
+                page.scaleY = s
+            }
         }
         root.addView(pager)
 
@@ -458,12 +471,14 @@ class MusicFlowActivity : AppCompatActivity() {
             holder.videoSlot.alpha = 1f
             holder.artCard.isVisible = false
             holder.artGlow.isVisible = false
+            holder.haloRing.isVisible = false
         } else {
             // Keep VISIBLE at 0.01f so Android attaches SurfaceTexture and triggers onRenderedFirstFrame()
             holder.videoSlot.visibility = View.VISIBLE
             holder.videoSlot.alpha = 0.01f
             holder.artCard.isVisible = true
             holder.artGlow.isVisible = true
+            holder.haloRing.isVisible = true
         }
     }
 
@@ -538,6 +553,7 @@ class MusicFlowActivity : AppCompatActivity() {
             it.artCard.scaleX = 1f
             it.artCard.scaleY = 1f
             it.artGlow.isVisible = true
+            it.haloRing.isVisible = true
         }
         val rp = reelVideoPlayer ?: run {
             val okFactory = OkHttpDataSource.Factory(NetClient.videoClient)
@@ -617,6 +633,7 @@ class MusicFlowActivity : AppCompatActivity() {
                                     }
                                     .start()
                                 h.artGlow.isVisible = false
+                                h.haloRing.isVisible = false
                             }
                             // Adaptive upgrade: if started on <=480p and higher HD exists, upgrade seamlessly once playing smoothly
                             val curStUp = MusicPlayerController.state.value
@@ -750,6 +767,7 @@ class MusicFlowActivity : AppCompatActivity() {
             h.videoSlot.isVisible = false
             h.videoSlot.alpha = 0f
             h.artGlow.isVisible = true
+            h.haloRing.isVisible = true
             if (wasActive && !h.artCard.isVisible) {
                 h.artCard.animate().cancel()
                 h.artCard.isVisible = true
@@ -1577,27 +1595,46 @@ class MusicFlowActivity : AppCompatActivity() {
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
                     intArrayOf(
-                        ColorUtils.setAlphaComponent(theme.accentColor, 140),
-                        ColorUtils.setAlphaComponent(theme.accentEndColor, 95)
+                        ColorUtils.setAlphaComponent(theme.accentColor, 145),
+                        ColorUtils.setAlphaComponent(theme.accentEndColor, 105)
                     )
                 ).apply {
                     shape = GradientDrawable.OVAL
                 }
                 alpha = 0.55f
-                layoutParams = FrameLayout.LayoutParams((326 * dp).toInt(), (326 * dp).toInt(), Gravity.CENTER).apply {
+                layoutParams = FrameLayout.LayoutParams((336 * dp).toInt(), (336 * dp).toInt(), Gravity.CENTER).apply {
                     bottomMargin = (36 * dp).toInt()
                 }
             }
             root.addView(artGlow)
 
-            val artCard = MaterialCardView(parent.context).apply {
-                radius = 24f * dp
-                cardElevation = 12f * dp
-                strokeWidth = (1f * dp).toInt().coerceAtLeast(1)
-                strokeColor = Color.parseColor("#3DFFFFFF")
-                layoutParams = FrameLayout.LayoutParams((286 * dp).toInt(), (286 * dp).toInt(), Gravity.CENTER).apply {
+            val haloRing = DotPulseHaloView(parent.context, theme.accentColor, theme.accentEndColor).apply {
+                layoutParams = FrameLayout.LayoutParams((348 * dp).toInt(), (348 * dp).toInt(), Gravity.CENTER).apply {
                     bottomMargin = (36 * dp).toInt()
                 }
+            }
+            root.addView(haloRing)
+
+            val artCard = MaterialCardView(parent.context).apply {
+                radius = 26f * dp
+                cardElevation = 16f * dp
+                strokeWidth = (1.2f * dp).toInt().coerceAtLeast(1)
+                strokeColor = Color.parseColor("#4DFFFFFF")
+                layoutParams = FrameLayout.LayoutParams((292 * dp).toInt(), (292 * dp).toInt(), Gravity.CENTER).apply {
+                    bottomMargin = (36 * dp).toInt()
+                }
+            }
+            val artBackdrop = ImageView(parent.context).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                alpha = 0.52f
+                visibility = View.GONE
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRenderEffect(RenderEffect.createBlurEffect(36f, 36f, Shader.TileMode.CLAMP))
+                }
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
             }
             val artImg = ImageView(parent.context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -1606,6 +1643,54 @@ class MusicFlowActivity : AppCompatActivity() {
                     FrameLayout.LayoutParams.MATCH_PARENT
                 )
             }
+            val artTopHighlight = View(parent.context).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        Color.parseColor("#24FFFFFF"),
+                        Color.TRANSPARENT,
+                        Color.parseColor("#68000000")
+                    )
+                )
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+            val miniEqBadge = LinearLayout(parent.context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = MusicThemeManager.pillDrawable(
+                    Color.parseColor("#9E090C14"),
+                    ColorUtils.setAlphaComponent(theme.accentColor, 175),
+                    12f,
+                    dp
+                )
+                setPadding((9 * dp).toInt(), (4 * dp).toInt(), (9 * dp).toInt(), (4 * dp).toInt())
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.END
+                ).apply {
+                    setMargins(0, 0, (10 * dp).toInt(), (10 * dp).toInt())
+                }
+            }
+            val miniEqView = DotPulseMiniEqView(parent.context, theme.accentColor).apply {
+                layoutParams = LinearLayout.LayoutParams((20 * dp).toInt(), (12 * dp).toInt()).apply {
+                    marginEnd = (5 * dp).toInt()
+                }
+            }
+            val miniEqText = TextView(parent.context).apply {
+                text = "PULSE"
+                textSize = 9.2f
+                typeface = Typeface.MONOSPACE
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                letterSpacing = 0.08f
+            }
+            miniEqBadge.addView(miniEqView)
+            miniEqBadge.addView(miniEqText)
+
             val shimmerOverlay = ShimmerSkeletonView(parent.context, 24f).apply {
                 alpha = 0.45f
                 visibility = View.GONE
@@ -1614,7 +1699,10 @@ class MusicFlowActivity : AppCompatActivity() {
                     FrameLayout.LayoutParams.MATCH_PARENT
                 )
             }
+            artCard.addView(artBackdrop)
             artCard.addView(artImg)
+            artCard.addView(artTopHighlight)
+            artCard.addView(miniEqBadge)
             artCard.addView(shimmerOverlay)
             root.addView(artCard)
 
@@ -1803,7 +1891,8 @@ class MusicFlowActivity : AppCompatActivity() {
             root.addView(bottomWrap)
 
             return FlowVH(
-                root, blurBg, videoSlot, artGlow, artCard, artImg, shimmerOverlay, loadingPill, centerPlayGlyph, heartBurst,
+                root, blurBg, videoSlot, artGlow, haloRing, artCard, artBackdrop, artImg, miniEqView,
+                shimmerOverlay, loadingPill, centerPlayGlyph, heartBurst,
                 lyricPrimary, lyricNext, titleTv, artistTv, badgeTv,
                 likeWrap, likeIcon, commentWrap, shareWrap, saveWrap, moreWrap, progress
             )
@@ -1834,8 +1923,11 @@ class MusicFlowActivity : AppCompatActivity() {
         val blurBg: ImageView,
         val videoSlot: FrameLayout,
         val artGlow: View,
+        val haloRing: DotPulseHaloView,
         val artCard: MaterialCardView,
+        val artBackdrop: ImageView,
         val artImg: ImageView,
+        val miniEqView: DotPulseMiniEqView,
         val shimmerOverlay: ShimmerSkeletonView,
         val loadingPill: TextView,
         val centerPlayGlyph: ImageView,
@@ -1856,6 +1948,7 @@ class MusicFlowActivity : AppCompatActivity() {
 
         private var boundTrack: MusicTrack? = null
         private var glowAnim: AnimatorSet? = null
+        private var floatAnim: AnimatorSet? = null
         private var lastArtPlayState: Boolean? = null
         private val hidePulseRunnable = Runnable {
             centerPlayGlyph.animate()
@@ -1874,23 +1967,69 @@ class MusicFlowActivity : AppCompatActivity() {
             centerPlayGlyph.visibility = View.GONE
             glowAnim?.cancel()
             glowAnim = null
+            floatAnim?.cancel()
+            floatAnim = null
+            artCard.translationY = 0f
+            artGlow.scaleX = 1f
+            artGlow.scaleY = 1f
+            haloRing.isPlayingActive = false
+            miniEqView.isPlayingActive = false
             lastArtPlayState = null
         }
 
         private fun updateGlowAndArtScale(playing: Boolean) {
             if (lastArtPlayState == playing) return
             lastArtPlayState = playing
-            val s = if (playing) 1.0f else 0.95f
+            haloRing.isPlayingActive = playing
+            miniEqView.isPlayingActive = playing
+            val reduced = MusicThemeManager.isReducedMotion(root.context)
+            val s = if (playing) 1.0f else 0.94f
             artCard.animate()
                 .scaleX(s)
                 .scaleY(s)
-                .setDuration(220L)
+                .setDuration(240L)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
             artGlow.animate()
-                .alpha(if (playing) 0.68f else 0.36f)
-                .setDuration(260L)
+                .alpha(if (playing) 0.72f else 0.34f)
+                .setDuration(280L)
                 .start()
+            glowAnim?.cancel()
+            glowAnim = null
+            floatAnim?.cancel()
+            floatAnim = null
+            if (playing && !reduced) {
+                val dpLoc = root.resources.displayMetrics.density
+                glowAnim = AnimatorSet().apply {
+                    playTogether(
+                        ObjectAnimator.ofFloat(artGlow, View.SCALE_X, 0.95f, 1.09f).apply {
+                            repeatMode = ObjectAnimator.REVERSE
+                            repeatCount = ObjectAnimator.INFINITE
+                            duration = 2400L
+                        },
+                        ObjectAnimator.ofFloat(artGlow, View.SCALE_Y, 0.95f, 1.09f).apply {
+                            repeatMode = ObjectAnimator.REVERSE
+                            repeatCount = ObjectAnimator.INFINITE
+                            duration = 2400L
+                        }
+                    )
+                    start()
+                }
+                floatAnim = AnimatorSet().apply {
+                    playTogether(
+                        ObjectAnimator.ofFloat(artCard, View.TRANSLATION_Y, -5.5f * dpLoc, 5.5f * dpLoc).apply {
+                            repeatMode = ObjectAnimator.REVERSE
+                            repeatCount = ObjectAnimator.INFINITE
+                            duration = 3400L
+                            interpolator = DecelerateInterpolator(1.2f)
+                        }
+                    )
+                    start()
+                }
+            } else {
+                artCard.animate().translationY(0f).setDuration(240L).start()
+                artGlow.animate().scaleX(1f).scaleY(1f).setDuration(240L).start()
+            }
         }
 
         private fun showReelPlayPausePulse(willPlay: Boolean) {
@@ -1924,7 +2063,45 @@ class MusicFlowActivity : AppCompatActivity() {
             }
             badgeTv.text = tr.displayQualityBadge()
             blurBg.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, currentTheme.accentColor)
-            artImg.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, currentTheme.accentColor)
+            artBackdrop.visibility = View.GONE
+            artImg.scaleType = ImageView.ScaleType.CENTER_CROP
+            artImg.setPadding(0, 0, 0, 0)
+            if (tr.imageUrl.isNotBlank()) {
+                artBackdrop.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, currentTheme.accentColor)
+                val dpLoc = root.resources.displayMetrics.density
+                artImg.imageTintList = null
+                artImg.load(tr.imageUrl) {
+                    crossfade(true)
+                    placeholder(R.drawable.ic_music)
+                    error(R.drawable.ic_music)
+                    listener(onSuccess = { _, result ->
+                        val dw = result.drawable.intrinsicWidth
+                        val dh = result.drawable.intrinsicHeight
+                        if (dw > 0 && dh > 0 && dw.toFloat() / dh.toFloat() > 1.22f) {
+                            artImg.scaleType = ImageView.ScaleType.FIT_CENTER
+                            val pad = (6 * dpLoc).toInt()
+                            artImg.setPadding(pad, pad, pad, pad)
+                            artBackdrop.visibility = View.VISIBLE
+                        } else {
+                            artImg.scaleType = ImageView.ScaleType.CENTER_CROP
+                            artImg.setPadding(0, 0, 0, 0)
+                            artBackdrop.visibility = View.GONE
+                        }
+                    })
+                }
+            } else {
+                artImg.loadHdArtwork("", R.drawable.ic_music, currentTheme.accentColor)
+            }
+            if (!MusicThemeManager.isReducedMotion(root.context)) {
+                artCard.alpha = 0f
+                artCard.translationY = 18f * root.resources.displayMetrics.density
+                artCard.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(260L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
             val showingVideo = videoEnabled && videoFrameRendered && activeVideoTrackId == tr.id
             val loadingVideo = videoEnabled && activeVideoTrackId == tr.id && !showingVideo
             videoSlot.isVisible = showingVideo || loadingVideo
@@ -1937,6 +2114,7 @@ class MusicFlowActivity : AppCompatActivity() {
             loadingPill.isVisible = loadingVideo
             artCard.isVisible = !showingVideo
             artGlow.isVisible = !showingVideo
+            haloRing.isVisible = !showingVideo
 
             val detector = GestureDetector(root.context, object : GestureDetector.SimpleOnGestureListener() {
                 override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
@@ -2088,6 +2266,124 @@ class MusicFlowActivity : AppCompatActivity() {
                 lyricPrimary.isVisible = false
                 lyricNext.isVisible = false
             }
+        }
+    }
+}
+
+class DotPulseHaloView(
+    context: Context,
+    private val accentColor: Int,
+    private val accentEndColor: Int
+) : View(context) {
+
+    var isPlayingActive: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                if (value) invalidate()
+            }
+        }
+
+    private var phase = 0f
+    private var lastNs = 0L
+    private val dp = resources.displayMetrics.density
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val oval = RectF()
+
+    override fun onDraw(canvas: Canvas) {
+        val now = System.nanoTime()
+        val dt = if (lastNs == 0L) 0.016f else ((now - lastNs) / 1_000_000_000f).coerceIn(0.004f, 0.05f)
+        lastNs = now
+        if (isPlayingActive) {
+            phase += dt * 1.6f
+        }
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val cx = w / 2f
+        val cy = h / 2f
+        val baseR = (minOf(w, h) / 2f) - 10f * dp
+        if (baseR <= 10f) return
+
+        val pulse = 0.5f + 0.5f * sin(phase * 1.9f)
+        val outerR = baseR * (0.94f + 0.04f * pulse)
+        ringPaint.strokeWidth = 1.6f * dp
+        ringPaint.color = ColorUtils.setAlphaComponent(accentColor, if (isPlayingActive) (60 + 55 * pulse).toInt() else 36)
+        oval.set(cx - outerR, cy - outerR, cx + outerR, cy + outerR)
+        val startDeg = (phase * 28f) % 360f
+        canvas.drawArc(oval, startDeg, 105f, false, ringPaint)
+        ringPaint.color = ColorUtils.setAlphaComponent(accentEndColor, if (isPlayingActive) (50 + 50 * pulse).toInt() else 28)
+        canvas.drawArc(oval, startDeg + 180f, 105f, false, ringPaint)
+
+        // Orbiting dot-matrix constellation around the stage
+        val dots = 16
+        val dotR = baseR * 0.99f
+        for (i in 0 until dots) {
+            val angle = (i * (2.0 * PI / dots)) + phase * 0.38
+            val dx = cx + (dotR * cos(angle)).toFloat()
+            val dy = cy + (dotR * sin(angle)).toFloat()
+            val a = if (i % 4 == 0) 205 else 95
+            dotPaint.color = ColorUtils.setAlphaComponent(if (i % 2 == 0) accentColor else Color.WHITE, if (isPlayingActive) a else 52)
+            canvas.drawCircle(dx, dy, if (i % 4 == 0) 2.6f * dp else 1.5f * dp, dotPaint)
+        }
+
+        if (isPlayingActive && isAttachedToWindow) {
+            postInvalidateOnAnimation()
+        } else {
+            lastNs = 0L
+        }
+    }
+}
+
+class DotPulseMiniEqView(
+    context: Context,
+    private val accentColor: Int
+) : View(context) {
+
+    var isPlayingActive: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    private var t = 0f
+    private var lastNs = 0L
+    private val dp = resources.displayMetrics.density
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val now = System.nanoTime()
+        val dt = if (lastNs == 0L) 0.016f else ((now - lastNs) / 1_000_000_000f).coerceIn(0.004f, 0.05f)
+        lastNs = now
+        if (isPlayingActive) t += dt * 5.2f
+
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val bars = 4
+        val step = w / bars
+        barPaint.strokeWidth = 2.4f * dp
+        for (i in 0 until bars) {
+            val frac = if (isPlayingActive) {
+                (0.28f + 0.68f * ((sin(t + i * 1.35f) + 1f) * 0.5f))
+            } else {
+                0.24f
+            }
+            val x = step * i + step * 0.5f
+            val barH = (h * frac).coerceAtLeast(2.5f * dp)
+            barPaint.color = if (i == 1 || i == 2) Color.WHITE else accentColor
+            canvas.drawLine(x, h - 1f * dp, x, h - barH, barPaint)
+        }
+        if (isPlayingActive && isAttachedToWindow) {
+            postInvalidateOnAnimation()
+        } else {
+            lastNs = 0L
         }
     }
 }

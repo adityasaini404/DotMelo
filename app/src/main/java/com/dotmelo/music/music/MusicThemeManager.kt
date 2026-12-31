@@ -117,12 +117,16 @@ object MusicThemeManager {
 
     val seasonalEffects = listOf(
         "off" to "Off",
+        "fireflies" to "Dot Fireflies",
+        "starlight" to "Starlight Dust",
+        "aurora" to "Aurora Bokeh Orbs",
         "snow" to "Winter Snow",
+        "sakura" to "Sakura Blossom Breeze",
         "bubbles" to "Floating Bubbles",
         "autumn" to "Autumn Leaves",
         "petals" to "Spring Petals",
-        "rain" to "Monsoon Rain",
-        "fireflies" to "Dot Fireflies"
+        "embers" to "Concert Stage Embers",
+        "rain" to "Monsoon Mist"
     )
 
     val musicBottomStyles = listOf(

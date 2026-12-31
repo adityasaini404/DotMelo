@@ -30,6 +30,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -94,6 +95,7 @@ class MusicPlayerActivity : AppCompatActivity() {
     private var isDraggingQueueSheet = false
     private val triedBgUrls = mutableSetOf<String>()
     private var loadedArtUrl = ""
+    private var isWideArtwork = false
     private var loadedLyricsTrackId = ""
     private var currentLyrics = LyricsData()
     private var preloadedStageLyricsTrackId = ""
@@ -253,7 +255,7 @@ class MusicPlayerActivity : AppCompatActivity() {
         if (MusicThemeManager.isReducedMotion(this)) return
         val dp = resources.displayMetrics.density
         val targets = listOf(
-            binding.mpTopSegment,
+            binding.mpTopHeaderRow,
             binding.mpStageFrame,
             binding.mpMetaRow,
             binding.mpSeekBar,
@@ -369,9 +371,7 @@ class MusicPlayerActivity : AppCompatActivity() {
 
         binding.mpTurntableVinylView.isVisible = isTurntable && inArt
         binding.mpEdgeBleedArtWrap.isVisible = (isArcDial || isMaterial) && inArt
-        binding.mpEdgeBleedArt.layoutParams = binding.mpEdgeBleedArt.layoutParams.apply {
-            height = (screenH * (if (isMaterial) 0.52f else 0.48f)).toInt().coerceAtLeast((330 * dp).toInt())
-        }
+        applySmartArtworkFraming()
         binding.mpArcDialOverlay.isVisible = isArcDial && onArtworkTab
         binding.mpInlineLyricSnippet.isVisible = isTurntable && onArtworkTab
 
@@ -380,6 +380,7 @@ class MusicPlayerActivity : AppCompatActivity() {
         val showClassicDeck = !showRail && !showPillDeck
 
         binding.mpRightVerticalRail.isVisible = showRail
+        binding.mpArcDialSeekBar.rightSafePaddingDp = if (showRail) 58f else 6f
         binding.mpTransportClassicRow.isVisible = showClassicDeck
         binding.mpBottomActionsBar.isVisible = showClassicDeck && stageMode != StageMode.LYRICS
         binding.mpTransportM3PillWrap.isVisible = showPillDeck
@@ -577,7 +578,8 @@ class MusicPlayerActivity : AppCompatActivity() {
             binding.mpEdgeBleedTopScrim.background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    if (theme.isLight) Color.parseColor("#44FFFFFF") else Color.parseColor("#78000000"),
+                    ColorUtils.setAlphaComponent(bleedCanvas, if (theme.isLight) 215 else 210),
+                    ColorUtils.setAlphaComponent(bleedCanvas, if (theme.isLight) 110 else 118),
                     Color.TRANSPARENT
                 )
             )
@@ -585,11 +587,18 @@ class MusicPlayerActivity : AppCompatActivity() {
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
                     Color.TRANSPARENT,
-                    ColorUtils.setAlphaComponent(bleedCanvas, 84),
-                    ColorUtils.setAlphaComponent(bleedCanvas, 238),
+                    Color.TRANSPARENT,
+                    ColorUtils.setAlphaComponent(bleedCanvas, 88),
+                    ColorUtils.setAlphaComponent(bleedCanvas, 196),
+                    ColorUtils.setAlphaComponent(bleedCanvas, 246),
                     bleedCanvas
                 )
             )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                binding.mpEdgeBleedBackdrop.setRenderEffect(
+                    RenderEffect.createBlurEffect(46f, 46f, Shader.TileMode.CLAMP)
+                )
+            }
         } else if (isTurntable && stageMode == StageMode.ARTWORK && !isVideoActive) {
             val turntableCanvas = if (theme.isLight) theme.bgTopColor else ColorUtils.blendARGB(theme.bgTopColor, Color.parseColor("#111319"), 0.55f)
             binding.mpOuterRoot.setBackgroundColor(turntableCanvas)
@@ -802,13 +811,18 @@ class MusicPlayerActivity : AppCompatActivity() {
             Color.parseColor("#B30A0F1A"), ColorUtils.setAlphaComponent(theme.accentColor, 180), 18f, dp
         )
 
-        binding.mpSourcePill.background = MusicThemeManager.pillDrawable(
-            ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 24 else 36),
-            ColorUtils.setAlphaComponent(theme.accentColor, 120),
-            11f,
-            dp
-        )
-        binding.mpSourcePill.setTextColor(if (theme.isLight) theme.accentColor else primaryInk)
+        if (isTurntable || isArcDial) {
+            binding.mpSourcePill.background = null
+            binding.mpSourcePill.setTextColor(mutedInk)
+        } else {
+            binding.mpSourcePill.background = MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(theme.accentColor, if (theme.isLight) 24 else 36),
+                ColorUtils.setAlphaComponent(theme.accentColor, 120),
+                11f,
+                dp
+            )
+            binding.mpSourcePill.setTextColor(if (theme.isLight) theme.accentColor else primaryInk)
+        }
 
         val circleActionBg = if (isVideoActive) {
             MusicThemeManager.pillDrawable(Color.parseColor("#54000000"), Color.parseColor("#44FFFFFF"), 19f, dp)
@@ -1096,7 +1110,8 @@ class MusicPlayerActivity : AppCompatActivity() {
         val isLyricsFullscreen = stageMode == StageMode.LYRICS
         binding.mpTopHandle.isVisible = !isShowingBgVideo && !isLyricsFullscreen
         binding.mpTopHeaderRow.isVisible = !isLyricsFullscreen
-        binding.mpTopSegment.isVisible = !isLyricsFullscreen
+        // Keep stage & vinyl platter unobstructed on ARTWORK; show segment pills in Queue view
+        binding.mpTopSegment.isVisible = !isLyricsFullscreen && stageMode == StageMode.QUEUE
         binding.mpModeStripRow.isVisible = !isLyricsFullscreen
         binding.mpPlayingFrom.isVisible = false
         binding.mpBackBtn.isVisible = !isLyricsFullscreen
@@ -1712,6 +1727,10 @@ class MusicPlayerActivity : AppCompatActivity() {
             MusicHaptics.tick(it)
             setStageMode(StageMode.LYRICS)
         }
+        binding.mpStageInlineLyricPrimary.setOnClickListener {
+            MusicHaptics.tick(it)
+            setStageMode(StageMode.LYRICS)
+        }
 
         binding.mpArcDialSeekBar.onSeekListener = { prog, fromUser, isFinished ->
             if (fromUser) {
@@ -2133,20 +2152,28 @@ class MusicPlayerActivity : AppCompatActivity() {
                             .start()
                     }
                     if (tr.imageUrl.isNotBlank()) {
+                        isWideArtwork = false
+                        applySmartArtworkFraming()
                         binding.mpArtwork.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
+                        binding.mpArtBackdrop.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
                         binding.mpVinylCenterArt.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
                         binding.mpFullBleedArt.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
+                        binding.mpEdgeBleedBackdrop.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
                         binding.mpEdgeBleedArt.loadHdArtwork(tr.imageUrl, R.drawable.ic_music, theme.accentColor)
                         extractArtworkGlow(tr.imageUrl)
                     } else {
+                        isWideArtwork = false
+                        applySmartArtworkFraming()
                         dynamicAccentTop = null
                         dynamicAccentMid = null
                         binding.mpTurntableVinylView.setArtworkBitmap(null)
                         applyDynamicThemeBackground()
                         binding.mpArtwork.setImageResource(R.drawable.ic_music)
                         binding.mpArtwork.imageTintList = ColorStateList.valueOf(theme.accentColor)
+                        binding.mpArtBackdrop.setImageResource(R.drawable.ic_music)
                         binding.mpVinylCenterArt.setImageResource(R.drawable.ic_music)
                         binding.mpFullBleedArt.setImageResource(R.drawable.ic_music)
+                        binding.mpEdgeBleedBackdrop.setImageResource(R.drawable.ic_music)
                         binding.mpEdgeBleedArt.setImageResource(R.drawable.ic_music)
                     }
                 }
@@ -2697,6 +2724,50 @@ class MusicPlayerActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun applySmartArtworkFraming() {
+        val dp = resources.displayMetrics.density
+        val screenH = resources.displayMetrics.heightPixels
+        val isArcDial = playerStyle == "arc_dial"
+        val isMaterial = playerStyle == "material_you"
+        val bleedH = (screenH * (if (isMaterial) 0.56f else 0.52f)).toInt().coerceAtLeast((350 * dp).toInt())
+
+        val backdropLp = binding.mpEdgeBleedBackdrop.layoutParams as android.widget.FrameLayout.LayoutParams
+        backdropLp.height = (screenH * 0.62f).toInt().coerceAtLeast((390 * dp).toInt())
+        binding.mpEdgeBleedBackdrop.layoutParams = backdropLp
+
+        val bleedArtLp = binding.mpEdgeBleedArt.layoutParams as android.widget.FrameLayout.LayoutParams
+        if (isWideArtwork) {
+            bleedArtLp.height = (screenH * (if (isMaterial) 0.36f else 0.33f)).toInt().coerceAtLeast((240 * dp).toInt())
+            bleedArtLp.topMargin = (78 * dp).toInt()
+            val hPad = (16 * dp).toInt()
+            binding.mpEdgeBleedArt.setPadding(hPad, 0, hPad, 0)
+            binding.mpEdgeBleedArt.scaleType = ImageView.ScaleType.FIT_CENTER
+        } else {
+            bleedArtLp.height = bleedH
+            bleedArtLp.topMargin = 0
+            binding.mpEdgeBleedArt.setPadding(0, 0, 0, 0)
+            binding.mpEdgeBleedArt.scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+        binding.mpEdgeBleedArt.layoutParams = bleedArtLp
+
+        if (isWideArtwork) {
+            val pad = (6 * dp).toInt()
+            binding.mpArtwork.scaleType = ImageView.ScaleType.FIT_CENTER
+            binding.mpArtwork.setPadding(pad, pad, pad, pad)
+            binding.mpArtBackdrop.isVisible = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                binding.mpArtBackdrop.setRenderEffect(RenderEffect.createBlurEffect(34f, 34f, Shader.TileMode.CLAMP))
+            }
+        } else {
+            binding.mpArtwork.scaleType = ImageView.ScaleType.CENTER_CROP
+            binding.mpArtwork.setPadding(0, 0, 0, 0)
+            binding.mpArtBackdrop.isVisible = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                binding.mpArtBackdrop.setRenderEffect(null)
+            }
+        }
+    }
+
     private fun extractArtworkGlow(url: String) {
         lifecycleScope.launch {
             val req = ImageRequest.Builder(this@MusicPlayerActivity)
@@ -2706,8 +2777,14 @@ class MusicPlayerActivity : AppCompatActivity() {
                 .build()
             val res = imageLoader.execute(req)
             val bmp = (res as? SuccessResult)?.drawable?.let { (it as? BitmapDrawable)?.bitmap } ?: return@launch
+            val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+            val wide = aspect > 1.22f
             if (!isDestroyed) {
                 binding.mpTurntableVinylView.setArtworkBitmap(bmp)
+                if (wide != isWideArtwork) {
+                    isWideArtwork = wide
+                    applySmartArtworkFraming()
+                }
             }
             val allowPalette = !theme.isNothingMono || playerStyle in listOf("vinyl_turntable", "arc_dial", "material_you", "liquid_glass")
             if (!allowPalette) return@launch
@@ -2753,21 +2830,26 @@ class MusicPlayerActivity : AppCompatActivity() {
             val nextText = data.syncedLines.getOrNull(activeIdx + 1)?.text.orEmpty()
             binding.mpInlineLyricSnippet.text = "$curText  ›"
             binding.mpStageInlineLyricPrimary.text = curText
+            binding.mpStageInlineLyricPrimary.textSize = 20f
+            binding.mpStageInlineLyricPrimary.alpha = 1f
             binding.mpStageInlineLyricSub.text = nextText
             binding.mpStageInlineLyricSub.isVisible = nextText.isNotBlank()
         } else if (data.plainLyrics.isNotBlank()) {
             val lines = data.plainLyrics.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
-            val first = lines.firstOrNull().orEmpty().ifBlank { tr.title }
+            val first = lines.firstOrNull().orEmpty().ifBlank { "♪ Tap for Lyrics" }
             val second = lines.getOrNull(1).orEmpty()
             binding.mpInlineLyricSnippet.text = "$first  ›"
             binding.mpStageInlineLyricPrimary.text = first
+            binding.mpStageInlineLyricPrimary.textSize = 19f
+            binding.mpStageInlineLyricPrimary.alpha = 1f
             binding.mpStageInlineLyricSub.text = second
             binding.mpStageInlineLyricSub.isVisible = second.isNotBlank()
         } else {
-            binding.mpInlineLyricSnippet.text = "${tr.title} • Tap for Lyrics  ›"
-            binding.mpStageInlineLyricPrimary.text = tr.title
-            binding.mpStageInlineLyricSub.text = "${tr.artist} • Live Stream"
-            binding.mpStageInlineLyricSub.isVisible = true
+            binding.mpInlineLyricSnippet.text = "♪ Tap for Lyrics  ›"
+            binding.mpStageInlineLyricPrimary.text = "♪ Tap for synced lyrics  ›"
+            binding.mpStageInlineLyricPrimary.textSize = 14.5f
+            binding.mpStageInlineLyricPrimary.alpha = 0.78f
+            binding.mpStageInlineLyricSub.isVisible = false
         }
     }
 

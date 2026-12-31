@@ -144,12 +144,14 @@ class SeasonalEffectView @JvmOverloads constructor(
         particles.clear()
         val dp = resources.displayMetrics.density
         val count = when (effectId) {
-            "rain" -> 48
-            "snow" -> 40
+            "rain" -> 36
+            "snow" -> 38
             "bubbles" -> 22
             "autumn" -> 20
-            "petals" -> 24
-            "fireflies" -> 26
+            "petals", "sakura" -> 26
+            "fireflies", "embers" -> 28
+            "starlight" -> 42
+            "aurora" -> 12
             else -> 0
         }
         val autumnColors = intArrayOf(
@@ -163,6 +165,27 @@ class SeasonalEffectView @JvmOverloads constructor(
             Color.parseColor("#F472B6"),
             Color.parseColor("#FBCFE8")
         )
+        val sakuraColors = intArrayOf(
+            Color.parseColor("#FDA4AF"),
+            Color.parseColor("#FBCFE8"),
+            Color.parseColor("#FFF1F2"),
+            Color.parseColor("#F472B6")
+        )
+        val auroraColors = if (isLightBg) {
+            intArrayOf(
+                Color.parseColor("#60A5FA"),
+                Color.parseColor("#A78BFA"),
+                Color.parseColor("#F472B6"),
+                Color.parseColor("#34D399")
+            )
+        } else {
+            intArrayOf(
+                Color.parseColor("#38BDF8"),
+                Color.parseColor("#818CF8"),
+                Color.parseColor("#E879F9"),
+                Color.parseColor("#2DD4BF")
+            )
+        }
         val bubbleColors = if (isLightBg) {
             intArrayOf(Color.parseColor("#2563EB"), Color.parseColor("#7C3AED"), Color.parseColor("#D71921"))
         } else {
@@ -225,12 +248,71 @@ class SeasonalEffectView @JvmOverloads constructor(
                 "rain" -> particles.add(
                     Particle(
                         x, y,
-                        vx = -52f * dp,
-                        vy = (350f + Random.nextFloat() * 220f) * dp,
-                        size = (13f + Random.nextFloat() * 14f) * dp,
-                        alpha = 0.32f + Random.nextFloat() * 0.32f,
+                        vx = -28f * dp,
+                        vy = (260f + Random.nextFloat() * 140f) * dp,
+                        size = (11f + Random.nextFloat() * 12f) * dp,
+                        alpha = 0.14f + Random.nextFloat() * 0.14f,
                         phase = 0f, rot = 0f, vrot = 0f,
-                        color = if (isLightBg) Color.parseColor("#475569") else Color.parseColor("#E2E8F0")
+                        color = if (isLightBg) Color.parseColor("#64748B") else Color.parseColor("#94A3B8")
+                    )
+                )
+                "sakura" -> particles.add(
+                    Particle(
+                        x, y,
+                        vx = (12f + Random.nextFloat() * 20f) * dp,
+                        vy = (20f + Random.nextFloat() * 24f) * dp,
+                        size = (4.5f + Random.nextFloat() * 5.0f) * dp,
+                        alpha = 0.45f + Random.nextFloat() * 0.35f,
+                        phase = Random.nextFloat() * (2f * PI.toFloat()),
+                        rot = Random.nextFloat() * 360f,
+                        vrot = (Random.nextFloat() * 68f - 34f),
+                        color = sakuraColors[i % sakuraColors.size]
+                    )
+                )
+                "starlight" -> particles.add(
+                    Particle(
+                        x, y,
+                        vx = (Random.nextFloat() * 8f - 4f) * dp,
+                        vy = -(4f + Random.nextFloat() * 9f) * dp,
+                        size = (2.0f + Random.nextFloat() * 2.8f) * dp,
+                        alpha = if (isLightBg) 0.25f + Random.nextFloat() * 0.35f else 0.38f + Random.nextFloat() * 0.45f,
+                        phase = Random.nextFloat() * (2f * PI.toFloat()),
+                        rot = Random.nextFloat() * 45f, vrot = 14f,
+                        color = when {
+                            isLightBg && i % 2 == 0 -> Color.parseColor("#6366F1")
+                            isLightBg -> Color.parseColor("#D71921")
+                            i % 3 == 0 -> Color.WHITE
+                            i % 3 == 1 -> Color.parseColor("#BAE6FD")
+                            else -> Color.parseColor("#FDE68A")
+                        }
+                    )
+                )
+                "aurora" -> particles.add(
+                    Particle(
+                        x, y,
+                        vx = (Random.nextFloat() * 14f - 7f) * dp,
+                        vy = (Random.nextFloat() * 10f - 5f) * dp,
+                        size = (28f + Random.nextFloat() * 34f) * dp,
+                        alpha = if (isLightBg) 0.08f + Random.nextFloat() * 0.08f else 0.11f + Random.nextFloat() * 0.11f,
+                        phase = Random.nextFloat() * (2f * PI.toFloat()),
+                        rot = 0f, vrot = 0f,
+                        color = auroraColors[i % auroraColors.size]
+                    )
+                )
+                "embers" -> particles.add(
+                    Particle(
+                        x, y,
+                        vx = (Random.nextFloat() * 16f - 8f) * dp,
+                        vy = -(22f + Random.nextFloat() * 36f) * dp,
+                        size = (2.0f + Random.nextFloat() * 2.6f) * dp,
+                        alpha = 0.40f + Random.nextFloat() * 0.45f,
+                        phase = Random.nextFloat() * (2f * PI.toFloat()),
+                        rot = 0f, vrot = 0f,
+                        color = when (i % 3) {
+                            0 -> Color.parseColor("#FF2E54")
+                            1 -> Color.parseColor("#FB923C")
+                            else -> Color.parseColor("#FACC15")
+                        }
                     )
                 )
                 "fireflies" -> particles.add(
@@ -289,12 +371,25 @@ class SeasonalEffectView @JvmOverloads constructor(
                         p.y += p.vy * dt
                         if (p.y < -p.size * 2f) { p.y = heightF + p.size * 2f; p.x = Random.nextFloat() * widthF }
                     }
-                    "autumn", "petals" -> {
+                    "autumn", "petals", "sakura" -> {
                         p.x += (p.vx + sin(p.phase) * 26f) * dt
                         p.y += p.vy * dt
                         p.rot += p.vrot * dt
                         if (p.y > heightF + 25f) { p.y = -20f; p.x = Random.nextFloat() * widthF }
                         if (p.x > widthF + 25f) p.x = -15f
+                    }
+                    "embers" -> {
+                        p.x += (p.vx + sin(p.phase * 1.4f) * 14f) * dt
+                        p.y += p.vy * dt
+                        if (p.y < -20f) { p.y = heightF + 18f; p.x = Random.nextFloat() * widthF }
+                        if (p.x < 0f) p.x = widthF else if (p.x > widthF) p.x = 0f
+                    }
+                    "starlight", "aurora" -> {
+                        p.x += (p.vx + cos(p.phase * 0.7f) * 6f) * dt
+                        p.y += (p.vy + sin(p.phase * 0.7f) * 6f) * dt
+                        p.rot += p.vrot * dt
+                        if (p.y < -p.size) p.y = heightF + p.size else if (p.y > heightF + p.size) p.y = -p.size
+                        if (p.x < -p.size) p.x = widthF + p.size else if (p.x > widthF + p.size) p.x = -p.size
                     }
                     "rain" -> {
                         p.x += p.vx * dt
@@ -345,7 +440,7 @@ class SeasonalEffectView @JvmOverloads constructor(
                     paint.alpha = (p.alpha * 235).toInt().coerceIn(45, 195)
                     canvas.drawCircle(p.x - p.size * 0.34f, p.y - p.size * 0.34f, p.size * 0.22f, paint)
                 }
-                "autumn", "petals" -> {
+                "autumn", "petals", "sakura" -> {
                     canvas.save()
                     canvas.translate(p.x, p.y)
                     canvas.rotate(p.rot)
@@ -355,17 +450,45 @@ class SeasonalEffectView @JvmOverloads constructor(
                     path.quadTo(-p.size * 0.88f, 0f, 0f, -p.size)
                     path.close()
                     paint.color = p.color
-                    paint.alpha = (p.alpha * 245).toInt().coerceIn(60, 220)
+                    paint.alpha = (p.alpha * 225).toInt().coerceIn(50, 200)
                     canvas.drawPath(path, paint)
                     canvas.restore()
                 }
                 "rain" -> {
                     strokePaint.color = p.color
-                    strokePaint.strokeWidth = 1.5f * dp
-                    strokePaint.alpha = (p.alpha * 255).toInt().coerceIn(45, 175)
-                    canvas.drawLine(p.x, p.y, p.x - p.size * 0.24f, p.y + p.size, strokePaint)
+                    strokePaint.strokeWidth = 0.9f * dp
+                    strokePaint.alpha = (p.alpha * 255).toInt().coerceIn(22, 62)
+                    canvas.drawLine(p.x, p.y, p.x - p.size * 0.16f, p.y + p.size, strokePaint)
                 }
-                "fireflies" -> {
+                "starlight" -> {
+                    val tw = (0.30f + 0.70f * ((sin(p.phase * 2.4f) + 1f) * 0.5f))
+                    paint.color = p.color
+                    paint.alpha = (p.alpha * tw * 70).toInt().coerceIn(10, 70)
+                    canvas.drawCircle(p.x, p.y, p.size * 2.4f, paint)
+                    canvas.save()
+                    canvas.translate(p.x, p.y)
+                    canvas.rotate(p.rot)
+                    val s = p.size * (0.75f + 0.45f * tw)
+                    path.reset()
+                    path.moveTo(0f, -s * 1.6f)
+                    path.quadTo(s * 0.2f, -s * 0.2f, s * 1.6f, 0f)
+                    path.quadTo(s * 0.2f, s * 0.2f, 0f, s * 1.6f)
+                    path.quadTo(-s * 0.2f, s * 0.2f, -s * 1.6f, 0f)
+                    path.quadTo(-s * 0.2f, -s * 0.2f, 0f, -s * 1.6f)
+                    path.close()
+                    paint.alpha = (p.alpha * tw * 240).toInt().coerceIn(45, 225)
+                    canvas.drawPath(path, paint)
+                    canvas.restore()
+                }
+                "aurora" -> {
+                    val pulse = 0.85f + 0.25f * sin(p.phase * 0.8f)
+                    paint.color = p.color
+                    paint.alpha = (p.alpha * 110).toInt().coerceIn(12, 34)
+                    canvas.drawCircle(p.x, p.y, p.size * 1.45f * pulse, paint)
+                    paint.alpha = (p.alpha * 190).toInt().coerceIn(18, 52)
+                    canvas.drawCircle(p.x, p.y, p.size * 0.72f * pulse, paint)
+                }
+                "fireflies", "embers" -> {
                     val twinkle = (0.35f + 0.65f * ((sin(p.phase * 2.1f) + 1f) * 0.5f))
                     paint.color = p.color
                     paint.alpha = (p.alpha * twinkle * 95).toInt().coerceIn(18, 95)

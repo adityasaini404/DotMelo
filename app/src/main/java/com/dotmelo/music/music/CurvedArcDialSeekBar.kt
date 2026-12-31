@@ -53,6 +53,14 @@ class CurvedArcDialSeekBar @JvmOverloads constructor(
             }
         }
 
+    var rightSafePaddingDp: Float = 0f
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
     var activeColor: Int = Color.WHITE
         set(value) {
             field = value
@@ -102,12 +110,12 @@ class CurvedArcDialSeekBar @JvmOverloads constructor(
     }
 
     private fun buildCurve(w: Float, h: Float) {
-        val sx = 0f
-        val sy = h * 0.62f
-        val cx = w * 0.56f
-        val cy = h * 0.42f
-        val ex = w
-        val ey = 8f * dp
+        val sx = 4f * dp
+        val sy = h * 0.64f
+        val ex = (w - rightSafePaddingDp * dp).coerceAtLeast(w * 0.55f)
+        val cx = ex * 0.56f
+        val cy = h * 0.44f
+        val ey = 12f * dp
         fullPath.reset()
         fullPath.moveTo(sx, sy)
         fullPath.quadTo(cx, cy, ex, ey)
@@ -176,18 +184,21 @@ class CurvedArcDialSeekBar @JvmOverloads constructor(
         fillPaint.color = activeColor
         canvas.drawCircle(pos[0], pos[1], if (isDragging) 7.5f * dp else 5.5f * dp, fillPaint)
 
-        // Endpoint elapsed / total timestamps hugging ends cleanly
+        // Endpoint elapsed / total timestamps hugging ends cleanly without overlapping rail
+        val endX = (w - rightSafePaddingDp * dp).coerceAtLeast(w * 0.55f)
         textPaint.color = ColorUtils.setAlphaComponent(labelColor, 225)
         textPaint.textAlign = Paint.Align.LEFT
-        canvas.drawText(elapsedText, 12f * dp, h * 0.62f + 18f * dp, textPaint)
+        canvas.drawText(elapsedText, 10f * dp, h * 0.64f + 17f * dp, textPaint)
         textPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(durationText, w - 12f * dp, 24f * dp, textPaint)
+        canvas.drawText(durationText, (endX - 4f * dp).coerceAtLeast(60f * dp), 27f * dp, textPaint)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val w = width.toFloat().coerceAtLeast(1f)
-        val frac = (event.x / w).coerceIn(0f, 1f)
+        val endX = (w - rightSafePaddingDp * dp).coerceAtLeast(w * 0.55f)
+        val startX = 4f * dp
+        val frac = ((event.x - startX) / (endX - startX).coerceAtLeast(1f)).coerceIn(0f, 1f)
         val computed = (frac * max).toInt().coerceIn(0, max)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

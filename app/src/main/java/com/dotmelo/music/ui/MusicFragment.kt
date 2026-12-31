@@ -50,6 +50,9 @@ import com.dotmelo.music.utils.ShimmerHelper
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -92,7 +95,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     private var themeAdaptersDirty: Boolean = false
     private var settingsCategory: String = "all"      // all | appearance | audio | video | storage
     private var settingsQuery: String = ""
-    private var heroRotationOffset: Int = 0
+    private var heroRotationOffset: Int = ((System.currentTimeMillis() / 45_000L) % 48).toInt()
     private val scrollYBySection = HashMap<String, Int>()
     private var heroUserDragging: Boolean = false
     private val heroAutoHandler = Handler(Looper.getMainLooper())
@@ -489,10 +492,10 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val showHero = showDiscoverFull && MusicThemeManager.isShowHeroCarousel(requireContext()) && visibleTracks.isNotEmpty() && homeCategory != "videos"
         val isNothingTheme = activeThemeNow.isNothingMono
         val isMaterialOrGlass = activeThemeNow.uiArchitecture == "material_you" || activeThemeNow.isGlass
-        binding.musicHomeConsoleCard.isVisible = showDiscoverFull && isNothingTheme && MusicPlayerController.state.value.isPlaying
+        binding.musicHomeConsoleCard.isVisible = showDiscoverFull && isNothingTheme
         binding.musicHeroWrap.isVisible = showHero
         binding.musicHeroDots.isVisible = showHero && heroAdapter.realCount() > 1
-        binding.musicMixStrip.isVisible = showHero
+        binding.musicMixStrip.isVisible = showHero && !isNothingTheme
         binding.musicQuickDialSection.isVisible = showDiscoverFull && isMaterialOrGlass && visibleTracks.size >= 4 && homeCategory != "videos"
         binding.musicInlineDetailCard.isVisible = (isDiscover || isLibrary) && inlineDetailActive
         binding.musicDiscoverWrap.isVisible = isSearch && !hasQuery
@@ -558,9 +561,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicScroll.background = null
         binding.musicPinnedHeaderWrap.setBackgroundColor(Color.TRANSPARENT)
         binding.musicHeaderDivider.setBackgroundColor(theme.strokeColor)
-        binding.musicHomeConsoleCard.isVisible = activeSection == "discover" && !inlineDetailActive && theme.isNothingMono && MusicPlayerController.state.value.isPlaying
+        binding.musicHomeConsoleCard.isVisible = activeSection == "discover" && !inlineDetailActive && theme.isNothingMono
         binding.musicHomeConsoleCard.background = if (theme.isNothingMono) {
-            MusicThemeManager.dotCardDrawable(theme, 20f, dp, highlighted = MusicPlayerController.state.value.isPlaying)
+            MusicThemeManager.dotCardDrawable(theme, 18f, dp, highlighted = MusicPlayerController.state.value.isPlaying)
         } else {
             MusicThemeManager.expressiveSurfaceDrawable(theme, 20f, dp)
         }
@@ -4099,54 +4102,113 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     }
 
     private fun loadInitialFeed(forceRefresh: Boolean = false) {
-        if (homeFeed == null || forceRefresh) {
-            if (activeSection == "discover") {
-                context?.let { ShimmerHelper.populateMusicHomeSkeleton(binding.musicSkeletonWrap, it) }
-            }
-            binding.musicSkeletonWrap.isVisible = activeSection == "discover"
-            binding.musicProgress.isVisible = activeSection != "discover"
-            applySectionVisibility()
-        }
+        val ctxInit = context
         binding.musicEmptyText.isVisible = false
         viewLifecycleOwner.lifecycleScope.launch {
-            var feed = MusicRepository.fetchHomeFeed(forceRefresh = forceRefresh)
-            val ctx = context
-            val seedLang = ctx?.let { MusicThemeManager.getMusicLanguages(it).firstOrNull { l -> l != "all" } }.orEmpty()
-            val dynamicArtists = MusicRepository.fetchPopularArtists(
-                seedTracks = feed.trendingTracks + feed.appleChartsTracks,
-                languageHint = seedLang
-            )
-            if (_binding != null && dynamicArtists.isNotEmpty()) {
-                cachedArtistsList = dynamicArtists
-                prioritizeArtistsForTaste()
-            }
-            if (ctx != null) {
-                val langs = MusicThemeManager.getMusicLanguages(ctx).filter { it != "all" }
-                if (langs.isNotEmpty()) {
-                    val langTracks = langs.take(3).flatMap { lang ->
-                        MusicRepository.searchTracks("$lang trending hits 2026", 12, MusicSourceFilter.ALL)
-                    }.distinctBy { it.id }
-                    val cleanLangTracks = MusicRepository.filterTracksBySelectedLanguages(ctx, langTracks)
-                    if (cleanLangTracks.isNotEmpty()) {
-                        feed = feed.copy(
-                            trendingTracks = cleanLangTracks,
-                            appleChartsTracks = MusicRepository.filterTracksBySelectedLanguages(ctx, feed.appleChartsTracks),
-                            spotifyTracks = MusicRepository.filterTracksBySelectedLanguages(ctx, feed.spotifyTracks)
-                        )
+            var hasInstantCache = homeFeed != null
+            if (!forceRefresh && homeFeed == null && ctxInit != null) {
+                val snap = withContext(Dispatchers.IO) { MusicRepository.loadHomeSnapshot(ctxInit) }
+                if (snap != null && _binding != null) {
+                    hasInstantCache = true
+                    homeFeed = snap.feed
+                    if (snap.artists.isNotEmpty()) {
+                        cachedArtistsList = snap.artists
+                        prioritizeArtistsForTaste()
                     }
+                    if (snap.videos.isNotEmpty()) {
+                        homeVideos = snap.videos
+                        videoAdapter.update(snap.videos)
+                    }
+                    setupDiscoverGenresGrid()
+                    binding.musicSkeletonWrap.isVisible = false
+                    binding.musicProgress.isVisible = false
+                    refreshRecentListeningStrip()
+                    refreshCollectionCardsForPlatform()
+                    if (activeSection != "library" && activeSection != "downloads" && activeSection != "settings") {
+                        if (binding.musicSearchInput.text.isNullOrBlank()) onMoodSelected(selectedMood)
+                    }
+                    applySectionVisibility()
                 }
             }
-            val videos = MusicRepository.fetchMusicVideos(forceRefresh = forceRefresh)
+            if (!hasInstantCache) {
+                if (activeSection == "discover") {
+                    context?.let { ShimmerHelper.populateMusicHomeSkeleton(binding.musicSkeletonWrap, it) }
+                }
+                binding.musicSkeletonWrap.isVisible = activeSection == "discover"
+                binding.musicProgress.isVisible = activeSection != "discover"
+                applySectionVisibility()
+            }
+
+            val ctx = context
+            val langs = ctx?.let { MusicThemeManager.getMusicLanguages(it).filter { l -> l != "all" } }.orEmpty()
+            val seedLang = langs.firstOrNull().orEmpty()
+
+            val (feedInit, langTracks, dynamicArtists, videos) = coroutineScope {
+                val feedDef = async { MusicRepository.fetchHomeFeed(forceRefresh = forceRefresh) }
+                val langDef = async {
+                    if (ctx == null || langs.isEmpty()) emptyList()
+                    else {
+                        val suffix = if (heroRotationOffset % 2 == 0) "trending hits 2026" else "popular songs latest"
+                        langs.take(3).map { lang ->
+                            async { runCatching { MusicRepository.searchTracks("$lang $suffix", 12, MusicSourceFilter.ALL) }.getOrDefault(emptyList()) }
+                        }.awaitAll().flatten().distinctBy { it.id }
+                    }
+                }
+                val videosDef = async { runCatching { MusicRepository.fetchMusicVideos(forceRefresh = forceRefresh) }.getOrDefault(emptyList()) }
+                val f = feedDef.await()
+                val artistsDef = async {
+                    runCatching {
+                        MusicRepository.fetchPopularArtists(
+                            seedTracks = f.trendingTracks + f.appleChartsTracks,
+                            languageHint = seedLang
+                        )
+                    }.getOrDefault(emptyList())
+                }
+                val lt = langDef.await()
+                val da = artistsDef.await()
+                val v = videosDef.await()
+                listOf(f, lt, da, v)
+            }
+
+            var feed = feedInit as MusicHomeFeed
+            @Suppress("UNCHECKED_CAST")
+            val langRes = langTracks as List<MusicTrack>
+            @Suppress("UNCHECKED_CAST")
+            val artistsRes = dynamicArtists as List<MusicArtist>
+            @Suppress("UNCHECKED_CAST")
+            val videosRes = videos as List<MusicTrack>
+
             if (_binding == null) return@launch
+            if (artistsRes.isNotEmpty()) {
+                cachedArtistsList = artistsRes
+                prioritizeArtistsForTaste()
+            }
+            if (ctx != null && langs.isNotEmpty() && langRes.isNotEmpty()) {
+                val cleanLangTracks = MusicRepository.filterTracksBySelectedLanguages(ctx, langRes)
+                if (cleanLangTracks.isNotEmpty()) {
+                    feed = feed.copy(
+                        trendingTracks = cleanLangTracks,
+                        appleChartsTracks = MusicRepository.filterTracksBySelectedLanguages(ctx, feed.appleChartsTracks),
+                        spotifyTracks = MusicRepository.filterTracksBySelectedLanguages(ctx, feed.spotifyTracks)
+                    )
+                }
+            }
             homeFeed = feed
-            homeVideos = videos
-            videoAdapter.update(videos)
+            if (videosRes.isNotEmpty()) {
+                homeVideos = videosRes
+                videoAdapter.update(videosRes)
+            }
             setupDiscoverGenresGrid()
             binding.musicSkeletonWrap.isVisible = false
             binding.musicProgress.isVisible = false
             refreshRecentListeningStrip()
-
             refreshCollectionCardsForPlatform()
+
+            ctx?.let { appCtx ->
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    MusicRepository.saveHomeSnapshot(appCtx, feed, cachedArtistsList, homeVideos)
+                }
+            }
 
             when (activeSection) {
                 "library" -> showLibraryContent()
@@ -4729,24 +4791,64 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
 
         if (tracks.isEmpty()) return
 
-        addHorizontalTracksShelf(wrap, "TRENDING NOW • HORIZONTAL MIX", tracks.take(12), theme, dp)
-
-        val albums = homeFeed?.newAlbums.orEmpty().take(12)
-        if (albums.isNotEmpty()) {
-            addHorizontalCollectionsShelf(wrap, "FRESH RELEASES & ALBUMS", albums, theme, dp)
+        // Rotate shelf order on every session/refresh so Home always feels fresh like YouTube Music
+        val shift = if (tracks.size > 3) (heroRotationOffset % tracks.size) else 0
+        val freshOrder = tracks.drop(shift) + tracks.take(shift)
+        val firstHeading = when {
+            theme.isNothingMono -> "CONSOLE // TRENDING SPIN"
+            theme.uiArchitecture == "material_you" -> "Picked For You • Expressive Mix"
+            theme.isGlass -> "Frosted Studio • Trending Mix"
+            else -> "TRENDING NOW • HORIZONTAL MIX"
         }
+        addHorizontalTracksShelf(wrap, firstHeading, freshOrder.take(12), theme, dp)
 
-        addMoodBentoShelf(wrap, theme, dp)
+        // Reserved Top Dynamic Personalization Slots driven by user searches & listening taste
+        val searchSlot = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val tasteSlot = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(searchSlot)
+        wrap.addView(tasteSlot)
 
-        val recentSearch = MusicLibraryStore.searchHistory.value.firstOrNull()?.trim().orEmpty()
-        if (recentSearch.isNotBlank()) {
+        val recentSearches = MusicLibraryStore.searchHistory.value.map { it.trim() }.filter { it.length >= 2 }.distinct().take(2)
+        recentSearches.forEachIndexed { idx, sq ->
             viewLifecycleOwner.lifecycleScope.launch {
-                val matched = MusicRepository.searchTracks(recentSearch, 12, MusicSourceFilter.ALL)
+                val matched = MusicRepository.searchTracks(sq, 12, MusicSourceFilter.ALL)
                 if (_binding != null && activeSection == "discover" && !inlineDetailActive && matched.isNotEmpty()) {
-                    addHorizontalTracksShelf(wrap, "BECAUSE YOU SEARCHED • ${recentSearch.uppercase()}", matched, theme, dp)
+                    val heading = if (idx == 0) {
+                        "BECAUSE YOU SEARCHED • ${sq.uppercase()}"
+                    } else {
+                        "SIMILAR TO '${sq.uppercase()}'"
+                    }
+                    addHorizontalTracksShelf(searchSlot, heading, matched, theme, dp)
                 }
             }
         }
+
+        val taste = MusicRepository.analyzeListeningTaste(
+            MusicPlayerController.getRecentTracks(ctx),
+            MusicPlayerController.getLikedTracks(ctx)
+        )
+        val favArtist = taste?.topArtists?.firstOrNull().orEmpty()
+        if (favArtist.isNotBlank() && recentSearches.none { it.equals(favArtist, true) }) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val artistMix = MusicRepository.searchTracks("$favArtist radio hits", 12, MusicSourceFilter.ALL)
+                if (_binding != null && activeSection == "discover" && !inlineDetailActive && artistMix.isNotEmpty()) {
+                    addHorizontalTracksShelf(tasteSlot, "MIXED FOR YOUR VIBE • ${favArtist.uppercase()}", artistMix, theme, dp)
+                }
+            }
+        }
+
+        val albums = homeFeed?.newAlbums.orEmpty()
+        val rotatedAlbums = if (albums.size > 2 && heroRotationOffset > 0) {
+            val aShift = heroRotationOffset % albums.size
+            (albums.drop(aShift) + albums.take(aShift)).take(12)
+        } else {
+            albums.take(12)
+        }
+        if (rotatedAlbums.isNotEmpty()) {
+            addHorizontalCollectionsShelf(wrap, "FRESH RELEASES & ALBUMS", rotatedAlbums, theme, dp)
+        }
+
+        addMoodBentoShelf(wrap, theme, dp)
     }
 
     private fun addHorizontalTracksShelf(
@@ -5006,7 +5108,9 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         if (endlessShelfIndex >= shelfSpecs.size) return
         loadingEndlessShelf = true
         binding.musicEndlessProgress.isVisible = true
-        val (title, query) = shelfSpecs[endlessShelfIndex++]
+        val idxPick = (endlessShelfIndex + heroRotationOffset) % shelfSpecs.size
+        endlessShelfIndex++
+        val (title, query) = shelfSpecs[idxPick]
         viewLifecycleOwner.lifecycleScope.launch {
             val res = MusicRepository.searchTracks(query, 12, MusicSourceFilter.ALL)
             if (_binding != null && activeSection == "discover" && !inlineDetailActive) {

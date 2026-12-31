@@ -307,18 +307,25 @@ class PartyActivity : AppCompatActivity() {
     }
 
     private fun selectTab(tab: PartyTab) {
+        val changed = activeTab != tab
         activeTab = tab
         val dp = resources.displayMetrics.density
         val st = PartyRoomManager.roomState.value
         tabPills.forEach { (t, tv) ->
             val on = t == tab
             tv.background = if (on) MusicThemeManager.ctaDrawable(theme, 14f, dp)
-            else MusicThemeManager.pillDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp)
+            else null
             tv.setTextColor(if (on) MusicThemeManager.ctaTextColor(theme) else theme.mutedTextColor)
             if (t == PartyTab.REQUESTS) tv.isVisible = st.isHost
         }
         tabContainers.forEach { (t, box) ->
-            box.isVisible = (t == tab) && (t != PartyTab.REQUESTS || st.isHost)
+            val show = (t == tab) && (t != PartyTab.REQUESTS || st.isHost)
+            box.isVisible = show
+            if (show && changed && !MusicThemeManager.isReducedMotion(this)) {
+                box.alpha = 0f
+                box.translationY = 10f * dp
+                box.animate().alpha(1f).translationY(0f).setDuration(190L).start()
+            }
         }
     }
 
@@ -385,10 +392,34 @@ class PartyActivity : AppCompatActivity() {
                 setPadding(0, (6 * dp).toInt(), 0, (16 * dp).toInt())
             }
 
+            // Sleek Studio Live Status Hero Banner
+            setupCol.addView(TextView(this).apply {
+                text = "● LIVE PARTY STUDIO  •  ZERO-DRIFT SYNC"
+                textSize = 10f
+                letterSpacing = 0.08f
+                typeface = Typeface.MONOSPACE
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(theme.accentColor)
+                background = MusicThemeManager.pillDrawable(
+                    ColorUtils.setAlphaComponent(theme.accentColor, 26),
+                    ColorUtils.setAlphaComponent(theme.accentColor, 130),
+                    14f,
+                    dp
+                )
+                setPadding((12 * dp).toInt(), (5 * dp).toInt(), (12 * dp).toInt(), (5 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (12 * dp).toInt() }
+            })
+
             val hostCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = if (theme.isNothingMono) MusicThemeManager.dotCardDrawable(theme, 24f, dp, highlighted = true)
-                else MusicThemeManager.cardDrawable(theme, 24f, dp, highlighted = true)
+                background = when {
+                    theme.isNothingMono -> MusicThemeManager.dotCardDrawable(theme, 24f, dp, highlighted = true)
+                    theme.isGlass -> LiquidGlassDrawable(theme, 24f, dp, highlighted = true)
+                    else -> MusicThemeManager.cardDrawable(theme, 24f, dp, highlighted = true)
+                }
                 setPadding((18 * dp).toInt(), (18 * dp).toInt(), (18 * dp).toInt(), (18 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -397,13 +428,14 @@ class PartyActivity : AppCompatActivity() {
             }
             hostCard.addView(TextView(this).apply {
                 text = "Listen Together in Exact Lock"
-                textSize = 18.5f
+                textSize = 19.5f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(theme.primaryTextColor)
             })
             hostCard.addView(TextView(this).apply {
                 text = "Host a 4-digit Party room for millisecond-calibrated music sync across DotMelo Android devices, live chat, and instant song suggestions."
                 textSize = 12.5f
+                setLineSpacing(2f * dp, 1f)
                 setTextColor(theme.mutedTextColor)
                 setPadding(0, (5 * dp).toInt(), 0, (14 * dp).toInt())
             })
@@ -447,14 +479,19 @@ class PartyActivity : AppCompatActivity() {
 
             val joinCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = MusicThemeManager.cardDrawable(theme, 24f, dp)
+                background = when {
+                    theme.isNothingMono -> MusicThemeManager.dotCardDrawable(theme, 24f, dp, highlighted = false)
+                    theme.isGlass -> LiquidGlassDrawable(theme, 24f, dp, highlighted = false)
+                    else -> MusicThemeManager.cardDrawable(theme, 24f, dp)
+                }
                 setPadding((18 * dp).toInt(), (18 * dp).toInt(), (18 * dp).toInt(), (18 * dp).toInt())
             }
             joinCard.addView(TextView(this).apply {
                 text = "JOIN WITH 4-DIGIT CODE"
                 textSize = 11f
                 letterSpacing = 0.08f
-                setTypeface(null, Typeface.BOLD)
+                typeface = Typeface.MONOSPACE
+                setTypeface(typeface, Typeface.BOLD)
                 setTextColor(theme.accentColor)
                 setPadding(0, 0, 0, (10 * dp).toInt())
             })
@@ -463,11 +500,14 @@ class PartyActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             val codeEt = EditText(this).apply {
-                hint = "e.g. 4829"
+                hint = "4829"
+                gravity = Gravity.CENTER
                 inputType = InputType.TYPE_CLASS_NUMBER
                 filters = arrayOf(InputFilter.LengthFilter(4))
-                textSize = 17f
+                textSize = 20f
+                letterSpacing = 0.22f
                 typeface = Typeface.MONOSPACE
+                setTypeface(typeface, Typeface.BOLD)
                 setTextColor(theme.primaryTextColor)
                 setHintTextColor(theme.mutedTextColor)
                 setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
@@ -507,6 +547,13 @@ class PartyActivity : AppCompatActivity() {
             setupCol.addView(joinCard)
             setupScroll.addView(setupCol)
             bodyHolder.addView(setupScroll)
+            if (!MusicThemeManager.isReducedMotion(this)) {
+                listOf(hostCard, joinCard).forEachIndexed { idx, card ->
+                    card.alpha = 0f
+                    card.translationY = 18f * dp
+                    card.animate().alpha(1f).translationY(0f).setStartDelay(idx * 70L).setDuration(260L).start()
+                }
+            }
             return
         }
 
@@ -626,12 +673,15 @@ class PartyActivity : AppCompatActivity() {
         partScroll.addView(participantsStrip)
         bodyHolder.addView(partScroll)
 
-        // 2) Spacious Synced Song Player Card with MusicWaveSeekBar
+        // 2) Spacious Synced Song Player Card with Theme Glow & Wave SeekBar
         val playerCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = if (theme.isNothingMono) MusicThemeManager.dotCardDrawable(theme, 22f, dp, highlighted = true)
-            else MusicThemeManager.cardDrawable(theme, 22f, dp, highlighted = true)
-            setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (11 * dp).toInt())
+            background = when {
+                theme.isNothingMono -> MusicThemeManager.dotCardDrawable(theme, 22f, dp, highlighted = true)
+                theme.isGlass -> LiquidGlassDrawable(theme, 22f, dp, highlighted = true)
+                else -> MusicThemeManager.cardDrawable(theme, 22f, dp, highlighted = true)
+            }
+            setPadding((14 * dp).toInt(), (13 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -647,9 +697,10 @@ class PartyActivity : AppCompatActivity() {
         }
         val artCard = MaterialCardView(this).apply {
             radius = if (theme.uiArchitecture == "material_you") 18f * dp else 14f * dp
-            strokeWidth = (1.2f * dp).toInt().coerceAtLeast(1)
-            strokeColor = ColorUtils.setAlphaComponent(theme.accentColor, 165)
-            layoutParams = LinearLayout.LayoutParams((58 * dp).toInt(), (58 * dp).toInt()).apply {
+            cardElevation = 6f * dp
+            strokeWidth = (1.5f * dp).toInt().coerceAtLeast(1)
+            strokeColor = ColorUtils.setAlphaComponent(theme.accentColor, 185)
+            layoutParams = LinearLayout.LayoutParams((62 * dp).toInt(), (62 * dp).toInt()).apply {
                 marginEnd = (12 * dp).toInt()
             }
         }
@@ -972,9 +1023,16 @@ class PartyActivity : AppCompatActivity() {
         alertBanner?.addView(alertQueueBtn)
         bodyHolder.addView(alertBanner)
 
-        // 3) Segmented Studio Switcher
+        // 3) Sculpted Unified Segmented Studio Switcher
         val tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            background = MusicThemeManager.pillDrawable(
+                ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 240 else 210),
+                theme.strokeColor,
+                16f,
+                dp
+            )
+            setPadding((4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -993,9 +1051,9 @@ class PartyActivity : AppCompatActivity() {
                 textSize = 11.5f
                 maxLines = 1
                 setTypeface(null, Typeface.BOLD)
-                setPadding((6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt())
+                setPadding((6 * dp).toInt(), (7 * dp).toInt(), (6 * dp).toInt(), (7 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (idx < tabDefs.lastIndex) marginEnd = (5 * dp).toInt()
+                    if (idx < tabDefs.lastIndex) marginEnd = (3 * dp).toInt()
                 }
                 setOnClickListener { MusicHaptics.tick(it); selectTab(tab) }
             }
@@ -1573,23 +1631,48 @@ class PartyActivity : AppCompatActivity() {
         list.forEach { p ->
             val label = PartyRoomManager.formatDisambiguatedParticipantLabel(p, list)
             val isMe = p.sessionId == st.memberSessionId
-            strip.addView(TextView(this).apply {
-                text = if (isMe) "● $label (You)" else "● $label"
-                textSize = 10.5f
-                setTypeface(null, if (p.isHost || isMe) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(if (p.isHost) theme.accentColor else theme.primaryTextColor)
+            val avColor = if (p.isHost) theme.accentColor else senderColorFor(p.name)
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 background = MusicThemeManager.pillDrawable(
-                    if (isMe) ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.14f) else theme.elevatedColor,
-                    if (p.isHost) ColorUtils.setAlphaComponent(theme.accentColor, 140) else theme.strokeColor,
-                    12f,
+                    if (isMe) ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.16f) else theme.elevatedColor,
+                    if (p.isHost) ColorUtils.setAlphaComponent(theme.accentColor, 155) else theme.strokeColor,
+                    14f,
                     dp
                 )
-                setPadding((9 * dp).toInt(), (4 * dp).toInt(), (9 * dp).toInt(), (4 * dp).toInt())
+                setPadding((5 * dp).toInt(), (4 * dp).toInt(), (9 * dp).toInt(), (4 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { marginEnd = (6 * dp).toInt() }
+            }
+            chip.addView(TextView(this).apply {
+                text = label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+                gravity = Gravity.CENTER
+                textSize = 9.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(avColor)
+                }
+                layoutParams = LinearLayout.LayoutParams((18 * dp).toInt(), (18 * dp).toInt()).apply {
+                    marginEnd = (5 * dp).toInt()
+                }
             })
+            chip.addView(TextView(this).apply {
+                text = when {
+                    p.isHost && isMe -> "$label • HOST"
+                    isMe -> "$label (You)"
+                    p.isHost -> "$label ★"
+                    else -> label
+                }
+                textSize = 10.5f
+                setTypeface(null, if (p.isHost || isMe) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (p.isHost) theme.accentColor else theme.primaryTextColor)
+            })
+            strip.addView(chip)
         }
     }
 
@@ -1764,13 +1847,54 @@ class PartyActivity : AppCompatActivity() {
         val dp = resources.displayMetrics.density
         box.removeAllViews()
         if (list.isEmpty()) {
-            box.addView(TextView(this).apply {
-                text = "Say hi! Messages sync live with WhatsApp/Telegram-style chat & instant track suggestions."
-                textSize = 12f
+            val emptyCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding((16 * dp).toInt(), (24 * dp).toInt(), (16 * dp).toInt(), (16 * dp).toInt())
+            }
+            emptyCol.addView(TextView(this).apply {
+                text = "Party Lounge is Quiet"
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(theme.primaryTextColor)
+                gravity = Gravity.CENTER
+            })
+            emptyCol.addView(TextView(this).apply {
+                text = "Messages & song requests sync live across every connected device."
+                textSize = 11.5f
                 gravity = Gravity.CENTER
                 setTextColor(theme.mutedTextColor)
-                setPadding((16 * dp).toInt(), (28 * dp).toInt(), (16 * dp).toInt(), (20 * dp).toInt())
+                setPadding(0, (4 * dp).toInt(), 0, (12 * dp).toInt())
             })
+            val starterRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            listOf("👋 Hey everyone!", "🔥 Drop a track!").forEachIndexed { idx, prompt ->
+                starterRow.addView(TextView(this).apply {
+                    text = prompt
+                    textSize = 11.5f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(theme.accentColor)
+                    background = MusicThemeManager.pillDrawable(
+                        ColorUtils.setAlphaComponent(theme.accentColor, 22),
+                        ColorUtils.setAlphaComponent(theme.accentColor, 130),
+                        14f,
+                        dp
+                    )
+                    setPadding((11 * dp).toInt(), (6 * dp).toInt(), (11 * dp).toInt(), (6 * dp).toInt())
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { if (idx == 0) marginEnd = (8 * dp).toInt() }
+                    setOnClickListener {
+                        MusicHaptics.confirm(it)
+                        PartyRoomManager.sendReaction(prompt, null)
+                    }
+                })
+            }
+            emptyCol.addView(starterRow)
+            box.addView(emptyCol)
             return
         }
 

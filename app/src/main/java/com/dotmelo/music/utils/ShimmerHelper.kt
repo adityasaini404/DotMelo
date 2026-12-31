@@ -255,18 +255,18 @@ object ShimmerHelper {
         }
         container.addView(artistRow)
 
-        // 5. WhatsApp / Facebook-Style Track List Skeleton Rows
+        // 5. Sleek Compact Track List Skeleton Rows (fast & light)
         container.addView(ShimmerSkeletonView(context, 6f).apply {
-            layoutParams = LinearLayout.LayoutParams((156 * dp).toInt(), (14 * dp).toInt()).apply { bottomMargin = (12 * dp).toInt() }
+            layoutParams = LinearLayout.LayoutParams((142 * dp).toInt(), (13 * dp).toInt()).apply { bottomMargin = (10 * dp).toInt() }
         })
-        repeat(5) {
+        repeat(3) {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = (12 * dp).toInt() }
+                ).apply { bottomMargin = (10 * dp).toInt() }
             }
             row.addView(ShimmerSkeletonView(context, thumbRadius, isCircle = theme.uiArchitecture == "material_you").apply {
                 layoutParams = LinearLayout.LayoutParams((52 * dp).toInt(), (52 * dp).toInt())

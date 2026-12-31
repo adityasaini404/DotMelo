@@ -15,6 +15,12 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 
+data class HomeDiskSnapshot(
+    val feed: MusicHomeFeed,
+    val artists: List<MusicArtist>,
+    val videos: List<MusicTrack>
+)
+
 object MusicRepository {
 
     private const val SAAVN_BASE = "https://www.jiosaavn.com/api.php"
@@ -1446,6 +1452,140 @@ object MusicRepository {
     }
 
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    private const val HOME_SNAPSHOT_PREFS = "dotmelo_home_snapshot_v1"
+    private const val KEY_SNAPSHOT_JSON = "home_snapshot_json"
+
+    private fun trackToJson(t: MusicTrack): JSONObject = JSONObject().apply {
+        put("id", t.id)
+        put("title", t.title)
+        put("artist", t.artist)
+        put("album", t.album)
+        put("dur", t.durationSec)
+        put("yr", t.year)
+        put("lang", t.language)
+        put("img", t.imageUrl)
+        put("enc", t.encryptedMediaUrl)
+        put("s320", t.streamUrl320)
+        put("s160", t.streamUrl160)
+        put("s96", t.streamUrl96)
+        put("lyr", t.hasLyrics)
+        put("perm", t.permaUrl)
+        put("yt", t.youtubeUrl)
+        put("src", t.sourceTag)
+        put("kb", t.bitrateKbps)
+    }
+
+    private fun jsonToTrack(o: JSONObject?): MusicTrack? {
+        o ?: return null
+        val id = o.optString("id", "").trim()
+        val title = o.optString("title", "").trim()
+        if (id.isBlank() || title.isBlank()) return null
+        return MusicTrack(
+            id = id,
+            title = title,
+            artist = o.optString("artist", ""),
+            album = o.optString("album", ""),
+            durationSec = o.optInt("dur", 0),
+            year = o.optString("yr", ""),
+            language = o.optString("lang", ""),
+            imageUrl = o.optString("img", ""),
+            encryptedMediaUrl = o.optString("enc", ""),
+            streamUrl320 = o.optString("s320", ""),
+            streamUrl160 = o.optString("s160", ""),
+            streamUrl96 = o.optString("s96", ""),
+            hasLyrics = o.optBoolean("lyr", false),
+            permaUrl = o.optString("perm", ""),
+            youtubeUrl = o.optString("yt", ""),
+            sourceTag = o.optString("src", "320kbps"),
+            bitrateKbps = o.optInt("kb", 320)
+        )
+    }
+
+    private fun colToJson(c: MusicCollection): JSONObject = JSONObject().apply {
+        put("id", c.id); put("title", c.title); put("sub", c.subtitle); put("img", c.imageUrl); put("type", c.type)
+    }
+
+    private fun jsonToCol(o: JSONObject?): MusicCollection? {
+        o ?: return null
+        val id = o.optString("id", "").trim()
+        val title = o.optString("title", "").trim()
+        if (id.isBlank() || title.isBlank()) return null
+        return MusicCollection(id, title, o.optString("sub", ""), o.optString("img", ""), o.optString("type", "playlist"))
+    }
+
+    private fun artistToJson(a: MusicArtist): JSONObject = JSONObject().apply {
+        put("id", a.id); put("name", a.name); put("img", a.imageUrl)
+    }
+
+    private fun jsonToArtist(o: JSONObject?): MusicArtist? {
+        o ?: return null
+        val id = o.optString("id", "").trim()
+        val name = o.optString("name", "").trim()
+        if (id.isBlank() || name.isBlank()) return null
+        return MusicArtist(id, name, o.optString("img", ""))
+    }
+
+    fun saveHomeSnapshot(
+        ctx: android.content.Context,
+        feed: MusicHomeFeed,
+        artists: List<MusicArtist>,
+        videos: List<MusicTrack>
+    ) {
+        runCatching {
+            val root = JSONObject().apply {
+                put("ts", System.currentTimeMillis())
+                put("trending", JSONArray().apply { feed.trendingTracks.take(18).forEach { put(trackToJson(it)) } })
+                put("apple", JSONArray().apply { feed.appleChartsTracks.take(14).forEach { put(trackToJson(it)) } })
+                put("spotify", JSONArray().apply { feed.spotifyTracks.take(14).forEach { put(trackToJson(it)) } })
+                put("audius", JSONArray().apply { feed.audiusTrending.take(10).forEach { put(trackToJson(it)) } })
+                put("charts", JSONArray().apply { feed.charts.take(10).forEach { put(colToJson(it)) } })
+                put("playlists", JSONArray().apply { feed.playlists.take(12).forEach { put(colToJson(it)) } })
+                put("albums", JSONArray().apply { feed.newAlbums.take(12).forEach { put(colToJson(it)) } })
+                put("artists", JSONArray().apply { artists.take(14).forEach { put(artistToJson(it)) } })
+                put("videos", JSONArray().apply { videos.take(10).forEach { put(trackToJson(it)) } })
+            }
+            ctx.getSharedPreferences(HOME_SNAPSHOT_PREFS, android.content.Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_SNAPSHOT_JSON, root.toString())
+                .apply()
+        }
+    }
+
+    fun loadHomeSnapshot(ctx: android.content.Context): HomeDiskSnapshot? {
+        return runCatching {
+            val raw = ctx.getSharedPreferences(HOME_SNAPSHOT_PREFS, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_SNAPSHOT_JSON, null) ?: return null
+            if (raw.isBlank()) return null
+            val o = JSONObject(raw)
+            fun tracksFrom(key: String): List<MusicTrack> {
+                val arr = o.optJSONArray(key) ?: return emptyList()
+                return (0 until arr.length()).mapNotNull { jsonToTrack(arr.optJSONObject(it)) }
+            }
+            fun colsFrom(key: String): List<MusicCollection> {
+                val arr = o.optJSONArray(key) ?: return emptyList()
+                return (0 until arr.length()).mapNotNull { jsonToCol(arr.optJSONObject(it)) }
+            }
+            val trending = tracksFrom("trending")
+            val apple = tracksFrom("apple")
+            if (trending.isEmpty() && apple.isEmpty()) return null
+            val artistsArr = o.optJSONArray("artists")
+            val artists = if (artistsArr != null) {
+                (0 until artistsArr.length()).mapNotNull { jsonToArtist(artistsArr.optJSONObject(it)) }
+            } else emptyList()
+            val videos = tracksFrom("videos")
+            val feed = MusicHomeFeed(
+                charts = colsFrom("charts"),
+                playlists = colsFrom("playlists"),
+                newAlbums = colsFrom("albums"),
+                trendingTracks = trending,
+                appleChartsTracks = apple,
+                spotifyTracks = tracksFrom("spotify"),
+                audiusTrending = tracksFrom("audius")
+            )
+            HomeDiskSnapshot(feed, artists, videos)
+        }.getOrNull()
+    }
 
     private fun getJsonString(url: String): String? {
         return try {

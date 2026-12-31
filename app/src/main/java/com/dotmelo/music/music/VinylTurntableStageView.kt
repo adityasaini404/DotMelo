@@ -127,11 +127,11 @@ class VinylTurntableStageView @JvmOverloads constructor(
         val armStep = (dt * 4.5f).coerceAtMost(1f)
         armEngageFrac += (targetEngage - armEngageFrac) * armStep
 
-        // Keep turntable platter & tonearm neatly below top header + clear of right edge rail
+        // Keep turntable platter & tonearm neatly below header + clear of right edge rail
         val cx = w * 0.34f
-        val cy = maxOf(190f * dp, h * 0.33f)
-        val outerR = minOf(w * 0.44f, h * 0.24f)
-        val labelR = outerR * 0.43f
+        val cy = maxOf(212f * dp, h * 0.35f)
+        val outerR = minOf(w * 0.45f, h * 0.25f)
+        val labelR = outerR * 0.46f
 
         canvas.save()
         canvas.rotate(discAngleDeg, cx, cy)
@@ -218,7 +218,7 @@ class VinylTurntableStageView @JvmOverloads constructor(
 
     private fun drawTonearm(canvas: Canvas, w: Float, discCx: Float, discCy: Float, outerR: Float, labelR: Float) {
         val pivotX = w - 42f * dp
-        val pivotY = maxOf(134f * dp, discCy - outerR * 0.68f)
+        val pivotY = maxOf(130f * dp, discCy - outerR * 0.66f)
 
         // Base plinth adapts to Light & Dark theme
         armFillPaint.color = if (isLightTheme) plinthSurfaceColor else Color.parseColor("#141720")

@@ -34,16 +34,24 @@
         android:visibility="gone">
 
         <ImageView
+            android:id="@+id/mpEdgeBleedBackdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0.58"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_music" />
+
+        <ImageView
             android:id="@+id/mpEdgeBleedArt"
             android:layout_width="match_parent"
-            android:layout_height="430dp"
+            android:layout_height="440dp"
             android:scaleType="centerCrop"
             android:src="@drawable/ic_music" />
 
         <View
             android:id="@+id/mpEdgeBleedTopScrim"
             android:layout_width="match_parent"
-            android:layout_height="120dp" />
+            android:layout_height="126dp" />
 
         <View
             android:id="@+id/mpEdgeBleedFade"
@@ -303,6 +311,14 @@
                     <FrameLayout
                         android:layout_width="match_parent"
                         android:layout_height="match_parent">
+
+                        <ImageView
+                            android:id="@+id/mpArtBackdrop"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:alpha="0.52"
+                            android:scaleType="centerCrop"
+                            android:src="@drawable/ic_music" />
 
                         <ImageView
                             android:id="@+id/mpArtwork"
@@ -746,96 +762,12 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Compact Uniform Video / Reels / Speed Capsule Bar -->
-        <LinearLayout
-            android:id="@+id/mpModeStripRow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:id="@+id/mpVideoSwitchBtn"
-                android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:orientation="horizontal"
-                android:paddingStart="11dp"
-                android:paddingEnd="11dp"
-                android:visibility="gone">
-
-                <ImageView
-                    android:id="@+id/mpVideoSwitchIcon"
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
-                    android:contentDescription="Full Video"
-                    android:src="@drawable/ic_video_cam" />
-
-                <TextView
-                    android:id="@+id/mpVideoSwitchText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
-                    android:text="Full Video"
-                    android:textSize="10.5sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/mpVideoBgToggleBtn"
-                android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:layout_marginStart="6dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:minWidth="60dp"
-                android:paddingStart="11dp"
-                android:paddingEnd="11dp"
-                android:text="Artwork"
-                android:textColor="#FFFFFF"
-                android:textSize="10.5sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <ImageButton
-                android:id="@+id/mpReelFlowBtn"
-                android:layout_width="34dp"
-                android:layout_height="28dp"
-                android:layout_marginStart="6dp"
-                android:background="@android:color/transparent"
-                android:clickable="true"
-                android:contentDescription="Vertical Flow Reels"
-                android:focusable="true"
-                android:padding="6dp"
-                android:src="@drawable/ic_reels_flow"
-                android:visibility="visible" />
-
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <TextView
-                android:id="@+id/mpSpeedChip"
-                android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:gravity="center"
-                android:paddingStart="11dp"
-                android:paddingEnd="11dp"
-                android:text="1.0x"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Track Title, Clickable Artist & Action Pills -->
+        <!-- Track Title, Clickable Artist & Action Pills (Directly below Art / Lyrics!) -->
         <LinearLayout
             android:id="@+id/mpMetaRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="4dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
@@ -874,7 +806,7 @@
                     android:id="@+id/mpInlineLyricSnippet"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Tap for Lyrics ›"
@@ -902,6 +834,92 @@
                 android:contentDescription="Favorite"
                 android:padding="9dp"
                 android:src="@drawable/ic_heart_outline" />
+        </LinearLayout>
+
+        <!-- Compact Uniform Video / Reels / Speed Capsule Bar (Cleanly tucked beneath Title) -->
+        <LinearLayout
+            android:id="@+id/mpModeStripRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/mpVideoSwitchBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/mpVideoSwitchIcon"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:contentDescription="Full Video"
+                    android:src="@drawable/ic_video_cam" />
+
+                <TextView
+                    android:id="@+id/mpVideoSwitchText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:text="Full Video"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/mpVideoBgToggleBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="6dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:minWidth="56dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="Artwork"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/mpReelFlowBtn"
+                android:layout_width="32dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="6dp"
+                android:background="@android:color/transparent"
+                android:clickable="true"
+                android:contentDescription="Vertical Flow Reels"
+                android:focusable="true"
+                android:padding="5dp"
+                android:src="@drawable/ic_reels_flow"
+                android:visibility="visible" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/mpSpeedChip"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="1.0x"
+                android:textSize="10sp"
+                android:textStyle="bold" />
         </LinearLayout>
             </LinearLayout>
         </FrameLayout>
