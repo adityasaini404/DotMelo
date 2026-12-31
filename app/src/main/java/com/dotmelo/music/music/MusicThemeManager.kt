@@ -100,6 +100,8 @@ object MusicThemeManager {
     private const val KEY_DATA_SAVER = "music_data_saver"
     private const val KEY_PARTY_NOTIFS = "music_party_notifs"
     private const val KEY_PRIVACY_INCOGNITO = "music_privacy_incognito"
+    private const val KEY_PUSH_NOTIFS = "music_push_notifications_enabled"
+    private const val KEY_MUSIC_DIGEST_NOTIFS = "music_digest_alerts_enabled"
 
     val accentColorSwatches = listOf(
         0 to "Nothing Red",
@@ -135,9 +137,10 @@ object MusicThemeManager {
     )
 
     val lyricsStyles = listOf(
-        "typewriter_mono" to "Nothing Mono",
-        "apple_float" to "Apple Float",
+        "apple_float" to "Apple Sing Glow",
         "spotify_bold" to "Spotify Bold",
+        "glass_halo" to "Glass Prism",
+        "typewriter_mono" to "Nothing Mono",
         "karaoke_glow" to "Karaoke Pill",
         "cinema_sub" to "Cinema Sub"
     )
@@ -395,17 +398,20 @@ object MusicThemeManager {
             "material_you" -> {
                 edit.putString(KEY_SEEKBAR_STYLE, "m3_wavy")
                 edit.putString(KEY_PLAYER_STYLE, "material_you")
-                edit.putString(KEY_BOTTOM_STYLE, "dynamic_pill")
+                edit.putString(KEY_BOTTOM_STYLE, "echo_orb")
+                edit.putString(KEY_LYRICS_STYLE, "apple_float")
             }
             "liquid_glass" -> {
                 edit.putString(KEY_SEEKBAR_STYLE, "apple_bar")
-                edit.putString(KEY_PLAYER_STYLE, "ember_glass")
+                edit.putString(KEY_PLAYER_STYLE, "liquid_glass")
                 edit.putString(KEY_BOTTOM_STYLE, "liquid_glass")
+                edit.putString(KEY_LYRICS_STYLE, "glass_halo")
             }
             else -> {
                 edit.putString(KEY_SEEKBAR_STYLE, "nothing_dots")
                 edit.putString(KEY_PLAYER_STYLE, "nothing_dots")
                 edit.putString(KEY_BOTTOM_STYLE, "minimal")
+                edit.putString(KEY_LYRICS_STYLE, "typewriter_mono")
             }
         }
         edit.apply()
@@ -989,6 +995,20 @@ object MusicThemeManager {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_PRIVACY_INCOGNITO, paused).apply()
     }
 
+    fun isPushNotificationsEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_PUSH_NOTIFS, true)
+
+    fun setPushNotificationsEnabled(ctx: Context, enabled: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_PUSH_NOTIFS, enabled).apply()
+    }
+
+    fun isMusicDigestAlertsEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_MUSIC_DIGEST_NOTIFS, true)
+
+    fun setMusicDigestAlertsEnabled(ctx: Context, enabled: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_MUSIC_DIGEST_NOTIFS, enabled).apply()
+    }
+
     fun getActiveMusicApp(ctx: Context): String {
         val v = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_ACTIVE_MUSIC_APP, "jiosaavn") ?: "jiosaavn"
@@ -1295,6 +1315,17 @@ object MusicThemeManager {
         val stroke = if (highlighted) theme.accentColor else theme.strokeColor
         val dotCol = if (theme.isLight) Color.parseColor("#0A0A0C") else Color.WHITE
         return DotGridCardDrawable(theme.surfaceColor, stroke, dotCol, radiusDp, density)
+    }
+
+    fun glassSurfaceDrawable(theme: MusicTheme, radiusDp: Float, density: Float, highlighted: Boolean = false): Drawable =
+        LiquidGlassDrawable(theme, radiusDp, density, highlighted)
+
+    fun expressiveSurfaceDrawable(theme: MusicTheme, radiusDp: Float, density: Float, highlighted: Boolean = false): Drawable {
+        return when {
+            theme.isNothingMono -> dotCardDrawable(theme, radiusDp, density, highlighted)
+            theme.isGlass -> glassSurfaceDrawable(theme, radiusDp, density, highlighted)
+            else -> cardDrawable(theme, radiusDp, density, highlighted)
+        }
     }
 
     fun modalColor(theme: MusicTheme): Int = theme.surfaceColor

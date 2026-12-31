@@ -58,28 +58,7 @@ object DotWaveDialogs {
             setPadding((20 * dp).toInt(), (18 * dp).toInt(), (20 * dp).toInt(), (18 * dp).toInt())
             background = when {
                 theme.isNothingMono -> DotGridCardDrawable(theme.surfaceColor, theme.strokeColor, theme.primaryTextColor, 22f, dp)
-                theme.isGlass -> GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    if (theme.isLight) {
-                        intArrayOf(
-                            Color.parseColor("#F4FAFF"),
-                            Color.parseColor("#EAEEF8"),
-                            Color.parseColor("#F0F6FF")
-                        )
-                    } else {
-                        intArrayOf(
-                            ColorUtils.setAlphaComponent(ColorUtils.blendARGB(theme.elevatedColor, Color.WHITE, 0.16f), 238),
-                            ColorUtils.setAlphaComponent(theme.surfaceColor, 232),
-                            ColorUtils.setAlphaComponent(ColorUtils.blendARGB(theme.surfaceColor, Color.BLACK, 0.18f), 242)
-                        )
-                    }
-                ).apply {
-                    cornerRadius = 26f * dp
-                    setStroke(
-                        (1.35f * dp).toInt().coerceAtLeast(1),
-                        if (theme.isLight) Color.WHITE else Color.parseColor("#6EFFFFFF")
-                    )
-                }
+                theme.isGlass -> LiquidGlassDrawable(theme, 26f, dp, highlighted = false)
                 theme.uiArchitecture == "material_you" -> GradientDrawable().apply {
                     setColor(ColorUtils.blendARGB(theme.surfaceColor, theme.elevatedColor, 0.38f))
                     cornerRadius = 28f * dp

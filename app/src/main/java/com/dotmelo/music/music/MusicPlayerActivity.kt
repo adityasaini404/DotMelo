@@ -816,10 +816,11 @@ class MusicPlayerActivity : AppCompatActivity() {
                 cornerRadius = 32f * dp
                 setStroke((1.3f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.accentColor, 175))
             }
+            isLiquidStyle -> LiquidGlassDrawable(theme, 28f, dp, highlighted = false)
             isMaterial -> GradientDrawable().apply {
-                setColor(ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, if (theme.isLight) 0.14f else 0.22f))
+                setColor(MusicThemeManager.m3Tokens(theme).surfaceContainerHigh)
                 cornerRadius = 34f * dp
-                setStroke((1.1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(theme.accentColor, 105))
+                setStroke((1.1f * dp).toInt().coerceAtLeast(1), MusicThemeManager.m3Tokens(theme).outlineVariant)
             }
             else -> MusicThemeManager.cardDrawable(theme, 28f, dp)
         }
@@ -1198,7 +1199,52 @@ class MusicPlayerActivity : AppCompatActivity() {
             else -> null
         }
 
-        binding.mpLyricsFrame.background = null
+        binding.mpLyricsFrame.background = when {
+            stageMode != StageMode.LYRICS -> null
+            isNothingDots -> DotGridCardDrawable(theme.surfaceColor, theme.strokeColor, theme.primaryTextColor, 22f, dp)
+            isLiquidStyle -> LiquidGlassDrawable(theme, 26f, dp, highlighted = false)
+            isMaterial -> GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(Color.parseColor("#0D1526"), dynamicAccentTop ?: theme.accentColor, 0.56f), 230),
+                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(Color.parseColor("#070A12"), dynamicAccentMid ?: theme.accentEndColor, 0.40f), 244)
+                )
+            ).apply {
+                cornerRadius = 28f * dp
+                setStroke((1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(Color.WHITE, 42))
+            }
+            else -> GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    ColorUtils.setAlphaComponent(ColorUtils.blendARGB(Color.parseColor("#090C14"), dynamicAccentTop ?: theme.accentColor, 0.48f), 220),
+                    ColorUtils.setAlphaComponent(Color.parseColor("#05070C"), 240)
+                )
+            ).apply {
+                cornerRadius = 26f * dp
+                setStroke((1f * dp).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(Color.WHITE, 32))
+            }
+        }
+        val padLyr = if (stageMode == StageMode.LYRICS) (14 * dp).toInt() else 0
+        binding.mpLyricsFrame.setPadding(padLyr, padLyr, padLyr, (6 * dp).toInt())
+        binding.mpLyricsMiniTrackCard.background = when {
+            isNothingDots -> DotBorderDrawable(theme.elevatedColor, theme.strokeColor, 14f, dp, 1.3f, 3.0f)
+            isLiquidStyle -> LiquidGlassDrawable(theme, 16f, dp, highlighted = false)
+            else -> MusicThemeManager.pillDrawable(Color.parseColor("#4D000000"), Color.parseColor("#38FFFFFF"), 16f, dp)
+        }
+        val lyrHeaderInk = if (isNothingDots) theme.primaryTextColor else Color.WHITE
+        val lyrHeaderMuted = if (isNothingDots) theme.mutedTextColor else Color.parseColor("#CBD5E1")
+        binding.mpLyricsTrackTitle.setTextColor(lyrHeaderInk)
+        binding.mpLyricsTrackSub.setTextColor(lyrHeaderMuted)
+        binding.mpLyricsCopyAllBtn.background = MusicThemeManager.pillDrawable(
+            if (isNothingDots) theme.surfaceColor else ColorUtils.setAlphaComponent(theme.accentColor, 165),
+            if (isNothingDots) theme.strokeColor else Color.parseColor("#44FFFFFF"),
+            12f,
+            dp
+        )
+        binding.mpLyricsCopyAllBtn.setTextColor(
+            if (isNothingDots) theme.primaryTextColor else MusicThemeManager.ctaTextColor(theme)
+        )
+        binding.mpLyricsCloseBtn.setTextColor(lyrHeaderInk)
         binding.mpSeekBar.activeColor = if (isVinylStudio) Color.parseColor("#111318") else theme.accentColor
         binding.mpSeekBar.trackColor = ColorUtils.setAlphaComponent(primaryInk, 52)
         binding.mpSeekBar.thumbColor = when {
@@ -1634,6 +1680,21 @@ class MusicPlayerActivity : AppCompatActivity() {
             MusicHaptics.tick(it)
             MusicPlayerController.state.value.currentTrack?.let { tr ->
                 DotWaveDialogs.showSongDnaDialog(this, tr)
+            }
+        }
+        binding.mpLyricsCopyAllBtn.setOnClickListener {
+            MusicHaptics.confirm(it)
+            val fullText = when {
+                currentLyrics.syncedLines.isNotEmpty() -> currentLyrics.syncedLines.joinToString("\n") { l -> l.text }
+                currentLyrics.plainLyrics.isNotBlank() -> currentLyrics.plainLyrics
+                else -> ""
+            }
+            if (fullText.isBlank()) {
+                Toast.makeText(this, "Lyrics not loaded yet", Toast.LENGTH_SHORT).show()
+            } else {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("DotMelo Lyrics", fullText))
+                Toast.makeText(this, "Full lyrics copied!", Toast.LENGTH_SHORT).show()
             }
         }
         binding.mpVoltInsightCard.setOnClickListener {
@@ -2903,7 +2964,18 @@ class MusicPlayerActivity : AppCompatActivity() {
     }
 
     private fun loadLyricsFor(track: MusicTrack) {
-        if (track.id == loadedLyricsTrackId && (currentLyrics.syncedLines.isNotEmpty() || currentLyrics.plainLyrics.isNotBlank())) return
+        binding.mpLyricsTrackTitle.text = track.title
+        binding.mpLyricsTrackSub.text = "${track.artist} • Fetching synced lyrics..."
+        if (track.imageUrl.isNotBlank()) {
+            binding.mpLyricsTrackArt.loadHdArtwork(track.imageUrl, R.drawable.ic_music, theme.accentColor)
+        } else {
+            binding.mpLyricsTrackArt.setImageResource(R.drawable.ic_music)
+        }
+        if (track.id == loadedLyricsTrackId && (currentLyrics.syncedLines.isNotEmpty() || currentLyrics.plainLyrics.isNotBlank())) {
+            val prov = if (currentLyrics.syncedLines.isNotEmpty()) "Synchronized Lyrics" else "Lyrics Studio"
+            binding.mpLyricsTrackSub.text = "${track.artist} • $prov"
+            return
+        }
         loadedLyricsTrackId = track.id
         val dp = resources.displayMetrics.density
         binding.mpLyricsContainer.removeAllViews()
@@ -2913,7 +2985,7 @@ class MusicPlayerActivity : AppCompatActivity() {
             val onDarkLyr = (videoBgEnabled && bgVideoFrameRendered) || !theme.isLight || (stageMode == StageMode.LYRICS && !theme.isNothingMono)
             setTextColor(if (onDarkLyr) Color.parseColor("#B8FFFFFF") else theme.mutedTextColor)
             textSize = 15f
-            gravity = Gravity.START
+            gravity = Gravity.CENTER_HORIZONTAL
             setPadding((6 * dp).toInt(), (48 * dp).toInt(), 0, 0)
         })
 
@@ -2921,6 +2993,8 @@ class MusicPlayerActivity : AppCompatActivity() {
             val data = MusicRepository.fetchLyrics(track)
             if (loadedLyricsTrackId != track.id || isDestroyed) return@launch
             currentLyrics = data
+            val srcLabel = if (data.syncedLines.isNotEmpty()) "Synchronized Lyrics (${data.syncedLines.size} lines)" else "Plain Lyrics"
+            binding.mpLyricsTrackSub.text = "${track.artist} • $srcLabel"
             binding.mpLyricsContainer.removeAllViews()
             lyricRows.clear()
             when {
@@ -2941,21 +3015,25 @@ class MusicPlayerActivity : AppCompatActivity() {
                                 else ColorUtils.setAlphaComponent(theme.primaryTextColor, 130)
                             )
                             typeface = if (lStyle == "typewriter_mono") android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
-                            textSize = if (lStyle == "spotify_bold") 20f else 18.5f
+                            textSize = if (lStyle == "spotify_bold") 20.5f else 18.5f
                             gravity = align
-                            setLineSpacing(5f * dp, 1f)
-                            setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt())
+                            setLineSpacing(6f * dp, 1f)
+                            setPadding((16 * dp).toInt(), (11 * dp).toInt(), (16 * dp).toInt(), (11 * dp).toInt())
                             layoutParams = LinearLayout.LayoutParams(
                                 LinearLayout.LayoutParams.MATCH_PARENT,
                                 LinearLayout.LayoutParams.WRAP_CONTENT
-                            ).apply { bottomMargin = (4 * dp).toInt() }
-                            setOnClickListener { MusicPlayerController.seekTo(line.timeMs) }
+                            ).apply { bottomMargin = (5 * dp).toInt() }
+                            setOnClickListener {
+                                MusicHaptics.tick(it)
+                                MusicPlayerController.seekTo(line.timeMs)
+                            }
                             setOnLongClickListener {
+                                MusicHaptics.confirm(it)
                                 val send = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "\"${line.text}\" — ${track.title} (${track.artist})")
+                                    putExtra(Intent.EXTRA_TEXT, "\"${line.text}\"\n— ${track.title} by ${track.artist}")
                                 }
-                                startActivity(Intent.createChooser(send, "Share Lyric Line"))
+                                startActivity(Intent.createChooser(send, "Share Lyric Quote"))
                                 true
                             }
                         }
@@ -3036,32 +3114,36 @@ class MusicPlayerActivity : AppCompatActivity() {
             val baseThemeNow = MusicThemeManager.current(this)
             val onDarkSurface = binding.mpBgVideoWrap.isVisible || !baseThemeNow.isLight || !baseThemeNow.isNothingMono
             val activeCol = when {
+                lStyle == "karaoke_glow" -> MusicThemeManager.ctaTextColor(theme)
                 lStyle == "typewriter_mono" -> if (baseThemeNow.isNothingMono) Color.parseColor("#FF4550") else theme.accentColor
                 playerStyle == "lime_volt" -> Color.parseColor("#C8F526")
                 onDarkSurface -> Color.WHITE
                 else -> baseThemeNow.accentColor
             }
             val mutedCol = when {
-                dist == 1 -> if (onDarkSurface) Color.parseColor("#C4CBD8") else ColorUtils.setAlphaComponent(baseThemeNow.primaryTextColor, 180)
+                dist == 1 -> if (onDarkSurface) Color.parseColor("#D8E0EE") else ColorUtils.setAlphaComponent(baseThemeNow.primaryTextColor, 185)
                 else -> if (onDarkSurface) Color.parseColor("#8894A8") else ColorUtils.setAlphaComponent(baseThemeNow.primaryTextColor, 130)
             }
             tv.setTextColor(if (active) activeCol else mutedCol)
             tv.textSize = when {
-                active && lStyle == "spotify_bold" -> 26f
+                active && lStyle == "spotify_bold" -> 26.5f
+                active && lStyle == "apple_float" -> 26f
                 active -> 24.5f
                 dist == 1 -> 18.5f
-                else -> 16.5f
+                else -> 16f
             }
-            tv.setTypeface(
-                if (lStyle == "typewriter_mono") Typeface.MONOSPACE else Typeface.DEFAULT,
-                if (active) Typeface.BOLD else if (dist == 1) Typeface.BOLD else Typeface.NORMAL
-            )
+            tv.typeface = when (lStyle) {
+                "typewriter_mono" -> Typeface.MONOSPACE
+                else -> Typeface.DEFAULT
+            }.let { tf ->
+                Typeface.create(tf, if (active || dist == 1) Typeface.BOLD else Typeface.NORMAL)
+            }
             if (lineChanged) {
                 val targetAlpha = when {
                     active -> 1f
                     dist == 1 -> 0.78f
                     dist == 2 -> 0.48f
-                    else -> 0.26f
+                    else -> 0.24f
                 }
                 val targetScale = if (active) 1.055f else if (dist == 1) 0.99f else 0.955f
                 tv.animate()
@@ -3072,33 +3154,44 @@ class MusicPlayerActivity : AppCompatActivity() {
                     .setInterpolator(if (active) OvershootInterpolator(1.15f) else DecelerateInterpolator(1.5f))
                     .start()
             }
+            val dynArtTint = dynamicAccentTop ?: theme.accentColor
             tv.background = when {
                 !active -> null
-                lStyle == "typewriter_mono" -> GradientDrawable(
+                lStyle == "glass_halo" -> LiquidGlassDrawable(theme, 20f, dp, highlighted = true)
+                lStyle == "karaoke_glow" -> MusicThemeManager.ctaDrawable(theme, 20f, dp)
+                lStyle == "typewriter_mono" -> DotBorderDrawable(
+                    fillColor = ColorUtils.setAlphaComponent(theme.accentColor, if (onDarkSurface) 34 else 24),
+                    dotStrokeColor = Color.parseColor("#D71921"),
+                    radiusDp = 16f,
+                    density = dp,
+                    dotSizeDp = 1.6f,
+                    dotGapDp = 3.4f
+                )
+                lStyle == "spotify_bold" -> GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
                     intArrayOf(
-                        ColorUtils.setAlphaComponent(theme.accentColor, 62),
-                        ColorUtils.setAlphaComponent(theme.accentColor, 14),
+                        ColorUtils.setAlphaComponent(dynArtTint, if (onDarkSurface) 96 else 56),
+                        ColorUtils.setAlphaComponent(theme.accentEndColor, if (onDarkSurface) 42 else 22),
                         Color.TRANSPARENT
                     )
-                ).apply { cornerRadius = 14f * dp }
+                ).apply { cornerRadius = 18f * dp }
                 lStyle == "cinema_sub" -> GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.TRANSPARENT, Color.parseColor("#BA060912"), Color.TRANSPARENT)
+                    intArrayOf(Color.TRANSPARENT, Color.parseColor("#D8060912"), Color.TRANSPARENT)
                 ).apply { cornerRadius = 16f * dp }
                 else -> GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
                     intArrayOf(
-                        ColorUtils.setAlphaComponent(theme.accentColor, if (onDarkSurface) 52 else 34),
-                        ColorUtils.setAlphaComponent(theme.accentEndColor, if (onDarkSurface) 22 else 14),
+                        ColorUtils.setAlphaComponent(dynArtTint, if (onDarkSurface) 68 else 42),
+                        ColorUtils.setAlphaComponent(theme.accentEndColor, if (onDarkSurface) 32 else 18),
                         Color.TRANSPARENT
                     )
-                ).apply { cornerRadius = 20f * dp }
+                ).apply { cornerRadius = 22f * dp }
             }
             if (active && autoScroll && lineChanged) {
                 binding.mpLyricsScroll.post {
                     if (!isDestroyed && binding.mpLyricsScroll.height > 0) {
-                        val targetY = (tv.top + (tv.height / 2) - (binding.mpLyricsScroll.height * 0.40f).toInt()).coerceAtLeast(0)
+                        val targetY = (tv.top + (tv.height / 2) - (binding.mpLyricsScroll.height * 0.42f).toInt()).coerceAtLeast(0)
                         ObjectAnimator.ofInt(binding.mpLyricsScroll, "scrollY", binding.mpLyricsScroll.scrollY, targetY).apply {
                             duration = 380L
                             interpolator = DecelerateInterpolator(1.6f)

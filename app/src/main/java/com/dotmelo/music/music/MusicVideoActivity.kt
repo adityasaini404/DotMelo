@@ -542,14 +542,21 @@ class MusicVideoActivity : AppCompatActivity() {
         binding.mvQualityBtn.setOnClickListener {
             showHudTemporarily()
             if (options.isEmpty()) return@setOnClickListener
-            AlertDialog.Builder(this)
-                .setTitle("Music Video Quality")
-                .setItems(options.map { it.label }.toTypedArray()) { _, idx ->
-                    val picked = options[idx]
+            DotWaveDialogs.showSingleChoiceDialog(
+                ctx = this,
+                title = "Music Video Quality",
+                subtitle = trackTitle,
+                options = options.mapIndexed { idx, opt ->
+                    DotWaveDialogs.ChoiceOption(idx.toString(), opt.label)
+                },
+                selectedId = options.indexOfFirst { it.videoUrl == selectedOption?.videoUrl }.takeIf { it >= 0 }?.toString().orEmpty()
+            ) { chosen ->
+                chosen.id.toIntOrNull()?.let { idx ->
+                    val picked = options.getOrNull(idx) ?: return@let
                     val pos = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
                     startPlayback(picked, pos)
                 }
-                .show()
+            }
         }
         binding.mvResizeBtn.setOnClickListener {
             showHudTemporarily()

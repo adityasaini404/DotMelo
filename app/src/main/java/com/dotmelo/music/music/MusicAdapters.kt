@@ -360,21 +360,24 @@ class MusicTrackAdapter(
             "material_you" -> 22f * dp
             else -> 18f * dp
         }
+        val m3 = MusicThemeManager.m3Tokens(theme)
         holder.b.trackCard.cardElevation = if (theme.uiArchitecture == "material_you") (if (isActive) 4f * dp else 1.5f * dp) else 0f
         holder.b.trackCard.setCardBackgroundColor(
             when {
+                isActive && theme.uiArchitecture == "material_you" -> m3.primaryContainer
                 isActive -> ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, if (theme.isLight) 0.16f else 0.24f)
-                theme.isGlass -> ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 216 else 168)
+                theme.isGlass -> ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 202 else 156)
+                theme.uiArchitecture == "material_you" -> m3.surfaceContainerHigh
                 else -> ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 252 else 230)
             }
         )
         holder.b.trackCard.strokeColor = when {
             isActive -> theme.accentColor
-            theme.isGlass -> if (theme.isLight) Color.parseColor("#DDFFFFFF") else Color.parseColor("#52FFFFFF")
-            theme.uiArchitecture == "material_you" -> ColorUtils.setAlphaComponent(theme.strokeColor, 110)
+            theme.isGlass -> if (theme.isLight) Color.parseColor("#FAFFFFFF") else Color.parseColor("#75FFFFFF")
+            theme.uiArchitecture == "material_you" -> m3.outlineVariant
             else -> theme.strokeColor
         }
-        holder.b.trackCard.strokeWidth = ((if (isActive) 1.5f else 1f) * dp).toInt().coerceAtLeast(1)
+        holder.b.trackCard.strokeWidth = ((if (isActive || theme.isGlass) 1.35f else 1f) * dp).toInt().coerceAtLeast(1)
         holder.b.trackTitle.typeface = if (theme.isNothingMono) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT_BOLD
 
         holder.b.trackTitle.text = track.title

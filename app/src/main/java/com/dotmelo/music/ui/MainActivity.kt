@@ -29,6 +29,7 @@ import coil.load
 import com.dotmelo.music.R
 import com.dotmelo.music.databinding.ActivityMainBinding
 import com.dotmelo.music.music.DotBorderDrawable
+import com.dotmelo.music.music.LiquidGlassDrawable
 import com.dotmelo.music.music.MusicHaptics
 import com.dotmelo.music.music.MusicPlayerController
 import com.dotmelo.music.music.MusicSvgAnim
@@ -37,6 +38,7 @@ import com.dotmelo.music.music.MusicThemeManager
 import com.dotmelo.music.music.NowPlayingSheet
 import com.dotmelo.music.music.PolygonCookieDrawable
 import com.dotmelo.music.utils.AppUpdateManager
+import com.dotmelo.music.utils.RemoteConfigAndPushManager
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -47,10 +49,27 @@ class MainActivity : AppCompatActivity() {
     private var lastHomeBackPressMs: Long = 0L
     private var lastNavBottomInset: Int = 0
     private var miniDynamicAccent: Int = 0
+    private var pendingNotifPermCallback: ((Boolean) -> Unit)? = null
 
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { }
+    ) { granted ->
+        pendingNotifPermCallback?.invoke(granted)
+        pendingNotifPermCallback = null
+    }
+
+    fun requestPushNotificationPermission(onResult: (Boolean) -> Unit) {
+        if (RemoteConfigAndPushManager.hasNotificationPermission(this)) {
+            onResult(true)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pendingNotifPermCallback = onResult
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onResult(true)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +95,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        RemoteConfigAndPushManager.ensureChannels(this)
+        val cachedMaint = RemoteConfigAndPushManager.getCachedMaintenance(this)
+        if (cachedMaint.enabled) {
+            MaintenanceActivity.launch(this, cachedMaint, previewMode = false)
+            finish()
+            return
+        }
+
         setupBottomNav()
         setupMiniPlayer()
         switchToMusicMode("discover")
@@ -83,6 +110,12 @@ class MainActivity : AppCompatActivity() {
         handleDeepLinkIntent(intent)
 
         lifecycleScope.launch {
+            val remoteCfg = RemoteConfigAndPushManager.checkRemoteConfig(this@MainActivity, force = true)
+            if (remoteCfg?.maintenance?.enabled == true && !isFinishing && !isDestroyed) {
+                MaintenanceActivity.launch(this@MainActivity, remoteCfg.maintenance, previewMode = false)
+                finish()
+                return@launch
+            }
             val update = AppUpdateManager.checkForUpdate(this@MainActivity, force = false)
             if (update != null && !isFinishing && !isDestroyed) {
                 AppUpdateManager.showUpdateDialog(this@MainActivity, update)
@@ -113,6 +146,13 @@ class MainActivity : AppCompatActivity() {
         if (::binding.isInitialized) {
             applyThemeChrome()
         }
+        lifecycleScope.launch {
+            val remoteCfg = RemoteConfigAndPushManager.checkRemoteConfig(this@MainActivity, force = false)
+            if (remoteCfg?.maintenance?.enabled == true && !isFinishing && !isDestroyed) {
+                MaintenanceActivity.launch(this@MainActivity, remoteCfg.maintenance, previewMode = false)
+                finish()
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -122,6 +162,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleDeepLinkIntent(inIntent: Intent?) {
+        val pushSection = inIntent?.getStringExtra(RemoteConfigAndPushManager.EXTRA_PUSH_SECTION)
+        if (!pushSection.isNullOrBlank()) {
+            val cleanSection = when (pushSection) {
+                "search", "library", "downloads", "settings" -> pushSection
+                else -> "discover"
+            }
+            switchToMusicMode(cleanSection)
+            val pushQuery = inIntent.getStringExtra(RemoteConfigAndPushManager.EXTRA_PUSH_QUERY).orEmpty().trim()
+            if (cleanSection == "search" && pushQuery.isNotBlank()) {
+                binding.root.post {
+                    val frag = supportFragmentManager.findFragmentByTag("music") as? MusicFragment
+                    frag?.openSearchWithQuery(pushQuery)
+                }
+            }
+        }
+
         val data = inIntent?.data ?: return
         val rawParty = when {
             data.scheme.equals("dotmelo", true) && data.host.equals("party", true) ->
@@ -287,14 +343,29 @@ class MainActivity : AppCompatActivity() {
         binding.fragmentContainer.setBackgroundColor(Color.TRANSPARENT)
 
         val effectiveBottom = MusicThemeManager.getMusicBottomStyle(this)
-        binding.seasonalOverlay.setEffect(MusicThemeManager.getSeasonalEffect(this), mt.isLight)
         val isEchoOrb = effectiveBottom == "echo_orb"
+        binding.seasonalOverlay.setEffect(MusicThemeManager.getSeasonalEffect(this), mt.isLight)
+        val m3 = MusicThemeManager.m3Tokens(mt)
+        val isMaterialTheme = mt.uiArchitecture == "material_you"
+        val liquidGlassOn = mt.isGlass || MusicThemeManager.isLiquidGlassEnabled(this)
+        val hairlineRim = if (mt.isLight) Color.parseColor("#D4D4DE") else ColorUtils.setAlphaComponent(Color.WHITE, 36)
+
         binding.orbSearchBtn.visibility = if (isEchoOrb) View.VISIBLE else View.GONE
-        binding.orbSearchBtn.imageTintList = ColorStateList.valueOf(mt.primaryTextColor)
-        binding.orbSearchBtn.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(if (mt.isLight) Color.parseColor("#F5FFFFFF") else ColorUtils.setAlphaComponent(mt.elevatedColor, 240))
-            setStroke((1.1f * density).toInt().coerceAtLeast(1), if (mt.isLight) Color.parseColor("#DCDCE6") else ColorUtils.setAlphaComponent(Color.WHITE, 45))
+        binding.orbSearchBtn.imageTintList = ColorStateList.valueOf(
+            if (isMaterialTheme) m3.onPrimaryContainer else mt.primaryTextColor
+        )
+        binding.orbSearchBtn.background = when {
+            mt.isGlass -> LiquidGlassDrawable(mt, 30f, density, highlighted = false)
+            isMaterialTheme -> GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(m3.primaryContainer)
+                setStroke((1.1f * density).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(mt.accentColor, 145))
+            }
+            else -> GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (mt.isLight) Color.parseColor("#F5FFFFFF") else ColorUtils.setAlphaComponent(mt.elevatedColor, 240))
+                setStroke((1.1f * density).toInt().coerceAtLeast(1), if (mt.isLight) Color.parseColor("#DCDCE6") else ColorUtils.setAlphaComponent(Color.WHITE, 45))
+            }
         }
         binding.bottomNav.menu.findItem(R.id.nav_music_search)?.isVisible = !isEchoOrb
         val orbLp = binding.orbSearchBtn.layoutParams as? ViewGroup.MarginLayoutParams
@@ -345,19 +416,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.bottomNav.isItemHorizontalTranslationEnabled = false
-        val isMaterialTheme = mt.uiArchitecture == "material_you"
-        val liquidGlassOn = mt.isGlass || MusicThemeManager.isLiquidGlassEnabled(this)
-        val hairlineRim = if (mt.isLight) Color.parseColor("#D4D4DE") else ColorUtils.setAlphaComponent(Color.WHITE, 36)
         binding.bottomNav.background = when {
+            effectiveBottom == "liquid_glass" || mt.isGlass || (liquidGlassOn && effectiveBottom == "signature") ->
+                LiquidGlassDrawable(mt, 30f, density, highlighted = false)
+            isMaterialTheme -> GradientDrawable().apply {
+                setColor(m3.surfaceContainerHigh)
+                cornerRadius = 30f * density
+                setStroke((1.1f * density).toInt().coerceAtLeast(1), m3.outlineVariant)
+            }
             effectiveBottom == "echo_orb" -> GradientDrawable().apply {
                 setColor(if (mt.isLight) Color.parseColor("#F5FFFFFF") else ColorUtils.setAlphaComponent(mt.elevatedColor, 240))
                 cornerRadius = 31f * density
                 setStroke((1.1f * density).toInt().coerceAtLeast(1), if (mt.isLight) Color.parseColor("#DCDCE6") else ColorUtils.setAlphaComponent(Color.WHITE, 45))
-            }
-            isMaterialTheme -> GradientDrawable().apply {
-                setColor(mt.surfaceColor)
-                cornerRadius = 26f * density
-                setStroke((1f * density).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(mt.strokeColor, 140))
             }
             effectiveBottom == "neo_split" -> GradientDrawable().apply {
                 setColor(mt.surfaceColor)
@@ -376,16 +446,6 @@ class MainActivity : AppCompatActivity() {
                 dotSizeDp = 1.5f,
                 dotGapDp = 3.6f
             )
-            effectiveBottom == "liquid_glass" || mt.isGlass || (liquidGlassOn && effectiveBottom == "signature") -> GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    if (mt.isLight) Color.parseColor("#EEFFFFFF") else ColorUtils.setAlphaComponent(ColorUtils.blendARGB(mt.elevatedColor, Color.WHITE, 0.14f), 215),
-                    if (mt.isLight) Color.parseColor("#CCF0F5FC") else ColorUtils.setAlphaComponent(mt.surfaceColor, 198)
-                )
-            ).apply {
-                cornerRadius = 30f * density
-                setStroke((1.2f * density).toInt().coerceAtLeast(1), if (mt.isLight) Color.parseColor("#F5FFFFFF") else Color.parseColor("#60FFFFFF"))
-            }
             effectiveBottom == "aurora_pill" -> GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(
@@ -409,7 +469,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val m3 = MusicThemeManager.m3Tokens(mt)
         val navTint = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
             intArrayOf(
@@ -593,7 +652,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyMusicMiniPlayerTheme(theme: MusicTheme, density: Float) {
         val miniStyle = MusicThemeManager.getMiniBgStyle(this)
-        val liquidGlassOn = miniStyle == "glass" || (miniStyle == "follow" && MusicThemeManager.isLiquidGlassEnabled(this))
+        val isGlassMini = miniStyle == "glass" || theme.isGlass || (miniStyle == "follow" && MusicThemeManager.isLiquidGlassEnabled(this) && !theme.isNothingMono && theme.uiArchitecture != "material_you")
         val isVinylStudio = theme.uiArchitecture == "vinyl_studio" && miniStyle != "oled"
         val studioPaper = Color.parseColor("#FFFFFF")
         val studioInk = Color.parseColor("#111318")
@@ -602,16 +661,7 @@ class MainActivity : AppCompatActivity() {
             miniStyle == "oled" -> MusicThemeManager.pillDrawable(Color.parseColor("#000000"), Color.parseColor("#2A2A32"), 28f, density)
             theme.isNothingMono -> MusicThemeManager.dotCardDrawable(theme, 28f, density, highlighted = true)
             isVinylStudio -> MusicThemeManager.pillDrawable(studioPaper, Color.parseColor("#E3E7EF"), 24f, density)
-            liquidGlassOn -> GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    if (theme.isLight) Color.parseColor("#ECFFFFFF") else ColorUtils.setAlphaComponent(ColorUtils.blendARGB(theme.elevatedColor, Color.WHITE, 0.16f), 192),
-                    if (theme.isLight) Color.parseColor("#D0F3F6FC") else ColorUtils.setAlphaComponent(theme.surfaceColor, 174)
-                )
-            ).apply {
-                cornerRadius = 28f * density
-                setStroke((1.2f * density).toInt().coerceAtLeast(1), if (theme.isLight) Color.parseColor("#EEFFFFFF") else Color.parseColor("#52FFFFFF"))
-            }
+            isGlassMini -> LiquidGlassDrawable(theme, 28f, density, highlighted = true)
             else -> MusicThemeManager.cardDrawable(theme, 28f, density, highlighted = true)
         }
         binding.miniArtCard.strokeColor = if (isVinylStudio) studioInk else ColorUtils.setAlphaComponent(theme.accentColor, 200)

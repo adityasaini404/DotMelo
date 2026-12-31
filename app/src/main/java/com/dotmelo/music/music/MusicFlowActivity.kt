@@ -202,7 +202,11 @@ class MusicFlowActivity : AppCompatActivity() {
         backBtn = ImageButton(this).apply {
             setImageResource(R.drawable.ic_p_back)
             imageTintList = ColorStateList.valueOf(Color.WHITE)
-            background = MusicThemeManager.pillDrawable(Color.parseColor("#66000000"), Color.parseColor("#33FFFFFF"), 20f, dp)
+            background = when {
+                theme.isNothingMono -> DotBorderDrawable(Color.parseColor("#88000000"), Color.parseColor("#D71921"), 20f, dp, 1.5f, 3.2f)
+                theme.isGlass -> LiquidGlassDrawable(theme.copy(isLight = false), 20f, dp, highlighted = false)
+                else -> MusicThemeManager.pillDrawable(Color.parseColor("#66000000"), Color.parseColor("#33FFFFFF"), 20f, dp)
+            }
             setPadding((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams((42 * dp).toInt(), (42 * dp).toInt())
             setOnClickListener {
@@ -214,7 +218,8 @@ class MusicFlowActivity : AppCompatActivity() {
             text = "DotPulse"
             setTextColor(Color.WHITE)
             textSize = 18.5f
-            setTypeface(null, Typeface.BOLD)
+            typeface = if (theme.isNothingMono) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
+            setTypeface(typeface, Typeface.BOLD)
             setShadowLayer(6f, 0f, 2f, Color.BLACK)
             maxLines = 1
             layoutParams = LinearLayout.LayoutParams(
@@ -226,7 +231,11 @@ class MusicFlowActivity : AppCompatActivity() {
             setImageResource(if (videoEnabled) R.drawable.ic_video_cam else R.drawable.ic_music)
             contentDescription = "Toggle Video or Artwork"
             imageTintList = ColorStateList.valueOf(Color.WHITE)
-            background = MusicThemeManager.pillDrawable(Color.parseColor("#66000000"), Color.parseColor("#33FFFFFF"), 20f, dp)
+            background = when {
+                theme.isNothingMono -> DotBorderDrawable(Color.parseColor("#88000000"), Color.parseColor("#D71921"), 20f, dp, 1.5f, 3.2f)
+                theme.isGlass -> LiquidGlassDrawable(theme.copy(isLight = false), 20f, dp, highlighted = false)
+                else -> MusicThemeManager.pillDrawable(Color.parseColor("#66000000"), Color.parseColor("#33FFFFFF"), 20f, dp)
+            }
             setPadding((9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt(), (9 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt())
             setOnClickListener {
@@ -783,10 +792,14 @@ class MusicFlowActivity : AppCompatActivity() {
         val rootSheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val r = 24f * dp
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F20A0C12"))
-                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-                setStroke((1 * dp).toInt().coerceAtLeast(1), Color.parseColor("#33FFFFFF"))
+            background = when {
+                currentTheme.isNothingMono -> DotGridCardDrawable(Color.parseColor("#0D0D11"), currentTheme.strokeColor, Color.WHITE, 24f, dp)
+                currentTheme.isGlass -> LiquidGlassDrawable(currentTheme.copy(isLight = false), 26f, dp, highlighted = false)
+                else -> GradientDrawable().apply {
+                    setColor(Color.parseColor("#F20A0C12"))
+                    cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                    setStroke((1 * dp).toInt().coerceAtLeast(1), Color.parseColor("#33FFFFFF"))
+                }
             }
             setPadding((20 * dp).toInt(), (14 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt())
         }
@@ -1737,7 +1750,11 @@ class MusicFlowActivity : AppCompatActivity() {
                 val btn = ImageView(parent.context).apply {
                     setImageResource(iconRes)
                     imageTintList = ColorStateList.valueOf(Color.WHITE)
-                    background = MusicThemeManager.pillDrawable(Color.parseColor("#5C0A0D16"), Color.parseColor("#38FFFFFF"), 23f, dp)
+                    background = when {
+                        theme.isNothingMono -> DotBorderDrawable(Color.parseColor("#77000000"), Color.parseColor("#44FFFFFF"), 23f, dp, 1.4f, 3.0f)
+                        theme.isGlass -> LiquidGlassDrawable(theme.copy(isLight = false), 23f, dp, highlighted = false)
+                        else -> MusicThemeManager.pillDrawable(Color.parseColor("#5C0A0D16"), Color.parseColor("#38FFFFFF"), 23f, dp)
+                    }
                     setPadding((11 * dp).toInt(), (11 * dp).toInt(), (11 * dp).toInt(), (11 * dp).toInt())
                     layoutParams = LinearLayout.LayoutParams((46 * dp).toInt(), (46 * dp).toInt())
                 }

@@ -127,6 +127,12 @@
         </activity-alias>
 
         <activity
+            android:name=".ui.MaintenanceActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.OttPap" />
+
+        <activity
             android:name=".music.MusicPlayerActivity"
             android:exported="false"
             android:supportsPictureInPicture="true"

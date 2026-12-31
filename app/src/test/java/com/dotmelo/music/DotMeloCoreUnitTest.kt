@@ -11,9 +11,12 @@ import com.dotmelo.music.music.UserVaultManager
 import com.dotmelo.music.music.YouTubeNewPipeSource
 import com.dotmelo.music.utils.AppUpdateManager
 import com.dotmelo.music.utils.RegionNetworkHelper
+import com.dotmelo.music.utils.RemoteConfigAndPushManager
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,7 +43,7 @@ class DotMeloCoreUnitTest {
         }
         assertTrue("Expected distinct party codes", codes.toSet().size > 10)
         assertEquals(
-            "https://adityasaini404.github.io/DotMelo/?party=4829",
+            "dotmelo://party/4829",
             PartyRoomManager.shareInviteUrl("4829")
         )
     }
@@ -292,5 +295,46 @@ class DotMeloCoreUnitTest {
         assertEquals(4, withBhakti.size)
         assertTrue(MusicRepository.isDevotionalTrack(bhakti))
         assertFalse(MusicRepository.isDevotionalTrack(pop1))
+    }
+
+    @Test
+    fun testRemoteMaintenanceAndPushConfigParsing() {
+        assertNull(RemoteConfigAndPushManager.parseConfig(""))
+        assertNull(RemoteConfigAndPushManager.parseConfig("{bad json"))
+
+        val sample = """
+            {
+              "maintenance": {
+                "enabled": true,
+                "title": "DotMelo Server Upgrade",
+                "message": "App is under maintenance. Please try after 3 hours.",
+                "eta": "Back by 6:00 PM IST",
+                "allowOfflineVault": false
+              },
+              "pushNotification": {
+                "id": "broadcast_201",
+                "enabled": true,
+                "title": "New M3 Studio Update",
+                "body": "Check out the redesigned Lyrics Studio!",
+                "action": "search",
+                "query": "Arijit Singh"
+              }
+            }
+        """.trimIndent()
+
+        val cfg = RemoteConfigAndPushManager.parseConfig(sample)
+        assertNotNull(cfg)
+        requireNotNull(cfg)
+        assertTrue(cfg.maintenance.enabled)
+        assertEquals("DotMelo Server Upgrade", cfg.maintenance.title)
+        assertEquals("App is under maintenance. Please try after 3 hours.", cfg.maintenance.message)
+        assertEquals("Back by 6:00 PM IST", cfg.maintenance.eta)
+        assertFalse(cfg.maintenance.allowOfflineVault)
+
+        assertTrue(cfg.pushNotification.enabled)
+        assertEquals("broadcast_201", cfg.pushNotification.id)
+        assertEquals("New M3 Studio Update", cfg.pushNotification.title)
+        assertEquals("search", cfg.pushNotification.action)
+        assertEquals("Arijit Singh", cfg.pushNotification.query)
     }
 }

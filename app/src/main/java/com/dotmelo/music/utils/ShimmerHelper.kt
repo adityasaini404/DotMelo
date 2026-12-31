@@ -1,14 +1,17 @@
 package com.dotmelo.music.utils
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
+import android.view.Gravity
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.LinearLayout
@@ -22,9 +25,11 @@ class ShimmerSkeletonView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     var cornerDp: Float = 14f
+    var isCircle: Boolean = false
 
-    constructor(context: Context, cornerDp: Float) : this(context) {
+    constructor(context: Context, cornerDp: Float, isCircle: Boolean = false) : this(context) {
         this.cornerDp = cornerDp
+        this.isCircle = isCircle
     }
 
     private val dp = resources.displayMetrics.density
@@ -37,32 +42,41 @@ class ShimmerSkeletonView @JvmOverloads constructor(
     private var animator: ValueAnimator? = null
 
     fun refreshThemeColors() {
-        val w = width.coerceAtLeast(180)
-        val h = height.coerceAtLeast(64)
+        val w = width.coerceAtLeast(160)
+        val h = height.coerceAtLeast(48)
         val theme = MusicThemeManager.current(context)
+        val m3 = MusicThemeManager.m3Tokens(theme)
         val baseColor = when {
-            theme.isGlass -> ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 170 else 130)
-            theme.isLight -> ColorUtils.blendARGB(theme.surfaceColor, theme.elevatedColor, 0.45f)
+            theme.isGlass -> ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 168 else 128)
+            theme.uiArchitecture == "material_you" -> m3.surfaceContainerHigh
+            theme.isLight -> ColorUtils.blendARGB(theme.surfaceColor, theme.elevatedColor, 0.55f)
             else -> theme.surfaceColor
         }
-        val midSheen = if (theme.isLight) {
-            ColorUtils.blendARGB(baseColor, Color.WHITE, 0.72f)
-        } else {
-            ColorUtils.blendARGB(baseColor, Color.WHITE, if (theme.isGlass) 0.24f else 0.14f)
+        val midSheen = when {
+            theme.uiArchitecture == "material_you" ->
+                ColorUtils.blendARGB(baseColor, if (theme.isLight) Color.WHITE else theme.accentColor, if (theme.isLight) 0.58f else 0.16f)
+            theme.isLight -> ColorUtils.blendARGB(baseColor, Color.WHITE, 0.72f)
+            else -> ColorUtils.blendARGB(baseColor, Color.WHITE, if (theme.isGlass) 0.24f else 0.14f)
         }
-        val peakSheen = if (theme.isLight) {
-            Color.WHITE
-        } else {
-            ColorUtils.blendARGB(baseColor, Color.WHITE, if (theme.isGlass) 0.36f else 0.22f)
+        val peakSheen = when {
+            theme.isLight -> Color.WHITE
+            theme.isGlass -> ColorUtils.blendARGB(baseColor, Color.WHITE, 0.40f)
+            theme.uiArchitecture == "material_you" -> ColorUtils.blendARGB(baseColor, theme.accentColor, 0.28f)
+            else -> ColorUtils.blendARGB(baseColor, Color.WHITE, 0.22f)
         }
         strokePaint.strokeWidth = 1f * dp
-        strokePaint.color = if (theme.isGlass) {
-            ColorUtils.setAlphaComponent(Color.WHITE, if (theme.isLight) 200 else 68)
+        strokePaint.pathEffect = if (theme.isNothingMono) {
+            DashPathEffect(floatArrayOf(2.5f * dp, 3.8f * dp), 0f)
         } else {
-            ColorUtils.setAlphaComponent(theme.strokeColor, 110)
+            null
+        }
+        strokePaint.color = when {
+            theme.isGlass -> ColorUtils.setAlphaComponent(Color.WHITE, if (theme.isLight) 215 else 78)
+            theme.uiArchitecture == "material_you" -> ColorUtils.setAlphaComponent(m3.outlineVariant, 90)
+            else -> ColorUtils.setAlphaComponent(theme.strokeColor, 145)
         }
         gradient = LinearGradient(
-            0f, 0f, w * 0.75f, h * 0.38f,
+            0f, 0f, w * 0.78f, h * 0.36f,
             intArrayOf(baseColor, midSheen, peakSheen, midSheen, baseColor),
             floatArrayOf(0f, 0.32f, 0.5f, 0.68f, 1f),
             Shader.TileMode.CLAMP
@@ -91,7 +105,7 @@ class ShimmerSkeletonView @JvmOverloads constructor(
     private fun startShimmer() {
         if (animator != null || MusicThemeManager.isReducedMotion(context)) return
         animator = ValueAnimator.ofFloat(-1.1f, 2.1f).apply {
-            duration = 1350L
+            duration = 1280L
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
             addUpdateListener { anim ->
@@ -111,62 +125,182 @@ class ShimmerSkeletonView @JvmOverloads constructor(
             grad.setLocalMatrix(shaderMatrix)
         }
         rect.set(dp * 0.5f, dp * 0.5f, w - dp * 0.5f, h - dp * 0.5f)
-        val r = cornerDp * dp
-        canvas.drawRoundRect(rect, r, r, paint)
-        canvas.drawRoundRect(rect, r, r, strokePaint)
+        if (isCircle) {
+            val radius = (minOf(w, h) / 2f) - dp
+            canvas.drawCircle(w / 2f, h / 2f, radius, paint)
+            canvas.drawCircle(w / 2f, h / 2f, radius, strokePaint)
+        } else {
+            val r = cornerDp * dp
+            canvas.drawRoundRect(rect, r, r, paint)
+            canvas.drawRoundRect(rect, r, r, strokePaint)
+        }
     }
 }
 
 object ShimmerHelper {
 
-    fun buildHomeSkeleton(context: Context): LinearLayout {
+    /**
+     * Populates a full Facebook / WhatsApp / Spotify style Home Screen Skeleton directly below
+     * the app header so initial load feels clean, cohesive, and theme-adaptive.
+     */
+    fun populateMusicHomeSkeleton(container: LinearLayout, context: Context) {
+        container.removeAllViews()
         val dp = context.resources.displayMetrics.density
-        val container = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt())
+        val theme = MusicThemeManager.current(context)
+        val cardRadius = when {
+            theme.isNothingMono -> 14f
+            theme.uiArchitecture == "material_you" -> 26f
+            else -> 22f
+        }
+        val thumbRadius = when {
+            theme.isNothingMono -> 10f
+            theme.uiArchitecture == "material_you" -> 20f
+            else -> 16f
         }
 
-        // Story / OTT Hub skeleton strip
-        val hubRow = LinearLayout(context).apply {
+        // 1. Pill chips strip (Category & Mood chips skeleton)
+        val chipRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = (18 * dp).toInt()
+            ).apply { bottomMargin = (14 * dp).toInt() }
+        }
+        listOf(74, 92, 68, 86).forEachIndexed { idx, wDp ->
+            chipRow.addView(ShimmerSkeletonView(context, 18f).apply {
+                layoutParams = LinearLayout.LayoutParams((wDp * dp).toInt(), (32 * dp).toInt()).apply {
+                    if (idx < 3) marginEnd = (8 * dp).toInt()
+                }
+            })
+        }
+        container.addView(chipRow)
+
+        // 2. Hero Featured Carousel Skeleton
+        container.addView(ShimmerSkeletonView(context, cardRadius).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (212 * dp).toInt()
+            ).apply { bottomMargin = (14 * dp).toInt() }
+        })
+
+        // 3. Action Strip Skeleton (Avatar + 2 text bars + pill buttons)
+        val mixRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (12 * dp).toInt() }
+        }
+        mixRow.addView(ShimmerSkeletonView(context, thumbRadius, isCircle = theme.uiArchitecture == "material_you").apply {
+            layoutParams = LinearLayout.LayoutParams((46 * dp).toInt(), (46 * dp).toInt()).apply {
+                marginEnd = (12 * dp).toInt()
             }
+        })
+        val mixCol = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        repeat(5) { idx ->
-            hubRow.addView(ShimmerSkeletonView(context, 16f).apply {
-                layoutParams = LinearLayout.LayoutParams((62 * dp).toInt(), (62 * dp).toInt()).apply {
-                    if (idx < 4) marginEnd = (10 * dp).toInt()
+        mixCol.addView(ShimmerSkeletonView(context, 6f).apply {
+            layoutParams = LinearLayout.LayoutParams((135 * dp).toInt(), (11 * dp).toInt()).apply { bottomMargin = (6 * dp).toInt() }
+        })
+        mixCol.addView(ShimmerSkeletonView(context, 7f).apply {
+            layoutParams = LinearLayout.LayoutParams((195 * dp).toInt(), (16 * dp).toInt())
+        })
+        mixRow.addView(mixCol)
+        container.addView(mixRow)
+
+        val actionBtnsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (18 * dp).toInt() }
+        }
+        repeat(3) { idx ->
+            actionBtnsRow.addView(ShimmerSkeletonView(context, 18f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, (36 * dp).toInt(), 1f).apply {
+                    if (idx < 2) marginEnd = (8 * dp).toInt()
                 }
             })
         }
-        container.addView(hubRow)
+        container.addView(actionBtnsRow)
 
-        // Two section titles + horizontal poster skeletons
-        repeat(2) { secIdx ->
-            container.addView(ShimmerSkeletonView(context, 8f).apply {
-                layoutParams = LinearLayout.LayoutParams((160 * dp).toInt(), (18 * dp).toInt()).apply {
-                    bottomMargin = (12 * dp).toInt()
-                    if (secIdx > 0) topMargin = (20 * dp).toInt()
+        // 4. Circular Artists Avatar Strip Skeleton
+        container.addView(ShimmerSkeletonView(context, 6f).apply {
+            layoutParams = LinearLayout.LayoutParams((136 * dp).toInt(), (14 * dp).toInt()).apply { bottomMargin = (10 * dp).toInt() }
+        })
+        val artistRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (18 * dp).toInt() }
+        }
+        repeat(4) { idx ->
+            val col = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    if (idx < 3) marginEnd = (14 * dp).toInt()
                 }
+            }
+            col.addView(ShimmerSkeletonView(context, 34f, isCircle = !theme.isNothingMono).apply {
+                layoutParams = LinearLayout.LayoutParams((68 * dp).toInt(), (68 * dp).toInt()).apply { bottomMargin = (6 * dp).toInt() }
             })
+            col.addView(ShimmerSkeletonView(context, 5f).apply {
+                layoutParams = LinearLayout.LayoutParams((54 * dp).toInt(), (10 * dp).toInt())
+            })
+            artistRow.addView(col)
+        }
+        container.addView(artistRow)
 
+        // 5. WhatsApp / Facebook-Style Track List Skeleton Rows
+        container.addView(ShimmerSkeletonView(context, 6f).apply {
+            layoutParams = LinearLayout.LayoutParams((156 * dp).toInt(), (14 * dp).toInt()).apply { bottomMargin = (12 * dp).toInt() }
+        })
+        repeat(5) {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (12 * dp).toInt() }
             }
-            repeat(3) { cardIdx ->
-                row.addView(ShimmerSkeletonView(context, 14f).apply {
-                    layoutParams = LinearLayout.LayoutParams((114 * dp).toInt(), (166 * dp).toInt()).apply {
-                        if (cardIdx < 2) marginEnd = (10 * dp).toInt()
-                    }
-                })
+            row.addView(ShimmerSkeletonView(context, thumbRadius, isCircle = theme.uiArchitecture == "material_you").apply {
+                layoutParams = LinearLayout.LayoutParams((52 * dp).toInt(), (52 * dp).toInt())
+            })
+            val textCol = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = (12 * dp).toInt()
+                    marginEnd = (10 * dp).toInt()
+                }
             }
+            textCol.addView(ShimmerSkeletonView(context, 7f).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (15 * dp).toInt()).apply {
+                    bottomMargin = (7 * dp).toInt()
+                }
+            })
+            textCol.addView(ShimmerSkeletonView(context, 6f).apply {
+                layoutParams = LinearLayout.LayoutParams((145 * dp).toInt(), (11 * dp).toInt())
+            })
+            row.addView(textCol)
+            row.addView(ShimmerSkeletonView(context, 12f, isCircle = true).apply {
+                layoutParams = LinearLayout.LayoutParams((28 * dp).toInt(), (28 * dp).toInt())
+            })
             container.addView(row)
         }
+    }
 
+    fun buildHomeSkeleton(context: Context): LinearLayout {
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val dp = context.resources.displayMetrics.density
+            setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt())
+        }
+        populateMusicHomeSkeleton(container, context)
         return container
     }
 

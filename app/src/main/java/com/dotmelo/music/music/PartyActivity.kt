@@ -557,7 +557,7 @@ class PartyActivity : AppCompatActivity() {
                 MusicHaptics.confirm(it)
                 val link = PartyRoomManager.shareInviteUrl(st.roomCode)
                 val songBit = st.syncedTrackTitle.takeIf { s -> s.isNotBlank() }?.let { " — Listening to $it" }.orEmpty()
-                val msg = "Join my DotMelo Listening Party$songBit!\nTap to open in DotMelo Android App:\n$link\n\nRoom Code: ${st.roomCode}"
+                val msg = "Join my DotMelo Listening Party$songBit!\nRoom Code: ${st.roomCode}\nOpen directly in DotMelo Android App:\n$link\n\nDownload Android APK: https://adityasaini404.github.io/DotMelo/#download"
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, msg)

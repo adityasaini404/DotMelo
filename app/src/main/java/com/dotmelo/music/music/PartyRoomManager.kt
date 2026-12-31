@@ -153,7 +153,7 @@ object PartyRoomManager {
     fun generateFourDigitCode(): String = Random.nextInt(1000, 10000).toString()
 
     fun shareInviteUrl(code: String): String =
-        "https://adityasaini404.github.io/DotMelo/?party=${code.trim()}"
+        "dotmelo://party/${code.trim()}"
 
     fun canUseLiveAudio(state: PartyRoomState): Boolean =
         state.active && (state.isHost || state.liveAudioAllowed)

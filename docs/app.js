@@ -30,20 +30,6 @@
     });
   }
 
-  // Party deep-link fallback banner (?party=XXXX)
-  const params = new URLSearchParams(window.location.search);
-  const partyCode = (params.get('party') || params.get('code') || '').replace(/\D/g, '');
-  if (partyCode.length === 4) {
-    const banner = document.getElementById('partyInviteBanner');
-    const codeSpan = document.getElementById('partyInviteCode');
-    const openBtn = document.getElementById('openPartyAppBtn');
-    if (banner && codeSpan && openBtn) {
-      codeSpan.textContent = partyCode;
-      openBtn.href = `dotmelo://party/${partyCode}`;
-      banner.classList.remove('hidden');
-    }
-  }
-
   // Toast helper
   let toastTimer = null;
   function showToast(msg) {
