@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="24dp"
+            android:height="24dp"
+            android:viewportWidth="24"
+            android:viewportHeight="24">
+            <path
+                android:name="burstRing"
+                android:fillColor="#00000000"
+                android:pathData="M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 Z"
+                android:strokeAlpha="0"
+                android:strokeColor="#FFFFFF"
+                android:strokeWidth="1.6"
+                android:trimPathEnd="0" />
+            <group
+                android:name="heartGroup"
+                android:pivotX="12"
+                android:pivotY="12">
+                <path
+                    android:name="heartPath"
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <target android:name="heartGroup">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="130"
+                    android:interpolator="@android:interpolator/accelerate_decelerate"
+                    android:propertyName="scaleX"
+                    android:valueFrom="0.72"
+                    android:valueTo="1.24"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="130"
+                    android:interpolator="@android:interpolator/accelerate_decelerate"
+                    android:propertyName="scaleY"
+                    android:valueFrom="0.72"
+                    android:valueTo="1.24"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:startOffset="130"
+                    android:duration="190"
+                    android:interpolator="@android:interpolator/overshoot"
+                    android:propertyName="scaleX"
+                    android:valueFrom="1.24"
+                    android:valueTo="1.0"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:startOffset="130"
+                    android:duration="190"
+                    android:interpolator="@android:interpolator/overshoot"
+                    android:propertyName="scaleY"
+                    android:valueFrom="1.24"
+                    android:valueTo="1.0"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="burstRing">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="260"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="trimPathEnd"
+                    android:valueFrom="0.0"
+                    android:valueTo="1.0"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="120"
+                    android:propertyName="strokeAlpha"
+                    android:valueFrom="0.0"
+                    android:valueTo="0.7"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:startOffset="140"
+                    android:duration="200"
+                    android:propertyName="strokeAlpha"
+                    android:valueFrom="0.7"
+                    android:valueTo="0.0"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

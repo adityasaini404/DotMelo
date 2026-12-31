@@ -917,14 +917,18 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <ProgressBar
+                <com.google.android.material.progressindicator.LinearProgressIndicator
                     android:id="@+id/musicDlStorageBar"
-                    style="?android:attr/progressBarStyleHorizontal"
+                    style="@style/Widget.Material3Expressive.LinearProgressIndicator.Wavy"
                     android:layout_width="match_parent"
-                    android:layout_height="5dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:max="100"
-                    android:progress="8" />
+                    android:progress="8"
+                    app:indicatorTrackGapSize="4dp"
+                    app:trackCornerRadius="4dp"
+                    app:trackStopIndicatorSize="4dp"
+                    app:trackThickness="5dp" />
             </LinearLayout>
 
             <!-- Segmented Pill Switcher -->
@@ -1571,10 +1575,11 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <ProgressBar
+        <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/musicProgress"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            style="@style/Widget.Material3.LoadingIndicator.Contained"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="24dp"
             android:visibility="gone" />
@@ -1637,10 +1642,11 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <ProgressBar
+        <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/musicEndlessProgress"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            style="@style/Widget.Material3.LoadingIndicator.Contained"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="14dp"
             android:layout_marginBottom="12dp"

@@ -31,6 +31,7 @@ import com.dotmelo.music.databinding.ActivityMainBinding
 import com.dotmelo.music.music.DotBorderDrawable
 import com.dotmelo.music.music.MusicHaptics
 import com.dotmelo.music.music.MusicPlayerController
+import com.dotmelo.music.music.MusicSvgAnim
 import com.dotmelo.music.music.MusicTheme
 import com.dotmelo.music.music.MusicThemeManager
 import com.dotmelo.music.music.NowPlayingSheet
@@ -408,14 +409,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val m3 = MusicThemeManager.m3Tokens(mt)
         val navTint = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(mt.accentColor, mt.mutedTextColor)
+            intArrayOf(
+                if (isMaterialTheme) m3.onPrimaryContainer else mt.accentColor,
+                mt.mutedTextColor
+            )
         )
         binding.bottomNav.itemIconTintList = navTint
         binding.bottomNav.itemTextColor = navTint
         binding.bottomNav.itemActiveIndicatorColor = ColorStateList.valueOf(
-            ColorUtils.setAlphaComponent(mt.accentColor, if (mt.isLight) 42 else 56)
+            if (isMaterialTheme) m3.primaryContainer
+            else ColorUtils.setAlphaComponent(mt.accentColor, if (mt.isLight) 42 else 56)
         )
         binding.bottomNav.isItemActiveIndicatorEnabled = isMaterialTheme || effectiveBottom != "monolith_bar"
         binding.bottomNav.elevation = if (isMaterialTheme) 22f * density else 18f * density
@@ -528,13 +534,10 @@ class MainActivity : AppCompatActivity() {
                     st.videoOptions.isNotEmpty() -> "${tr.artist} • Video"
                     else -> tr.artist
                 }
-                binding.miniPlayPause.setImageResource(
-                    if (st.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow_solid
-                )
+                MusicSvgAnim.setPlayPauseIcon(binding.miniPlayPause, st.isPlaying)
                 val dur = st.durationMs.coerceAtLeast(1L)
                 val progVal = ((st.positionMs * 1000L) / dur).toInt().coerceIn(0, 1000)
-                binding.miniProgress.progress = progVal
-                binding.miniProgress.secondaryProgress = ((st.bufferedPositionMs * 1000L) / dur).toInt().coerceIn(0, 1000)
+                binding.miniProgress.setProgressCompat(progVal, true)
                 binding.miniArtRing.progress = progVal
                 binding.miniWaveProgress.progress = progVal
                 binding.miniWaveProgress.bufferedProgress = ((st.bufferedPositionMs * 1000L) / dur).toInt().coerceIn(0, 1000)
@@ -647,6 +650,7 @@ class MainActivity : AppCompatActivity() {
             DotBorderDrawable(Color.TRANSPARENT, theme.strokeColor, 16f, density, 1.3f, 3.0f)
         } else null
         binding.miniClose.imageTintList = ColorStateList.valueOf(theme.mutedTextColor)
+        MusicThemeManager.styleLinearProgress(binding.miniProgress, theme, density, forceWavy = theme.uiArchitecture == "material_you")
         binding.miniProgress.visibility = View.GONE
         val showMiniWave = theme.uiArchitecture == "material_you" || MusicThemeManager.getSeekBarStyle(this) == "m3_wavy"
         binding.miniWaveProgress.visibility = if (showMiniWave) View.VISIBLE else View.GONE

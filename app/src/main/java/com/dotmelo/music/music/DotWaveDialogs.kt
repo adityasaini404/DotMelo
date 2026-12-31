@@ -1536,7 +1536,7 @@ object DotWaveDialogs {
         val (dialog, card) = createStyledDialog(ctx, theme, cancelable = true)
 
         card.addView(TextView(ctx).apply {
-            text = "✦ SHARE & MULTI-PLATFORM DOTMELO"
+            text = "✦ SHARE DOTMELO ANDROID"
             textSize = 11f
             letterSpacing = 0.08f
             typeface = Typeface.MONOSPACE
@@ -1544,14 +1544,14 @@ object DotWaveDialogs {
             setTextColor(theme.accentColor)
         })
         card.addView(TextView(ctx).apply {
-            text = "Android, Windows Laptop & Web"
+            text = "Download, Updates & Source"
             textSize = 18.5f
             setTypeface(null, Typeface.BOLD)
             setTextColor(theme.primaryTextColor)
             setPadding(0, (3 * dp).toInt(), 0, (4 * dp).toInt())
         })
         card.addView(TextView(ctx).apply {
-            text = "Share DotMelo for Android phones or launch the unified Web & Party SPA on any Laptop / iPhone / Browser."
+            text = "Share official DotMelo Android APK downloads, screenshots portal, or auto-updates via Obtainium."
             textSize = 12f
             setTextColor(theme.mutedTextColor)
             setPadding(0, 0, 0, (14 * dp).toInt())
@@ -1561,31 +1561,31 @@ object DotWaveDialogs {
         val platforms = listOf(
             PlatformItem(
                 "APK",
-                "Android App (v${com.dotmelo.music.BuildConfig.VERSION_NAME} APK)",
-                "Ad-free Music, 1080p Reels & Listening Party",
+                "Direct Android APK (v${com.dotmelo.music.BuildConfig.VERSION_NAME})",
+                "R8 Multi-ABI signed packages • Android 6.0 – 16+",
                 "https://github.com/adityasaini404/DotMelo/releases/latest",
-                "Download DotMelo v${com.dotmelo.music.BuildConfig.VERSION_NAME} for Android (320kbps + HD Reels + Party Mode):\nhttps://github.com/adityasaini404/DotMelo/releases/latest\nOfficial Web App: https://adityasaini404.github.io/DotMelo/"
+                "Download DotMelo v${com.dotmelo.music.BuildConfig.VERSION_NAME} for Android (320kbps + 1080p Reels + Material 3):\nhttps://github.com/adityasaini404/DotMelo/releases/latest"
             ),
             PlatformItem(
-                "APP",
-                "Laptop Desktop Web App (Win / Mac / Linux)",
-                "Zero Windows Smart App Control blocks — Installable SPA",
-                "https://adityasaini404.github.io/DotMelo/#discover",
-                "Install DotMelo SPA App on Windows 11, Mac & Linux with Live Party Sync:\nhttps://adityasaini404.github.io/DotMelo/#discover"
+                "SITE",
+                "Official Download & Showcase Portal",
+                "Screenshots, Multi-ABI APKs, Checksums & FAQ",
+                "https://adityasaini404.github.io/DotMelo/#download",
+                "Get DotMelo for Android from the official download page:\nhttps://adityasaini404.github.io/DotMelo/#download"
             ),
             PlatformItem(
-                "PTY",
-                "Live Party Studio (Web & Mobile)",
-                "Stream music, join Live Audio & chat in real time",
-                "https://adityasaini404.github.io/DotMelo/#party",
-                "Open DotMelo Web App & Listening Party Studio:\nhttps://adityasaini404.github.io/DotMelo/#party"
+                "UPD",
+                "Obtainium One-Tap Auto-Updates",
+                "Track & install new GitHub Releases automatically",
+                "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D",
+                "Add DotMelo to Obtainium for auto-updates:\nhttps://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D"
             ),
             PlatformItem(
-                "ALL",
-                "Official DotMelo Portal (All Devices)",
-                "Share complete Web SPA + APK Downloads Hub",
-                "https://adityasaini404.github.io/DotMelo/",
-                "Check out DotMelo — Open-Source Music, HD Reels & Party Studio for Android & Web:\nhttps://adityasaini404.github.io/DotMelo/"
+                "GIT",
+                "GitHub Open-Source Repository",
+                "Inspect source code, GPL-3.0 license & report issues",
+                "https://github.com/adityasaini404/DotMelo",
+                "Check out DotMelo — Open-Source Music & HD Video Player for Android:\nhttps://github.com/adityasaini404/DotMelo"
             )
         )
 

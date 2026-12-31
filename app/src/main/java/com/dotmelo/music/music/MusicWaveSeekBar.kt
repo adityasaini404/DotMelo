@@ -161,7 +161,7 @@ class MusicWaveSeekBar @JvmOverloads constructor(
         }
         val waveLen = if (compactMiniMode) 15f * dp else 20f * dp
 
-        // Inactive straight track
+        // Inactive straight track + Material 3 end stop-indicator dot
         val inStart = (thumbX + gap).coerceAtMost(endX)
         if (inStart < endX) {
             fillPaint.color = trackColor
@@ -173,6 +173,10 @@ class MusicWaveSeekBar @JvmOverloads constructor(
                 fillPaint.color = ColorUtils.setAlphaComponent(activeColor, 85)
                 tempRect.set(inStart, cy - 1.6f * dp, bufX.coerceAtMost(endX), cy + 1.6f * dp)
                 canvas.drawRoundRect(tempRect, 1.6f * dp, 1.6f * dp, fillPaint)
+            }
+            if (!compactMiniMode && endX - thumbX > 8f * dp) {
+                fillPaint.color = activeColor
+                canvas.drawCircle(endX - 2f * dp, cy, 2.0f * dp, fillPaint)
             }
         }
 
@@ -218,6 +222,10 @@ class MusicWaveSeekBar @JvmOverloads constructor(
             fillPaint.color = trackColor
             tempRect.set(inStart, cy - trackH / 2f, endX, cy + trackH / 2f)
             canvas.drawRoundRect(tempRect, trackH / 2f, trackH / 2f, fillPaint)
+            if (!compactMiniMode && endX - thumbX > 8f * dp) {
+                fillPaint.color = activeColor
+                canvas.drawCircle(endX - 2f * dp, cy, 2.1f * dp, fillPaint)
+            }
         }
 
         val actEnd = (thumbX - gap).coerceAtLeast(startX)

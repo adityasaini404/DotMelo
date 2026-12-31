@@ -28,8 +28,8 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
@@ -1769,13 +1769,17 @@ class MusicFlowActivity : AppCompatActivity() {
             midRow.addView(railCol)
             bottomWrap.addView(midRow)
 
-            val progress = ProgressBar(parent.context, null, android.R.attr.progressBarStyleHorizontal).apply {
+            val progress = MusicThemeManager.createLinearProgress(
+                parent.context,
+                theme,
+                indeterminate = false,
+                forceWavy = true
+            ).apply {
                 max = 1000
-                progressTintList = ColorStateList.valueOf(theme.accentColor)
-                progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#44FFFFFF"))
+                trackColor = Color.parseColor("#44FFFFFF")
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    (3 * dp).toInt().coerceAtLeast(2)
+                    LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = (14 * dp).toInt() }
             }
             bottomWrap.addView(progress)
@@ -1830,7 +1834,7 @@ class MusicFlowActivity : AppCompatActivity() {
         val shareWrap: LinearLayout,
         val saveWrap: LinearLayout,
         val moreWrap: LinearLayout,
-        val progress: ProgressBar
+        val progress: LinearProgressIndicator
     ) : RecyclerView.ViewHolder(root) {
 
         private var boundTrack: MusicTrack? = null
@@ -1955,6 +1959,7 @@ class MusicFlowActivity : AppCompatActivity() {
             likeWrap.setOnClickListener {
                 MusicHaptics.confirm(it)
                 animateTapBounce(it)
+                MusicSvgAnim.playHeartPulse(likeIcon, !MusicPlayerController.isLiked(tr.id))
                 MusicPlayerController.toggleLike(root.context, tr)
             }
             commentWrap.setOnClickListener {
@@ -2017,7 +2022,7 @@ class MusicFlowActivity : AppCompatActivity() {
             }
 
             val dur = st.durationMs.coerceAtLeast(1L)
-            progress.progress = ((st.positionMs * 1000L) / dur).toInt().coerceIn(0, 1000)
+            progress.setProgressCompat(((st.positionMs * 1000L) / dur).toInt().coerceIn(0, 1000), true)
 
             val synced = lyr.syncedLines
             if (showLyricsOverlay) {

@@ -12,15 +12,15 @@
   <strong>Ad-Free Open-Source Music, HD Music Video Reels &amp; Dot-Matrix Audio Studio for Android</strong>
 </p>
 
-[![Version](https://img.shields.io/badge/Version-v1.2.0-D71921?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.5.0-D71921?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![Android](https://img.shields.io/badge/Android-6.0%2B_(SDK_23--37)-0A0A0C?style=for-the-badge&logo=android&logoColor=white)](https://github.com/adityasaini404/DotMelo/releases/latest)
-[![Web SPA & PWA](https://img.shields.io/badge/Web_SPA-PWA_•_Win11_Safe-0078D4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://adityasaini404.github.io/DotMelo/)
+[![Website](https://img.shields.io/badge/Website-Downloads_%26_Showcase-0078D4?style=for-the-badge)](https://adityasaini404.github.io/DotMelo/)
 [![Obtainium](https://img.shields.io/badge/Obtainium-Auto--Updates-7C3AED?style=for-the-badge)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D)
 [![R8 Shrunk](https://img.shields.io/badge/APK-R8_%2B_ABI_Split-1F2937?style=for-the-badge)](https://github.com/adityasaini404/DotMelo/releases/latest)
 [![License](https://img.shields.io/badge/License-GPL--3.0-111827?style=for-the-badge)](LICENSE)
 [![Open Source](https://img.shields.io/badge/100%25-FOSS%20%26%20Ad--Free-10B981?style=for-the-badge)](README.md)
 
-**[Unified Web SPA](https://adityasaini404.github.io/DotMelo/) · [Listening Party](https://adityasaini404.github.io/DotMelo/#party) · [Download v1.2.0](https://github.com/adityasaini404/DotMelo/releases/latest) · [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues)**
+**[Official Website & APK Downloads](https://adityasaini404.github.io/DotMelo/) · [Download Releases](https://github.com/adityasaini404/DotMelo/releases/latest) · [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.dotmelo.music%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fadityasaini404%2FDotMelo%22%2C%22author%22%3A%22adityasaini404%22%2C%22name%22%3A%22DotMelo%22%7D) · [Report a Bug](https://github.com/adityasaini404/DotMelo/issues)**
 
 </div>
 
@@ -104,9 +104,8 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 
 ## Key Features
 
-### Streaming, Video, Web SPA & Party Sync
-- **Unified Web Music SPA (`adityasaini404.github.io/DotMelo/`)**: Installable desktop & mobile PWA combining Home Discover (`#home`), Now Playing (`#player`), Live Party (`#party`), Synced Lyrics (`#lyrics`), Library (`#library`), App Showcase (`#showcase`), and Downloads (`#downloads`) in a single continuous interface with persistent playback dock, theme switchers, and auto-redirecting `?party=XXXX` deep links.
-- **Universal App Links & Live Party UI**: Shared 4-digit Party invite links (`https://adityasaini404.github.io/DotMelo/?party=XXXX`) open directly in DotMelo on Android or in the Web SPA in any browser, with an active `Party #XXXX` badge in the Android mini-player and embedded Party playback + live audio chat.
+### Streaming, Video & Party Sync
+- **Universal App Links & Live Party UI**: Shared 4-digit Party invite links (`https://adityasaini404.github.io/DotMelo/?party=XXXX`) deep-link directly into DotMelo on Android (`dotmelo://party/XXXX`), with an active `Party #XXXX` badge in the Android mini-player and embedded Party playback + live guest chat.
 - **Multi-Source Music Engine**: Unified search & discovery across YouTube Music / InnerTube, JioSaavn (320 kbps AAC), Apple Music RSS Charts, Spotify Editorial Playlists, Audius Indie (`app_name=DotMelo`), and Local Device Audio (`MP3 / M4A / FLAC`).
 - **Short Reels (`MusicFlow`) & Fullscreen HD Video**:
   - Vertical swipeable Music Reels with crisp **Full Frame** / **Crop** toggle, bitrate lock (`1080p / 720p HD`), and real-time audio timestamp sync.
@@ -134,20 +133,18 @@ Stream 320 kbps audio, switch seamlessly into **Full HD Music Video Reels** or *
 
 ## Download & Installation (Multiple Channels)
 
-### 1. Direct Android APK & Unified Web SPA Download (v1.2.0)
-Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + ABI splitting**, paired with an installable **Unified Web Music SPA (PWA)** that pins cleanly to Windows/Mac/Linux/Mobile with zero Smart App Control blocks:
+### 1. Direct Android APK Downloads
+Release APKs are compiled with **R8 full-mode shrinking + resource shrinking + ABI splitting**:
 
-| Platform / Variant | Best For | Architecture | Direct Download (`v1.2.0`) |
+| APK Variant | Best For | Architecture | Direct Download |
 | :--- | :--- | :--- | :--- |
-| **`arm64-v8a` APK** *(Recommended)* | Modern Android phones (2018+) — **Smallest & fastest** | Android 64-bit ARM | [Download arm64-v8a APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-v1.2.0-arm64-v8a.apk) |
-| **`universal` APK** | Works on every Android phone & tablet | All Android ABIs | [Download Universal APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-v1.2.0-universal.apk) |
-| **`armeabi-v7a` APK** | Older 32-bit Android devices | Android 32-bit ARM | [Download armeabi-v7a APK](https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-v1.2.0-armeabi-v7a.apk) |
-| **`x86_64` / `x86` APK** | Android Emulators, ChromeOS & x86 tablets | Android x86 / 64-bit | [x86_64](https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-v1.2.0-x86_64.apk) · [x86](https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-v1.2.0-x86.apk) |
-| **`Unified Web SPA` / `DotMelo-Laptop-App.html`** | **Windows 11/10, Mac, Linux, Chromebook & Browser** (1-click install / pin to Taskbar, zero Smart App Control warnings) | Any Browser | [Open & Install Web SPA](https://adityasaini404.github.io/DotMelo/) · [Release Launcher HTML](https://github.com/adityasaini404/DotMelo/releases/download/v1.2.0/DotMelo-Laptop-App.html) |
-| **Local 320k Node Studio** *(Optional)* | Power users running local 320 kbps JioSaavn proxy via signed Node.js (`node desktop/dotmelo-server.mjs`) | Node.js v18+ | [See Desktop Server](desktop/dotmelo-server.mjs) |
+| **`arm64-v8a` APK** *(Recommended)* | Modern Android phones (2018+) — **Smallest & fastest** | Android 64-bit ARM | [Download arm64-v8a APK](https://github.com/adityasaini404/DotMelo/releases/latest) |
+| **`universal` APK** | Works on every Android phone & tablet | All Android ABIs | [Download Universal APK](https://github.com/adityasaini404/DotMelo/releases/latest) |
+| **`armeabi-v7a` APK** | Older 32-bit Android devices | Android 32-bit ARM | [Download armeabi-v7a APK](https://github.com/adityasaini404/DotMelo/releases/latest) |
+| **`x86_64` / `x86` APK** | Android Emulators, ChromeOS & x86 tablets | Android x86 / 64-bit | [Download from Releases](https://github.com/adityasaini404/DotMelo/releases/latest) |
 
-### 2. Official Website & Releases Mirror
-- **Unified Web SPA & Downloads Hub:** **[adityasaini404.github.io/DotMelo/#downloads](https://adityasaini404.github.io/DotMelo/#downloads)** *(auto-detects latest release sizes & direct links)*
+### 2. Official Download Portal & Releases Mirror
+- **Official Website (Downloads, Screenshots & Docs):** **[adityasaini404.github.io/DotMelo/#download](https://adityasaini404.github.io/DotMelo/#download)** *(auto-detects latest release sizes & direct APK links)*
 - **GitHub Releases Archive + SHA-256 Checksums:** **[GitHub Releases](https://github.com/adityasaini404/DotMelo/releases)**
 
 ### 3. Automatic Updates via Obtainium

@@ -22,8 +22,8 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
+import com.google.android.material.loadingindicator.LoadingIndicator
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -106,7 +106,7 @@ class PartyActivity : AppCompatActivity() {
     private var playlistBox: LinearLayout? = null
     private var pendingBox: LinearLayout? = null
     private var searchResultsBox: LinearLayout? = null
-    private var searchProgress: ProgressBar? = null
+    private var searchProgress: LoadingIndicator? = null
 
     private var renderedActive: Boolean? = null
     private var renderedPendingSig: String = ""
@@ -402,7 +402,7 @@ class PartyActivity : AppCompatActivity() {
                 setTextColor(theme.primaryTextColor)
             })
             hostCard.addView(TextView(this).apply {
-                text = "Host a 4-digit Party room for millisecond-calibrated music sync across Android & Web SPA, live WhatsApp/Telegram chat, and instant song suggestions."
+                text = "Host a 4-digit Party room for millisecond-calibrated music sync across DotMelo Android devices, live chat, and instant song suggestions."
                 textSize = 12.5f
                 setTextColor(theme.mutedTextColor)
                 setPadding(0, (5 * dp).toInt(), 0, (14 * dp).toInt())
@@ -557,7 +557,7 @@ class PartyActivity : AppCompatActivity() {
                 MusicHaptics.confirm(it)
                 val link = PartyRoomManager.shareInviteUrl(st.roomCode)
                 val songBit = st.syncedTrackTitle.takeIf { s -> s.isNotBlank() }?.let { " — Listening to $it" }.orEmpty()
-                val msg = "Join my DotMelo Listening Party$songBit!\nTap to open in DotMelo App or Web SPA:\n$link\n\nCode: ${st.roomCode}"
+                val msg = "Join my DotMelo Listening Party$songBit!\nTap to open in DotMelo Android App:\n$link\n\nRoom Code: ${st.roomCode}"
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, msg)
@@ -686,7 +686,7 @@ class PartyActivity : AppCompatActivity() {
             ellipsize = TextUtils.TruncateAt.END
         }
         playerArtistTv = TextView(this).apply {
-            text = "Synced across Android & Web SPA"
+            text = "Synced across DotMelo Android Apps"
             textSize = 11.5f
             setTextColor(theme.mutedTextColor)
             maxLines = 1
@@ -1255,9 +1255,9 @@ class PartyActivity : AppCompatActivity() {
         searchBar.addView(searchBtn)
         searchPanel.addView(searchBar)
 
-        searchProgress = ProgressBar(this).apply {
+        searchProgress = MusicThemeManager.createExpressiveLoader(this, theme, 34).apply {
             visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams((24 * dp).toInt(), (24 * dp).toInt()).apply {
+            layoutParams = LinearLayout.LayoutParams((34 * dp).toInt(), (34 * dp).toInt()).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 bottomMargin = (6 * dp).toInt()
             }

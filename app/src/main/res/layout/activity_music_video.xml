@@ -26,11 +26,13 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <ProgressBar
+        <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/mvSpinner"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:indeterminateTint="#FFFFFF" />
+            style="@style/Widget.Material3.LoadingIndicator.Contained"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            app:containerColor="#990A0D16"
+            app:indicatorColor="@color/white" />
 
         <TextView
             android:id="@+id/mvLoadingText"

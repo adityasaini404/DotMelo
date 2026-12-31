@@ -1305,13 +1305,9 @@ class MusicPlayerActivity : AppCompatActivity() {
 
         binding.mpLikeBtn.setOnClickListener {
             MusicHaptics.confirm(it)
-            if (!MusicThemeManager.isReducedMotion(this)) {
-                it.animate().scaleX(1.38f).scaleY(1.38f).setDuration(130L).withEndAction {
-                    it.animate().scaleX(1f).scaleY(1f).setDuration(220L)
-                        .setInterpolator(OvershootInterpolator(2.4f)).start()
-                }.start()
-            }
             MusicPlayerController.state.value.currentTrack?.let { tr ->
+                val willBeLiked = !MusicPlayerController.state.value.likedIds.contains(tr.id)
+                MusicSvgAnim.playHeartPulse(binding.mpLikeBtn, willBeLiked)
                 MusicPlayerController.toggleLike(this, tr)
             }
         }
@@ -1319,6 +1315,7 @@ class MusicPlayerActivity : AppCompatActivity() {
         binding.mpDownloadBtn.setOnClickListener {
             MusicHaptics.confirm(it)
             animateTapBounce(it)
+            MusicSvgAnim.playDownloadArrow(binding.mpDownloadBtn)
             MusicPlayerController.state.value.currentTrack?.let { tr -> downloadTrack(tr) }
         }
 
@@ -1751,9 +1748,7 @@ class MusicPlayerActivity : AppCompatActivity() {
                 }
 
                 if (playChanged || trackChanged) {
-                    binding.mpPlayPauseIcon.setImageResource(
-                        if (st.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow_solid
-                    )
+                    MusicSvgAnim.setPlayPauseIcon(binding.mpPlayPauseIcon, st.isPlaying, animateTransition = !trackChanged)
                     binding.mpSeekBar.isPlayingActive = st.isPlaying
                     updateVinylRotation(st.isPlaying)
                     binding.mpSpectrumWaveform.setPlaying(st.isPlaying)

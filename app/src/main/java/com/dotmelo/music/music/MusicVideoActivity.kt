@@ -103,9 +103,7 @@ class MusicVideoActivity : AppCompatActivity() {
                 binding.mvDuration.text = formatTime(dur)
             }
             binding.mvSeekBar.isPlayingActive = p.isPlaying
-            binding.mvPlayPauseIcon.setImageResource(
-                if (p.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow_solid
-            )
+            MusicSvgAnim.setPlayPauseIcon(binding.mvPlayPauseIcon, p.isPlaying)
             updateVideoLyricsLine(pos)
             handler.postDelayed(this, 350L)
         }

@@ -582,9 +582,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicConsoleNext.imageTintList = ColorStateList.valueOf(theme.primaryTextColor)
         binding.musicConsolePlayPause.background = MusicThemeManager.playButtonDrawable(theme, 18f, dp)
         binding.musicConsolePlayPause.imageTintList = ColorStateList.valueOf(MusicThemeManager.playButtonIconColor(theme))
-        binding.musicConsolePlayPause.setImageResource(
-            if (MusicPlayerController.state.value.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow_solid
-        )
+        MusicSvgAnim.setPlayPauseIcon(binding.musicConsolePlayPause, MusicPlayerController.state.value.isPlaying)
 
         binding.btnThemeToggle.text = if (theme.isLight) "✦ Theme • Light" else "✦ Theme • Dark"
         binding.btnThemeToggle.setTextColor(theme.primaryTextColor)
@@ -738,10 +736,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }
         binding.musicDlWifiChip.setTextColor(if (wifiOn) ctaText else theme.primaryTextColor)
 
-        binding.musicDlStorageBar.progressTintList = ColorStateList.valueOf(theme.accentColor)
-        binding.musicDlStorageBar.progressBackgroundTintList = ColorStateList.valueOf(
-            ColorUtils.setAlphaComponent(theme.strokeColor, 140)
-        )
+        MusicThemeManager.styleLinearProgress(binding.musicDlStorageBar, theme, dp, forceWavy = !theme.isNothingMono)
 
         val skRadius = if (theme.uiArchitecture == "material_you") 26f else if (theme.isNothingMono) 14f else 22f
         binding.skelHero.cornerDp = skRadius
@@ -2260,7 +2255,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             "all" to "All Settings",
             "appearance" to "Look & Material UI",
             "audio" to "Audio & Playback",
-            "video" to "Party & Web SPA",
+            "video" to "Party & Privacy",
             "storage" to "Storage & Vault"
         ).forEach { (catId, lbl) ->
             val on = settingsCategory == catId
@@ -2458,8 +2453,17 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 textSize = 12f
                 setTextColor(activeTheme.mutedTextColor)
             })
+            val m3 = MusicThemeManager.m3Tokens(activeTheme)
             val sw = MaterialSwitch(ctx).apply {
                 isChecked = checked
+                trackTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(m3.primary, m3.surfaceContainerHighest)
+                )
+                thumbTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(m3.onPrimary, activeTheme.mutedTextColor)
+                )
                 setOnCheckedChangeListener { btn, isChecked ->
                     MusicHaptics.confirm(btn)
                     onToggle(isChecked)
@@ -2741,35 +2745,13 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             MusicThemeManager.isIncognitoHistoryPaused(ctx)
         ) { MusicThemeManager.setIncognitoHistoryPaused(ctx, it) }
 
-        addDialogRow("Share DotMelo (Android, Laptop & Web SPA)", "Send APK, PWA Web App or Party Studio invite links") {
+        addDialogRow("Share DotMelo Android App", "Send official APK downloads, website or GitHub links") {
             DotWaveDialogs.showPlatformShareDialog(ctx)
         }
 
-        addDialogRow("Laptop / Desktop Web App (Unified SPA)", "Run or install DotMelo PWA on Windows 11, Mac or Linux") {
-            DotWaveDialogs.showSingleChoiceDialog(
-                ctx = ctx,
-                title = "DotMelo Unified Web SPA",
-                subtitle = "Run or install DotMelo on any Laptop / Desktop with zero Windows Smart App Control warnings:",
-                options = listOf(
-                    DotWaveDialogs.ChoiceOption("web", "Open Unified Web SPA & Party Studio", "https://adityasaini404.github.io/DotMelo/"),
-                    DotWaveDialogs.ChoiceOption("party", "Open Party Studio in Browser", "https://adityasaini404.github.io/DotMelo/#party"),
-                    DotWaveDialogs.ChoiceOption("rel", "Download Laptop Launcher & APKs", "https://github.com/adityasaini404/DotMelo/releases/latest"),
-                    DotWaveDialogs.ChoiceOption("share", "Share Links to Laptop / Friends", "Copy or send Android / Web SPA links")
-                ),
-                selectedId = "web"
-            ) { chosen ->
-                when (chosen.id) {
-                    "web" -> runCatching {
-                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://adityasaini404.github.io/DotMelo/")))
-                    }
-                    "party" -> runCatching {
-                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://adityasaini404.github.io/DotMelo/#party")))
-                    }
-                    "rel" -> runCatching {
-                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/adityasaini404/DotMelo/releases/latest")))
-                    }
-                    else -> DotWaveDialogs.showPlatformShareDialog(ctx)
-                }
+        addDialogRow("Official Website & APK Downloads", "Open adityasaini404.github.io/DotMelo in browser") {
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://adityasaini404.github.io/DotMelo/#download")))
             }
         }
 
@@ -3609,6 +3591,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     private fun setupSearchAndActions() {
         binding.btnMusicRefresh.setOnClickListener {
             MusicHaptics.tick(it)
+            MusicSvgAnim.playRefreshSpin(binding.btnMusicRefresh)
             refreshMusicHome()
         }
         binding.btnAudioFx.setOnClickListener {
@@ -3990,9 +3973,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                     } else {
                         "DOTMELO // CONSOLE"
                     }
-                    binding.musicConsolePlayPause.setImageResource(
-                        if (st.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow_solid
-                    )
+                    MusicSvgAnim.setPlayPauseIcon(binding.musicConsolePlayPause, st.isPlaying)
                     if (theme != null) {
                         binding.musicConsoleLed.background = GradientDrawable().apply {
                             shape = GradientDrawable.OVAL
@@ -4273,7 +4254,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         val pctUsed = if (freeBytes + usedBytes > 0L) {
             ((usedBytes * 100L) / (freeBytes + usedBytes)).toInt().coerceIn(if (completed.isNotEmpty()) 6 else 0, 100)
         } else 0
-        binding.musicDlStorageBar.progress = pctUsed
+        binding.musicDlStorageBar.setProgressCompat(pctUsed, true)
         binding.musicDlStorageSub.text = "${completed.size} offline songs • ${Formatter.formatShortFileSize(ctx, usedBytes)} used • ${Formatter.formatShortFileSize(ctx, freeBytes)} free"
 
         // Render live queue / failed items card list
@@ -4352,13 +4333,11 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             })
             card.addView(top)
             if (item.status != DownloadStatus.FAILED) {
-                card.addView(ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
-                    max = 100
+                card.addView(MusicThemeManager.createLinearProgress(ctx, theme, indeterminate = item.progress <= 0, forceWavy = true).apply {
                     progress = item.progress.coerceIn(0, 100)
-                    progressTintList = ColorStateList.valueOf(theme.accentColor)
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
-                        (4 * dp).toInt()
+                        LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { topMargin = (8 * dp).toInt() }
                 })
             }

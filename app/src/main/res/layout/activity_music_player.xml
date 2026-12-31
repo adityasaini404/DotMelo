@@ -955,12 +955,15 @@
             app:resize_mode="fit"
             app:use_controller="false" />
 
-        <ProgressBar
+        <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/mpVideoSpinner"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+            style="@style/Widget.Material3.LoadingIndicator.Contained"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
             android:layout_gravity="center"
-            android:visibility="gone" />
+            android:visibility="gone"
+            app:containerColor="#990A0D16"
+            app:indicatorColor="@color/white" />
 
         <FrameLayout
             android:id="@+id/mpVideoHud"

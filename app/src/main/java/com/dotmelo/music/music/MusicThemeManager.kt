@@ -1,11 +1,28 @@
 package com.dotmelo.music.music
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.loadingindicator.LoadingIndicator
+import com.google.android.material.progressindicator.LinearProgressIndicator
+
+data class M3ColorTokens(
+    val primary: Int,
+    val onPrimary: Int,
+    val primaryContainer: Int,
+    val onPrimaryContainer: Int,
+    val secondaryContainer: Int,
+    val onSecondaryContainer: Int,
+    val surfaceContainerLow: Int,
+    val surfaceContainer: Int,
+    val surfaceContainerHigh: Int,
+    val surfaceContainerHighest: Int,
+    val outlineVariant: Int
+)
 
 data class MusicTheme(
     val id: String,
@@ -1037,16 +1054,13 @@ object MusicThemeManager {
         }
 
         if (theme.uiArchitecture == "material_you") {
-            val fill = if (highlighted) {
-                ColorUtils.blendARGB(theme.surfaceColor, theme.accentColor, if (theme.isLight) 0.14f else 0.22f)
-            } else {
-                theme.surfaceColor
-            }
-            val stroke = if (highlighted) theme.accentColor else ColorUtils.setAlphaComponent(theme.strokeColor, if (theme.isLight) 115 else 90)
+            val t = m3Tokens(theme)
+            val fill = if (highlighted) t.primaryContainer else t.surfaceContainerHigh
+            val stroke = if (highlighted) theme.accentColor else t.outlineVariant
             return GradientDrawable().apply {
                 setColor(fill)
                 cornerRadius = (radiusDp + 4f) * density
-                setStroke(((if (highlighted) 1.6f else 0.9f) * density).toInt().coerceAtLeast(1), stroke)
+                setStroke(((if (highlighted) 1.6f else 1f) * density).toInt().coerceAtLeast(1), stroke)
             }
         }
 
@@ -1088,10 +1102,10 @@ object MusicThemeManager {
             }
             theme.uiArchitecture == "material_you" -> PolygonCookieDrawable(
                 fillColor = theme.accentColor,
-                strokeColor = ColorUtils.setAlphaComponent(Color.WHITE, if (theme.isLight) 80 else 36),
-                strokeWidthPx = 1.2f * density,
-                sides = 10,
-                indent = 0.08f
+                strokeColor = ColorUtils.setAlphaComponent(Color.WHITE, if (theme.isLight) 96 else 44),
+                strokeWidthPx = 1.4f * density,
+                sides = 12,
+                indent = 0.068f
             )
             else -> ctaDrawable(theme, radiusDp, density)
         }
@@ -1104,11 +1118,47 @@ object MusicThemeManager {
         }
     }
 
+    fun m3Tokens(theme: MusicTheme): M3ColorTokens {
+        val onPrimary = ctaTextColor(theme)
+        val primaryContainer = ColorUtils.blendARGB(
+            theme.surfaceColor,
+            theme.accentColor,
+            if (theme.isLight) 0.18f else 0.28f
+        )
+        val onPrimaryContainer = if (theme.isLight) {
+            ColorUtils.blendARGB(theme.accentColor, Color.BLACK, 0.42f)
+        } else {
+            ColorUtils.blendARGB(theme.accentColor, Color.WHITE, 0.72f)
+        }
+        val secondaryContainer = ColorUtils.blendARGB(
+            theme.elevatedColor,
+            theme.accentEndColor,
+            if (theme.isLight) 0.16f else 0.22f
+        )
+        val surfaceLow = ColorUtils.blendARGB(theme.bgTopColor, theme.surfaceColor, 0.55f)
+        val surfaceHigh = ColorUtils.blendARGB(theme.surfaceColor, theme.elevatedColor, 0.48f)
+        val surfaceHighest = ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.08f)
+        val outlineVar = ColorUtils.setAlphaComponent(theme.strokeColor, if (theme.isLight) 140 else 115)
+        return M3ColorTokens(
+            primary = theme.accentColor,
+            onPrimary = onPrimary,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onPrimaryContainer,
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = theme.primaryTextColor,
+            surfaceContainerLow = surfaceLow,
+            surfaceContainer = theme.surfaceColor,
+            surfaceContainerHigh = surfaceHigh,
+            surfaceContainerHighest = surfaceHighest,
+            outlineVariant = outlineVar
+        )
+    }
+
     fun styleLoader(pb: android.widget.ProgressBar, theme: MusicTheme, dp: Float) {
-        pb.indeterminateTintList = android.content.res.ColorStateList.valueOf(theme.accentColor)
+        pb.indeterminateTintList = ColorStateList.valueOf(theme.accentColor)
         pb.background = when {
             theme.uiArchitecture == "material_you" -> pillDrawable(
-                theme.elevatedColor, Color.TRANSPARENT, 24f, dp
+                m3Tokens(theme).primaryContainer, Color.TRANSPARENT, 24f, dp
             )
             theme.isGlass -> pillDrawable(
                 ColorUtils.setAlphaComponent(theme.surfaceColor, 175),
@@ -1117,6 +1167,69 @@ object MusicThemeManager {
                 dp
             )
             else -> null
+        }
+    }
+
+    fun styleLoader(loader: LoadingIndicator, theme: MusicTheme, dp: Float) {
+        styleExpressiveLoader(loader, theme, dp)
+    }
+
+    fun styleExpressiveLoader(loader: LoadingIndicator, theme: MusicTheme, dp: Float) {
+        val t = m3Tokens(theme)
+        loader.setIndicatorColor(theme.accentColor, theme.accentEndColor)
+        loader.containerColor = when {
+            theme.isNothingMono -> Color.TRANSPARENT
+            theme.isGlass -> ColorUtils.setAlphaComponent(theme.surfaceColor, if (theme.isLight) 205 else 175)
+            else -> t.primaryContainer
+        }
+        if (loader.indicatorSize <= 0) {
+            loader.indicatorSize = (28 * dp).toInt()
+        }
+        if (!theme.isNothingMono) {
+            loader.containerWidth = (44 * dp).toInt()
+            loader.containerHeight = (44 * dp).toInt()
+        }
+    }
+
+    fun createExpressiveLoader(ctx: Context, theme: MusicTheme, sizeDp: Int = 40): LoadingIndicator {
+        val dp = ctx.resources.displayMetrics.density
+        return LoadingIndicator(ctx).apply {
+            indicatorSize = ((sizeDp * 0.64f) * dp).toInt().coerceAtLeast((18 * dp).toInt())
+            containerWidth = (sizeDp * dp).toInt()
+            containerHeight = (sizeDp * dp).toInt()
+            styleExpressiveLoader(this, theme, dp)
+        }
+    }
+
+    fun styleLinearProgress(
+        bar: LinearProgressIndicator,
+        theme: MusicTheme,
+        dp: Float,
+        forceWavy: Boolean = false
+    ) {
+        bar.setIndicatorColor(theme.accentColor, theme.accentEndColor)
+        bar.trackColor = ColorUtils.setAlphaComponent(theme.primaryTextColor, if (theme.isLight) 36 else 52)
+        bar.trackThickness = (if (forceWavy || theme.uiArchitecture == "material_you") 5f else 4f).let { (it * dp).toInt() }
+        bar.trackCornerRadius = (4 * dp).toInt()
+        bar.indicatorTrackGapSize = (4 * dp).toInt()
+        bar.trackStopIndicatorSize = (4 * dp).toInt()
+        val useWavy = !theme.isNothingMono && (forceWavy || theme.uiArchitecture == "material_you" || getSeekBarStyle(bar.context) == "m3_wavy")
+        bar.waveAmplitude = if (useWavy) (2.6f * dp).toInt() else 0
+        bar.setWavelength((22 * dp).toInt())
+        bar.waveSpeed = (20 * dp).toInt()
+    }
+
+    fun createLinearProgress(
+        ctx: Context,
+        theme: MusicTheme,
+        indeterminate: Boolean = false,
+        forceWavy: Boolean = false
+    ): LinearProgressIndicator {
+        val dp = ctx.resources.displayMetrics.density
+        return LinearProgressIndicator(ctx).apply {
+            isIndeterminate = indeterminate
+            max = 100
+            styleLinearProgress(this, theme, dp, forceWavy)
         }
     }
 

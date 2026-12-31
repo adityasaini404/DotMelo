@@ -400,22 +400,13 @@ class MusicTrackAdapter(
         holder.b.trackDuration.setTextColor(theme.mutedTextColor)
 
         holder.b.trackPlayingIcon.visibility = if (isActive) View.VISIBLE else View.GONE
-        holder.b.trackPlayingIcon.setImageResource(
-            if (isActive && isPlayingNow) R.drawable.ic_pause else R.drawable.ic_play_arrow_solid
-        )
         holder.b.trackPlayingIcon.imageTintList = ColorStateList.valueOf(MusicThemeManager.playButtonIconColor(theme))
         holder.b.trackPlayingIcon.background = MusicThemeManager.playButtonDrawable(theme, 16f, dp)
         holder.b.trackPlayingIcon.clearAnimation()
-        if (isActive && isPlayingNow) {
-            holder.b.trackPlayingIcon.animate()
-                .scaleX(1.1f).scaleY(1.1f)
-                .setDuration(550L)
-                .withEndAction {
-                    holder.b.trackPlayingIcon.animate().scaleX(1f).scaleY(1f).setDuration(550L).start()
-                }.start()
-        } else {
-            holder.b.trackPlayingIcon.scaleX = 1f
-            holder.b.trackPlayingIcon.scaleY = 1f
+        holder.b.trackPlayingIcon.scaleX = 1f
+        holder.b.trackPlayingIcon.scaleY = 1f
+        if (isActive) {
+            MusicSvgAnim.setPlayingEqualizer(holder.b.trackPlayingIcon, isPlayingNow)
         }
 
         holder.b.trackArt.loadHdArtwork(track.imageUrl, R.drawable.ic_music, theme.accentColor)
@@ -452,10 +443,12 @@ class MusicTrackAdapter(
         }
         holder.b.trackLikeBtn.setOnClickListener {
             MusicHaptics.click(it)
+            MusicSvgAnim.playHeartPulse(holder.b.trackLikeBtn, !isLiked)
             onLikeClick(track)
         }
         holder.b.trackDownloadBtn.setOnClickListener {
             MusicHaptics.click(it)
+            MusicSvgAnim.playDownloadArrow(holder.b.trackDownloadBtn)
             onDownloadClick(track)
         }
         holder.b.trackDeleteBtn.setOnClickListener {

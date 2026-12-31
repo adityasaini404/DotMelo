@@ -32,6 +32,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import com.google.android.material.loadingindicator.LoadingIndicator
 import com.dotmelo.music.R
 import com.dotmelo.music.download.OfflineDownloadManager
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -62,7 +63,7 @@ class ArtistProfileActivity : AppCompatActivity() {
     private lateinit var bioCard: LinearLayout
     private lateinit var bioBodyTv: TextView
     private lateinit var bioToggleTv: TextView
-    private lateinit var progressBar: ProgressBar
+    private lateinit var progressBar: LoadingIndicator
     private lateinit var topSongsHeader: TextView
     private lateinit var albumsHeader: TextView
     private lateinit var albumsRv: RecyclerView
@@ -324,9 +325,8 @@ class ArtistProfileActivity : AppCompatActivity() {
         actionsRow.addView(followBtn)
         content.addView(actionsRow)
 
-        progressBar = ProgressBar(this).apply {
-            indeterminateTintList = ColorStateList.valueOf(theme.accentColor)
-            layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()).apply {
+        progressBar = MusicThemeManager.createExpressiveLoader(this, theme, 44).apply {
+            layoutParams = LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 topMargin = (8 * dp).toInt()
                 bottomMargin = (8 * dp).toInt()

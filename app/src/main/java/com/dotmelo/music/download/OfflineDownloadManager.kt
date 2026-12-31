@@ -224,8 +224,8 @@ object OfflineDownloadManager {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, (10 * dp).toInt(), 0, (14 * dp).toInt())
         }
-        loadingRow.addView(ProgressBar(activity).apply {
-            layoutParams = LinearLayout.LayoutParams((22 * dp).toInt(), (22 * dp).toInt()).apply {
+        loadingRow.addView(MusicThemeManager.createExpressiveLoader(activity, MusicThemeManager.current(activity), 32).apply {
+            layoutParams = LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt()).apply {
                 marginEnd = (12 * dp).toInt()
             }
         })
