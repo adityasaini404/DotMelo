@@ -21,6 +21,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -162,13 +163,63 @@ class MusicVideoActivity : AppCompatActivity() {
         }
 
         val theme = MusicThemeManager.current(this)
-        binding.mvSeekBar.seekStyle = "apple_bar"
+        val ctrlMode = MusicThemeManager.resolvedControlLayer(this)
+        val dp = resources.displayMetrics.density
         binding.mvSeekBar.activeColor = theme.accentColor
         binding.mvSeekBar.trackColor = Color.parseColor("#55FFFFFF")
         binding.mvSeekBar.thumbColor = Color.WHITE
-        binding.mvSeekLeftBadge.background = MusicThemeManager.pillDrawable(Color.parseColor("#AA000000"), Color.parseColor("#55FFFFFF"), 18f, resources.displayMetrics.density)
-        binding.mvSeekRightBadge.background = MusicThemeManager.pillDrawable(Color.parseColor("#AA000000"), Color.parseColor("#55FFFFFF"), 18f, resources.displayMetrics.density)
-        binding.mvGesturePill.background = MusicThemeManager.pillDrawable(Color.parseColor("#CC090D14"), Color.parseColor("#55FFFFFF"), 20f, resources.displayMetrics.density)
+        val playLp = binding.mvPlayPauseBtn.layoutParams
+        val prevLp = binding.mvPrevBtn.layoutParams
+        val nextLp = binding.mvNextBtn.layoutParams
+        when (ctrlMode) {
+            "pill_expressive" -> {
+                binding.mvSeekBar.seekStyle = "m3_wavy"
+                playLp.width = (92 * dp).toInt()
+                playLp.height = (58 * dp).toInt()
+                prevLp.width = (62 * dp).toInt()
+                prevLp.height = (54 * dp).toInt()
+                nextLp.width = (62 * dp).toInt()
+                nextLp.height = (54 * dp).toInt()
+                binding.mvPlayPauseBtn.background = MusicThemeManager.pillDrawable(theme.accentColor, Color.parseColor("#55FFFFFF"), 29f, dp)
+                binding.mvPlayPauseIcon.imageTintList = android.content.res.ColorStateList.valueOf(MusicThemeManager.ctaTextColor(theme))
+                binding.mvPrevBtn.background = MusicThemeManager.pillDrawable(Color.parseColor("#881B2230"), Color.parseColor("#44FFFFFF"), 27f, dp)
+                binding.mvNextBtn.background = MusicThemeManager.pillDrawable(Color.parseColor("#881B2230"), Color.parseColor("#44FFFFFF"), 27f, dp)
+            }
+            "dots_console" -> {
+                binding.mvSeekBar.seekStyle = "nothing_dots"
+                playLp.width = (68 * dp).toInt()
+                playLp.height = (68 * dp).toInt()
+                prevLp.width = (50 * dp).toInt()
+                prevLp.height = (50 * dp).toInt()
+                nextLp.width = (50 * dp).toInt()
+                nextLp.height = (50 * dp).toInt()
+                binding.mvPlayPauseBtn.background = DotBorderDrawable(Color.parseColor("#D71921"), Color.WHITE, 34f, dp, 2f, 3.6f)
+                binding.mvPrevBtn.background = DotBorderDrawable(Color.parseColor("#66000000"), Color.parseColor("#88FFFFFF"), 25f, dp, 1.5f, 3.2f)
+                binding.mvNextBtn.background = DotBorderDrawable(Color.parseColor("#66000000"), Color.parseColor("#88FFFFFF"), 25f, dp, 1.5f, 3.2f)
+            }
+            else -> {
+                binding.mvSeekBar.seekStyle = "apple_bar"
+                playLp.width = (68 * dp).toInt()
+                playLp.height = (68 * dp).toInt()
+                prevLp.width = (50 * dp).toInt()
+                prevLp.height = (50 * dp).toInt()
+                nextLp.width = (50 * dp).toInt()
+                nextLp.height = (50 * dp).toInt()
+                binding.mvPlayPauseBtn.background = MusicThemeManager.pillDrawable(
+                    ColorUtils.setAlphaComponent(theme.accentColor, 224),
+                    Color.parseColor("#44FFFFFF"),
+                    34f,
+                    dp
+                )
+                binding.mvPlayPauseIcon.imageTintList = android.content.res.ColorStateList.valueOf(MusicThemeManager.ctaTextColor(theme))
+            }
+        }
+        binding.mvPlayPauseBtn.layoutParams = playLp
+        binding.mvPrevBtn.layoutParams = prevLp
+        binding.mvNextBtn.layoutParams = nextLp
+        binding.mvSeekLeftBadge.background = MusicThemeManager.pillDrawable(Color.parseColor("#AA000000"), Color.parseColor("#55FFFFFF"), 18f, dp)
+        binding.mvSeekRightBadge.background = MusicThemeManager.pillDrawable(Color.parseColor("#AA000000"), Color.parseColor("#55FFFFFF"), 18f, dp)
+        binding.mvGesturePill.background = MusicThemeManager.pillDrawable(Color.parseColor("#CC090D14"), Color.parseColor("#55FFFFFF"), 20f, dp)
 
         binding.mvTitle.text = trackTitle
         binding.mvSubtitle.text = trackArtist

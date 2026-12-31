@@ -49,7 +49,8 @@ object MusicThemeManager {
     private const val PREFS_NAME = "nexplay_music_prefs"
     private const val KEY_THEME = "music_theme_id"
     private const val KEY_QUALITY = "music_audio_quality"          // auto | 320 | 160 | 96
-    private const val KEY_PLAYER_STYLE = "music_player_style"    // nothing_os | apple_music | spotify_card | echo_vinyl | cinema_stage
+    private const val KEY_PLAYER_STYLE = "music_player_style"    // vinyl_turntable | arc_dial | m3_expressive_full | liquid_glass | nothing_dots | ...
+    private const val KEY_CONTROL_LAYER_STYLE = "music_control_layer_style" // auto | pill_expressive | vertical_rail | classic_dock | dots_console
     private const val KEY_SEEKBAR_STYLE = "music_seekbar_style"  // m3_wavy | m3_pill | apple_bar | nothing_dots
     private const val KEY_AUTO_LYRICS = "music_auto_lyrics"
     private const val KEY_HAPTICS = "music_haptics_enabled"
@@ -142,14 +143,25 @@ object MusicThemeManager {
     )
 
     val nowPlayingStyles = listOf(
+        "vinyl_turntable" to "Turntable Tonearm Stage",
+        "arc_dial" to "Curved Arc & Lyrics Stage",
+        "m3_expressive_full" to "M3 Full-Bleed Pill Studio",
         "liquid_glass" to "Liquid Glass Immersive",
         "nothing_dots" to "Nothing Dot Console",
         "material_you" to "Material 3 Expressive",
-        "vinyl_studio" to "Studio Turntable",
+        "vinyl_studio" to "Studio Turntable Card",
         "ember_glass" to "Cinema Full-Bleed",
         "minimal_slate" to "Minimal Zen",
         "violet_halo" to "Halo Orbit",
         "lime_volt" to "Volt Studio"
+    )
+
+    val controlLayerStyles = listOf(
+        "auto" to "Auto Match Stage",
+        "pill_expressive" to "M3 3-Pill + Split Row",
+        "vertical_rail" to "Vertical Side Stack + Next",
+        "classic_dock" to "Floating Studio Deck",
+        "dots_console" to "Nothing Dot Console"
     )
 
     val themes: List<MusicTheme> = listOf(
@@ -814,6 +826,26 @@ object MusicThemeManager {
     fun setPlayerStyle(ctx: Context, style: String) {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString(KEY_PLAYER_STYLE, style).apply()
+    }
+
+    fun getControlLayerStyle(ctx: Context): String =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CONTROL_LAYER_STYLE, "auto") ?: "auto"
+
+    fun setControlLayerStyle(ctx: Context, style: String) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_CONTROL_LAYER_STYLE, style).apply()
+    }
+
+    fun resolvedControlLayer(ctx: Context, playerStyle: String = getPlayerStyle(ctx)): String {
+        val explicit = getControlLayerStyle(ctx)
+        if (explicit != "auto" && controlLayerStyles.any { it.first == explicit }) return explicit
+        return when (playerStyle) {
+            "vinyl_turntable", "arc_dial" -> "vertical_rail"
+            "m3_expressive_full", "material_you" -> "pill_expressive"
+            "nothing_dots" -> "dots_console"
+            else -> "classic_dock"
+        }
     }
 
     fun getSeekBarStyle(ctx: Context): String =

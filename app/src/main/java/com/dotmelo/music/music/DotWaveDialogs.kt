@@ -2383,17 +2383,20 @@ object DotWaveDialogs {
             setPadding(0, (2 * dp).toInt(), 0, (4 * dp).toInt())
         })
         card.addView(TextView(ctx).apply {
-            text = "Every style transforms buttons, deck frame, seekbar & visualizer live."
+            text = "Every style transforms stage art, seekbar, transport buttons & overlay layers live."
             textSize = 11.5f
             setTextColor(activeTheme.mutedTextColor)
             setPadding(0, 0, 0, (12 * dp).toInt())
         })
 
         val descriptions = mapOf(
+            "vinyl_turntable" to "Oversized spinning vinyl platter, silver tonearm, right-edge rail & Next-Up bar",
+            "arc_dial" to "Edge-to-edge art above curved arc dial scrubber, inline lyrics & side stack",
+            "m3_expressive_full" to "Seamless blended top art, giant M3 3-Pill transport, volume & split row",
             "liquid_glass" to "Frosted specular glass deck, translucent capsules & soft glow orb",
             "nothing_dots" to "AMOLED dot-matrix grid, dotted ring transport & monospace telemetry",
             "material_you" to "Polygon Cookie play button, tonal rounded-square pads & wavy bar",
-            "vinyl_studio" to "Spinning turntable record, live spectrum & studio hardware keys",
+            "vinyl_studio" to "Spinning turntable record card, live spectrum & studio hardware keys",
             "ember_glass" to "Borderless floating cinema controls over edge-to-edge art",
             "minimal_slate" to "Ultra-clean hairline borderless zen controls with Apple progress track",
             "violet_halo" to "Circular orbital artwork + live spectrum rings & glowing pill deck",
@@ -2423,6 +2426,7 @@ object DotWaveDialogs {
                 setOnClickListener {
                     MusicHaptics.confirm(it)
                     MusicThemeManager.setPlayerStyle(ctx, id)
+                    MusicThemeManager.setControlLayerStyle(ctx, "auto")
                     onStyleSelected(id)
                     dialog.dismiss()
                 }
@@ -2461,11 +2465,52 @@ object DotWaveDialogs {
             isVerticalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                (300 * dp).toInt()
+                (260 * dp).toInt()
             )
             addView(listCol)
         }
         card.addView(scroll)
+
+        card.addView(TextView(ctx).apply {
+            text = "Control Layer Layout"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(activeTheme.mutedTextColor)
+            setPadding(0, (10 * dp).toInt(), 0, (6 * dp).toInt())
+        })
+        val curCtrlLayer = MusicThemeManager.getControlLayerStyle(ctx)
+        val ctrlScroll = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (6 * dp).toInt() }
+        }
+        val ctrlRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        MusicThemeManager.controlLayerStyles.forEachIndexed { i, (cId, cLbl) ->
+            val on = cId == curCtrlLayer
+            ctrlRow.addView(TextView(ctx).apply {
+                text = if (on) "✓ $cLbl" else cLbl
+                textSize = 11.5f
+                setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (on) MusicThemeManager.ctaTextColor(activeTheme) else activeTheme.primaryTextColor)
+                setPadding((11 * dp).toInt(), (8 * dp).toInt(), (11 * dp).toInt(), (8 * dp).toInt())
+                background = if (on) MusicThemeManager.ctaDrawable(activeTheme, 12f, dp)
+                else MusicThemeManager.pillDrawable(activeTheme.elevatedColor, activeTheme.strokeColor, 12f, dp)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { if (i < MusicThemeManager.controlLayerStyles.lastIndex) marginEnd = (6 * dp).toInt() }
+                setOnClickListener {
+                    MusicHaptics.confirm(it)
+                    MusicThemeManager.setControlLayerStyle(ctx, cId)
+                    onStyleSelected(curStyle)
+                    dialog.dismiss()
+                }
+            })
+        }
+        ctrlScroll.addView(ctrlRow)
+        card.addView(ctrlScroll)
 
         card.addView(TextView(ctx).apply {
             text = "Seekbar Style"
