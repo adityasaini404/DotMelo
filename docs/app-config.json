@@ -8,7 +8,7 @@
   },
   "pushNotification": {
     "id": "dotmelo_studio_150",
-    "enabled": true,
+    "enabled": false,
     "title": "DotMelo Studio • New Mixes Ready",
     "body": "Open DotMelo to enjoy refreshed Trending Mixes, Liquid Glass & Material 3 Expressive player themes!",
     "action": "discover",
