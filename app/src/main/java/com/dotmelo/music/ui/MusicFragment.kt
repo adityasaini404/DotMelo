@@ -36,6 +36,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.LinearSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.dotmelo.music.BuildConfig
@@ -99,6 +100,11 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
     private var heroRotationOffset: Int = ((System.currentTimeMillis() / 45_000L) % 48).toInt()
     private val scrollYBySection = HashMap<String, Int>()
     private var heroUserDragging: Boolean = false
+    private var topInsetPx: Int = 0
+    private var headerBackdropBands: android.widget.FrameLayout? = null
+    private var headerBackdropScrim: View? = null
+    private var rubberBandSpring: LiquidSpring.FloatSpringDriver? = null
+    private var pullActiveOffset: Float = 0f
     private val heroAutoHandler = Handler(Looper.getMainLooper())
     private val heroAutoRunnable = object : Runnable {
         override fun run() {
@@ -327,6 +333,16 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicSearchInput.setText(query)
         binding.musicSearchInput.setSelection(query.length)
         runSearch(query)
+    }
+
+    fun focusSearchBarImmediately() {
+        if (_binding == null) return
+        binding.musicSearchInput.post {
+            if (_binding == null) return@post
+            binding.musicSearchInput.requestFocus()
+            val imm = context?.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(binding.musicSearchInput, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     fun handleBackPress(): Boolean {
@@ -580,6 +596,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
             ).top
             val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            topInsetPx = top
+            ensureProgressiveHeaderBackdrop()
             binding.musicPinnedHeaderWrap.setPadding(0, 0, 0, (6 * dp).toInt())
             binding.musicRoot.setPadding(
                 (16 * dp).toInt(),
@@ -600,6 +618,15 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicContainerRoot.background = MusicThemeManager.screenBackgroundDrawable(theme)
         binding.musicScroll.background = null
         binding.musicPinnedHeaderWrap.setBackgroundColor(Color.TRANSPARENT)
+        ensureProgressiveHeaderBackdrop()?.let { (bands, scrim) ->
+            LiquidGlassSystem.updateProgressiveHeaderBackdrop(
+                bands,
+                scrim,
+                binding.musicScroll.scrollY,
+                theme,
+                dp
+            )
+        }
         binding.musicHeaderDivider.setBackgroundColor(theme.strokeColor)
         binding.musicHomeConsoleCard.isVisible = activeSection == "discover" && !inlineDetailActive && theme.isNothingMono
         binding.musicHomeConsoleCard.background = if (theme.isNothingMono) {
@@ -758,7 +785,8 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
                 binding.musicQuickDialTitle.text = "Expressive Quick Dial"
             }
             theme.isGlass -> {
-                binding.musicMixStrip.background = LiquidGlassDrawable(theme, 24f, dp, highlighted = true)
+                val redTrans = MusicThemeManager.isReducedTransparency(ctx)
+                binding.musicMixStrip.background = LiquidGlassDrawable(theme, 24f, dp, highlighted = true, variant = GlassVariant.SURFACE, reducedTransparency = redTrans)
                 binding.musicMixStrip.setPadding((15 * dp).toInt(), (15 * dp).toInt(), (15 * dp).toInt(), (15 * dp).toInt())
                 binding.musicQuickDialTitle.typeface = Typeface.DEFAULT_BOLD
                 binding.musicQuickDialTitle.text = "Frosted Quick Dial"
@@ -777,7 +805,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicPlayAllBtn.background = MusicThemeManager.ctaDrawable(theme, 17f, dp)
         binding.musicPlayAllBtn.setTextColor(ctaText)
         binding.musicRandomMixBtn.background = if (theme.isGlass) {
-            LiquidGlassDrawable(theme, 17f, dp, highlighted = false)
+            LiquidGlassDrawable(theme, 17f, dp, highlighted = false, variant = GlassVariant.PILL, reducedTransparency = MusicThemeManager.isReducedTransparency(ctx))
         } else {
             MusicThemeManager.pillDrawable(
                 theme.elevatedColor,
@@ -929,6 +957,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicArtistsRecycler.apply {
             layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
             adapter = artistAdapter
+            if (onFlingListener == null) LinearSnapHelper().attachToRecyclerView(this)
         }
 
         collectionAdapter = MusicCollectionAdapter(emptyList()) { col ->
@@ -937,6 +966,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicCollectionsRecycler.apply {
             layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
             adapter = collectionAdapter
+            if (onFlingListener == null) LinearSnapHelper().attachToRecyclerView(this)
         }
 
         videoAdapter = MusicVideoAdapter(emptyList()) { _, pos ->
@@ -949,6 +979,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         binding.musicVideosRecycler.apply {
             layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
             adapter = videoAdapter
+            if (onFlingListener == null) LinearSnapHelper().attachToRecyclerView(this)
         }
 
         trackAdapter = MusicTrackAdapter(
@@ -1024,26 +1055,79 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         }).attachToRecyclerView(binding.musicTracksRecycler)
 
         var pullStartY = 0f
+        fun applyRubberPullVisual(offsetPx: Float) {
+            pullActiveOffset = offsetPx
+            binding.musicScroll.getChildAt(0)?.translationY = offsetPx
+            val dim = binding.musicScroll.height.toFloat().coerceAtLeast(600f)
+            if (activeSection == "discover" && !inlineDetailActive && binding.musicHeroWrap.isVisible) {
+                binding.musicHeroWrap.pivotY = 0f
+                val stretch = 1f + (offsetPx / (dim * 1.8f)).coerceIn(0f, 0.08f)
+                binding.musicHeroWrap.scaleX = stretch
+                binding.musicHeroWrap.scaleY = stretch
+            } else {
+                binding.musicHeroWrap.scaleX = 1f
+                binding.musicHeroWrap.scaleY = 1f
+            }
+        }
+
         binding.musicScroll.setOnTouchListener { _, ev ->
-            if (activeSection == "discover" && !inlineDetailActive && binding.musicScroll.scrollY == 0) {
-                when (ev.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> pullStartY = ev.rawY
-                    android.view.MotionEvent.ACTION_UP -> {
-                        if (pullStartY > 0f && ev.rawY - pullStartY > 220f) {
-                            pullStartY = 0f
-                            refreshMusicHome()
+            val dim = binding.musicScroll.height.toFloat().coerceAtLeast(600f)
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    rubberBandSpring?.cancel()
+                    pullStartY = if (binding.musicScroll.scrollY == 0) ev.rawY else 0f
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (binding.musicScroll.scrollY == 0) {
+                        if (pullStartY == 0f) pullStartY = ev.rawY
+                        val rawPull = ev.rawY - pullStartY
+                        if (rawPull > 0f && !MusicThemeManager.isReducedMotion(requireContext())) {
+                            val elastic = LiquidSpring.computeRubberBandOffset(rawPull, dim)
+                            applyRubberPullVisual(elastic)
                         }
+                    } else if (pullActiveOffset > 0.5f) {
+                        applyRubberPullVisual(0f)
                         pullStartY = 0f
                     }
-                    android.view.MotionEvent.ACTION_CANCEL -> pullStartY = 0f
                 }
-            } else {
-                pullStartY = 0f
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    val rawPull = if (pullStartY > 0f) ev.rawY - pullStartY else 0f
+                    val wasPulling = pullActiveOffset > 0.5f
+                    pullStartY = 0f
+                    if (wasPulling) {
+                        rubberBandSpring?.cancel()
+                        val ctxNow = context
+                        if (ctxNow != null) {
+                            rubberBandSpring = LiquidSpring.FloatSpringDriver(
+                                ctxNow,
+                                pullActiveOffset,
+                                LiquidSpring.SPEC_RUBBER_BAND
+                            ) { v, _ ->
+                                if (_binding != null) applyRubberPullVisual(v)
+                            }.apply { animateTo(0f) }
+                        } else {
+                            applyRubberPullVisual(0f)
+                        }
+                    }
+                    if (ev.actionMasked == android.view.MotionEvent.ACTION_UP &&
+                        activeSection == "discover" && !inlineDetailActive &&
+                        binding.musicScroll.scrollY == 0 && rawPull > 220f
+                    ) {
+                        refreshMusicHome()
+                    }
+                }
             }
             false
         }
 
         binding.musicScroll.setOnScrollChangeListener { v: androidx.core.widget.NestedScrollView, _, scrollY, _, oldScrollY ->
+            context?.let { ctxNow ->
+                val themeNow = MusicThemeManager.current(ctxNow)
+                val dpNow = resources.displayMetrics.density
+                ensureProgressiveHeaderBackdrop()?.let { (bands, scrim) ->
+                    LiquidGlassSystem.updateProgressiveHeaderBackdrop(bands, scrim, scrollY, themeNow, dpNow)
+                }
+            }
             if (scrollY > oldScrollY && activeSection == "discover") {
                 val child = v.getChildAt(0) ?: return@setOnScrollChangeListener
                 val diff = child.bottom - (v.height + scrollY)
@@ -2553,6 +2637,47 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
 
         addSectionHeader("APPEARANCE & APP LAYOUT", "appearance")
 
+        fun addLiquidSwitchRow(title: String, subtitle: String, checked: Boolean, iconOverride: Int? = null, onToggle: (Boolean) -> Unit) {
+            if (settingsCategory != "all" && settingsCategory != activeSectionCat) return
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = (58 * dp).toInt()
+                setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+            }
+            val iconBox = makeSettingIconContainer(iconOverride ?: iconResForSetting(title))
+            val col = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = (10 * dp).toInt()
+                }
+            }
+            col.addView(TextView(ctx).apply {
+                text = title
+                textSize = 14.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(activeTheme.primaryTextColor)
+            })
+            col.addView(TextView(ctx).apply {
+                text = subtitle
+                textSize = 12f
+                setTextColor(activeTheme.mutedTextColor)
+            })
+            val sw = LiquidGlassSwitch(ctx).apply {
+                applyTheme(activeTheme)
+                setCheckedImmediate(checked)
+                contentDescription = title
+                setOnCheckedChangedListener { _, isChecked ->
+                    onToggle(isChecked)
+                }
+            }
+            row.setOnClickListener { sw.toggle() }
+            row.addView(iconBox)
+            row.addView(col)
+            row.addView(sw)
+            appendToGroup(row)
+        }
+
         val curAppMode = when (MusicThemeManager.getAppearanceMode(ctx)) {
             "light" -> "Light Mode"
             "system" -> "Follow System"
@@ -2727,6 +2852,26 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
         }
 
+        addLiquidSwitchRow(
+            "Reduced Transparency (Solid Glass)",
+            "Boost surface legibility with high-contrast solid backing",
+            MusicThemeManager.isReducedTransparency(ctx)
+        ) {
+            MusicThemeManager.setReducedTransparency(ctx, it)
+            applyMusicThemeEverywhere()
+            setupMusicSettingsUi()
+        }
+
+        addLiquidSwitchRow(
+            "Reduced Motion",
+            "Minimize spring bounce, cover scaling & ambient animation",
+            MusicThemeManager.isReducedMotion(ctx)
+        ) {
+            MusicThemeManager.setReducedMotion(ctx, it)
+            applyMusicThemeEverywhere()
+            setupMusicSettingsUi()
+        }
+
         addSectionHeader("AUDIO & PLAYBACK", "audio")
 
         val curQuality = MusicThemeManager.getAudioQuality(ctx)
@@ -2759,13 +2904,13 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
         }
 
-        addToggleRow(
+        addLiquidSwitchRow(
             "Haptic Feedback",
             "Tactile clicks on buttons, tabs & sliders",
             MusicThemeManager.getHapticsEnabled(ctx)
         ) { MusicThemeManager.setHapticsEnabled(ctx, it) }
 
-        addToggleRow(
+        addLiquidSwitchRow(
             "Autoplay Similar Tracks",
             "Keep music flowing when queue ends",
             MusicThemeManager.isAutoplaySimilar(ctx)
@@ -2790,25 +2935,25 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             }
         }
 
-        addToggleRow(
+        addLiquidSwitchRow(
             "In-Player Video Backdrop",
             "Play synced music videos on player & Reels",
             MusicThemeManager.isVideoBgEnabled(ctx)
         ) { MusicThemeManager.setVideoBgEnabled(ctx, it) }
 
-        addToggleRow(
+        addLiquidSwitchRow(
             "Reels Auto-Play Next",
             "Advance automatically when a reel finishes",
             MusicThemeManager.isReelsAutoplayNext(ctx)
         ) { MusicThemeManager.setReelsAutoplayNext(ctx, it) }
 
-        addToggleRow(
+        addLiquidSwitchRow(
             "Loop Current Reel",
             "Repeat active reel seamlessly unless Auto-Play Next is on",
             MusicThemeManager.isReelsLoopEnabled(ctx)
         ) { MusicThemeManager.setReelsLoopEnabled(ctx, it) }
 
-        addToggleRow(
+        addLiquidSwitchRow(
             "Start Reels Muted",
             "Open vertical Reels muted by default",
             MusicThemeManager.isReelsMuted(ctx)
@@ -2816,7 +2961,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
 
         addSectionHeader("PRIVACY, DATA & PARTY STUDIO", "video")
 
-        addToggleRow(
+        addLiquidSwitchRow(
             "Data-Saving Mode",
             "Limits cellular bitrate (160k / 480p) & enables Wi-Fi only downloads",
             MusicThemeManager.isDataSaverEnabled(ctx)
@@ -2825,13 +2970,13 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             setupMusicSettingsUi()
         }
 
-        addToggleRow(
+        addLiquidSwitchRow(
             "Party Chat Notifications",
             "Show instant alerts when friends send messages or song suggestions",
             MusicThemeManager.isPartyNotificationsEnabled(ctx)
         ) { MusicThemeManager.setPartyNotificationsEnabled(ctx, it) }
 
-        addToggleRow(
+        addLiquidSwitchRow(
             "Private Listening Mode",
             "Pause saving songs into your Listening History",
             MusicThemeManager.isIncognitoHistoryPaused(ctx)
@@ -4873,13 +5018,14 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             ).apply { bottomMargin = (14 * dp).toInt() }
         }
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        attachHorizontalCardSnap(scroll, row)
         val m3Shelves = MusicThemeManager.m3Tokens(theme)
         items.forEachIndexed { idx, tr ->
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 background = when {
                     theme.isNothingMono -> MusicThemeManager.dotCardDrawable(theme, 12f, dp)
-                    theme.isGlass -> LiquidGlassDrawable(theme, 22f, dp, highlighted = false)
+                    theme.isGlass -> LiquidGlassDrawable(theme, 22f, dp, highlighted = false, variant = GlassVariant.SURFACE, reducedTransparency = MusicThemeManager.isReducedTransparency(ctx))
                     theme.uiArchitecture == "material_you" -> GradientDrawable().apply {
                         setColor(m3Shelves.surfaceContainerHigh)
                         cornerRadius = 26f * dp
@@ -4987,6 +5133,7 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
             ).apply { bottomMargin = (14 * dp).toInt() }
         }
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        attachHorizontalCardSnap(scroll, row)
         items.forEachIndexed { idx, col ->
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -5454,7 +5601,112 @@ class MusicFragment : Fragment(R.layout.fragment_music) {
         super.onPause()
     }
 
+    private fun ensureProgressiveHeaderBackdrop(): Pair<android.widget.FrameLayout, View>? {
+        val rootGroup = (_binding?.musicContainerRoot as? android.view.ViewGroup) ?: return null
+        val dp = resources.displayMetrics.density
+        val targetH = (topInsetPx + (58 * dp).toInt()).coerceAtLeast((72 * dp).toInt())
+        val existingBands = headerBackdropBands
+        val existingScrim = headerBackdropScrim
+        if (existingBands != null && existingScrim != null && existingBands.parent === rootGroup) {
+            existingBands.layoutParams = existingBands.layoutParams.apply { height = targetH }
+            existingScrim.layoutParams = existingScrim.layoutParams.apply { height = targetH }
+            return existingBands to existingScrim
+        }
+        fun makeTopLp(h: Int): android.view.ViewGroup.LayoutParams? = when (rootGroup) {
+            is android.widget.FrameLayout -> android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, h, Gravity.TOP
+            )
+            is androidx.constraintlayout.widget.ConstraintLayout -> androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, h
+            ).apply {
+                topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+            }
+            else -> null
+        }
+        val bandsLp = makeTopLp(targetH) ?: return null
+        val scrimLp = makeTopLp(targetH) ?: return null
+        val bandsWrap = android.widget.FrameLayout(requireContext()).apply {
+            isClickable = false
+            isFocusable = false
+            alpha = 0f
+            layoutParams = bandsLp
+            for (i in 0 until 4) {
+                val sliceH = (targetH * ((i + 1) / 4f)).toInt()
+                addView(View(context).apply {
+                    setBackgroundColor(Color.parseColor("#16FFFFFF"))
+                    layoutParams = android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT, sliceH, Gravity.TOP
+                    )
+                })
+            }
+        }
+        val scrimView = View(requireContext()).apply {
+            isClickable = false
+            isFocusable = false
+            layoutParams = scrimLp
+        }
+        val pinnedIdx = rootGroup.indexOfChild(binding.musicPinnedHeaderWrap)
+        val insertIdx = if (pinnedIdx >= 0) pinnedIdx else rootGroup.childCount
+        rootGroup.addView(bandsWrap, insertIdx)
+        rootGroup.addView(scrimView, insertIdx + 1)
+        headerBackdropBands = bandsWrap
+        headerBackdropScrim = scrimView
+        return bandsWrap to scrimView
+    }
+
+    private fun attachHorizontalCardSnap(hsv: android.widget.HorizontalScrollView, row: LinearLayout) {
+        var lastScrollX = -1
+        var snapPending = false
+        val settleCheck = object : Runnable {
+            override fun run() {
+                if (!snapPending || _binding == null) return
+                val curX = hsv.scrollX
+                if (curX != lastScrollX) {
+                    lastScrollX = curX
+                    hsv.postDelayed(this, 60L)
+                    return
+                }
+                snapPending = false
+                if (!hsv.canScrollHorizontally(1) || curX <= 0) return
+                var bestTarget = curX
+                var bestDist = Int.MAX_VALUE
+                for (i in 0 until row.childCount) {
+                    val child = row.getChildAt(i)
+                    val targetX = child.left
+                    val dist = kotlin.math.abs(curX - targetX)
+                    if (dist < bestDist) {
+                        bestDist = dist
+                        bestTarget = targetX
+                    }
+                }
+                if (bestDist in 4..((96 * resources.displayMetrics.density).toInt())) {
+                    hsv.smoothScrollTo(bestTarget, 0)
+                }
+            }
+        }
+        hsv.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    snapPending = false
+                    hsv.removeCallbacks(settleCheck)
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    snapPending = true
+                    lastScrollX = hsv.scrollX
+                    hsv.postDelayed(settleCheck, 70L)
+                }
+            }
+            false
+        }
+    }
+
     override fun onDestroyView() {
+        rubberBandSpring?.cancel()
+        rubberBandSpring = null
+        headerBackdropBands = null
+        headerBackdropScrim = null
         heroAutoHandler.removeCallbacks(heroAutoRunnable)
         searchJob?.cancel()
         _binding = null

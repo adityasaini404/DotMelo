@@ -29,7 +29,10 @@ import coil.load
 import com.dotmelo.music.R
 import com.dotmelo.music.databinding.ActivityMainBinding
 import com.dotmelo.music.music.DotBorderDrawable
+import com.dotmelo.music.music.GlassVariant
 import com.dotmelo.music.music.LiquidGlassDrawable
+import com.dotmelo.music.music.LiquidGlassNavBar
+import com.dotmelo.music.music.LiquidSpring
 import com.dotmelo.music.music.MusicHaptics
 import com.dotmelo.music.music.MusicPlayerController
 import com.dotmelo.music.music.MusicSvgAnim
@@ -48,7 +51,11 @@ class MainActivity : AppCompatActivity() {
     private var suppressNavListener: Boolean = false
     private var lastHomeBackPressMs: Long = 0L
     private var lastNavBottomInset: Int = 0
+    private var lastTopStatusInset: Int = 0
     private var miniDynamicAccent: Int = 0
+    private var currentMusicSection: String = "discover"
+    private var previousSectionBeforeSearch: String = "discover"
+    private var searchMorphDriver: LiquidSpring.FloatSpringDriver? = null
     private var pendingNotifPermCallback: ((Boolean) -> Unit)? = null
 
     private val notifPermLauncher = registerForActivityResult(
@@ -78,8 +85,9 @@ class MainActivity : AppCompatActivity() {
 
         binding.modeSwitchEdgeBtn.visibility = View.GONE
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.bottomNav) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.main) { _, insets ->
             lastNavBottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            lastTopStatusInset = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()).top
             applyThemeChrome()
             insets
         }
@@ -126,8 +134,12 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() {
                 val frag = supportFragmentManager.findFragmentByTag("music") as? MusicFragment
                 if (frag != null && frag.handleBackPress()) return
-                if (binding.bottomNav.selectedItemId != R.id.nav_music_discover) {
-                    binding.bottomNav.selectedItemId = R.id.nav_music_discover
+                if (currentMusicSection == "search") {
+                    closeSearchMorph()
+                    return
+                }
+                if (currentMusicSection != "discover") {
+                    switchToMusicMode("discover")
                     return
                 }
                 val now = SystemClock.elapsedRealtime()
@@ -205,13 +217,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupBottomNav() {
-        binding.orbSearchBtn.setOnClickListener {
+        LiquidSpring.attachGlassTouchPhysics(binding.orbSearchBtn, pressScale = 0.90f) {
             MusicHaptics.confirm(it)
-            it.animate().scaleX(0.86f).scaleY(0.86f).setDuration(90L).withEndAction {
-                it.animate().scaleX(1f).scaleY(1f).setDuration(190L)
-                    .setInterpolator(android.view.animation.OvershootInterpolator(2.0f)).start()
-            }.start()
-            switchToMusicMode("search")
+            if (currentMusicSection == "search") {
+                closeSearchMorph()
+            } else {
+                openSearchMorph()
+            }
         }
         binding.bottomNav.setOnItemSelectedListener { item ->
             if (suppressNavListener) return@setOnItemSelectedListener true
@@ -226,6 +238,193 @@ class MainActivity : AppCompatActivity() {
                 else -> showMusicSection("discover")
             }
             true
+        }
+        setupStatusPillObserver()
+    }
+
+    private fun openSearchMorph() {
+        if (currentMusicSection != "search") {
+            previousSectionBeforeSearch = currentMusicSection
+        }
+        val mt = MusicThemeManager.current(this)
+        val reducedMotion = MusicThemeManager.isReducedMotion(this)
+        if (reducedMotion || (!mt.isGlass && MusicThemeManager.getMusicBottomStyle(this) != "liquid_glass")) {
+            switchToMusicMode("search")
+            binding.root.post {
+                (supportFragmentManager.findFragmentByTag("music") as? MusicFragment)?.focusSearchBarImmediately()
+            }
+            return
+        }
+
+        val dp = resources.displayMetrics.density
+        val rootW = binding.main.width.coerceAtLeast(320)
+        val startX = if (binding.orbSearchBtn.visibility == View.VISIBLE) binding.orbSearchBtn.x else (rootW - 70 * dp)
+        val startY = if (binding.orbSearchBtn.visibility == View.VISIBLE) binding.orbSearchBtn.y else (binding.main.height - 76 * dp)
+        val startW = binding.orbSearchBtn.width.takeIf { it > 0 }?.toFloat() ?: (56 * dp)
+        val startH = binding.orbSearchBtn.height.takeIf { it > 0 }?.toFloat() ?: (56 * dp)
+
+        val targetX = 16f * dp
+        val targetY = lastTopStatusInset + 64f * dp
+        val targetW = (rootW - 32f * dp).coerceAtLeast(200f)
+        val targetH = 48f * dp
+
+        binding.glassSearchMorphOverlay.removeAllViews()
+        val morphPill = View(this).apply {
+            background = LiquidGlassDrawable(
+                theme = mt,
+                radiusDp = 28f,
+                density = dp,
+                highlighted = true,
+                variant = GlassVariant.SEARCH_FIELD,
+                reducedTransparency = MusicThemeManager.isReducedTransparency(this@MainActivity)
+            )
+        }
+        binding.glassSearchMorphOverlay.addView(morphPill, android.widget.FrameLayout.LayoutParams(startW.toInt(), startH.toInt()))
+        binding.glassSearchMorphOverlay.visibility = View.VISIBLE
+
+        searchMorphDriver?.cancel()
+        searchMorphDriver = LiquidSpring.FloatSpringDriver(this, 0f, LiquidSpring.SPEC_MENU) { f, _ ->
+            val t = f.coerceIn(0f, 1.05f)
+            val cw = startW + (targetW - startW) * t
+            val ch = startH + (targetH - startH) * t
+            morphPill.layoutParams = (morphPill.layoutParams as android.widget.FrameLayout.LayoutParams).apply {
+                width = cw.toInt().coerceAtLeast(1)
+                height = ch.toInt().coerceAtLeast(1)
+            }
+            morphPill.x = startX + (targetX - startX) * t
+            morphPill.y = startY + (targetY - startY) * t
+            binding.navDockSlot.scaleX = 1f - 0.04f * t.coerceIn(0f, 1f)
+            binding.navDockSlot.scaleY = 1f - 0.04f * t.coerceIn(0f, 1f)
+            binding.navDockSlot.alpha = 1f - 0.45f * t.coerceIn(0f, 1f)
+
+            if (f >= 0.96f) {
+                searchMorphDriver?.cancel()
+                binding.glassSearchMorphOverlay.visibility = View.GONE
+                binding.navDockSlot.scaleX = 1f
+                binding.navDockSlot.scaleY = 1f
+                binding.navDockSlot.alpha = 1f
+                (supportFragmentManager.findFragmentByTag("music") as? MusicFragment)?.focusSearchBarImmediately()
+            }
+        }
+        switchToMusicMode("search")
+        searchMorphDriver?.animateTo(1f)
+    }
+
+    private fun closeSearchMorph() {
+        val targetBack = previousSectionBeforeSearch.takeIf { it != "search" } ?: "discover"
+        val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        currentFocus?.let { imm?.hideSoftInputFromWindow(it.windowToken, 0) }
+
+        val mt = MusicThemeManager.current(this)
+        if (MusicThemeManager.isReducedMotion(this) || (!mt.isGlass && MusicThemeManager.getMusicBottomStyle(this) != "liquid_glass")) {
+            switchToMusicMode(targetBack)
+            return
+        }
+
+        val dp = resources.displayMetrics.density
+        val rootW = binding.main.width.coerceAtLeast(320)
+        val endX = if (binding.orbSearchBtn.visibility == View.VISIBLE) binding.orbSearchBtn.x else (rootW - 70 * dp)
+        val endY = if (binding.orbSearchBtn.visibility == View.VISIBLE) binding.orbSearchBtn.y else (binding.main.height - 76 * dp)
+        val endW = binding.orbSearchBtn.width.takeIf { it > 0 }?.toFloat() ?: (56 * dp)
+        val endH = binding.orbSearchBtn.height.takeIf { it > 0 }?.toFloat() ?: (56 * dp)
+
+        val startX = 16f * dp
+        val startY = lastTopStatusInset + 64f * dp
+        val startW = (rootW - 32f * dp).coerceAtLeast(200f)
+        val startH = 48f * dp
+
+        binding.glassSearchMorphOverlay.removeAllViews()
+        val morphPill = View(this).apply {
+            background = LiquidGlassDrawable(
+                theme = mt,
+                radiusDp = 24f,
+                density = dp,
+                highlighted = false,
+                variant = GlassVariant.SEARCH_FIELD,
+                reducedTransparency = MusicThemeManager.isReducedTransparency(this@MainActivity)
+            )
+        }
+        binding.glassSearchMorphOverlay.addView(morphPill, android.widget.FrameLayout.LayoutParams(startW.toInt(), startH.toInt()))
+        binding.glassSearchMorphOverlay.visibility = View.VISIBLE
+
+        searchMorphDriver?.cancel()
+        searchMorphDriver = LiquidSpring.FloatSpringDriver(this, 0f, LiquidSpring.SPEC_MENU) { f, _ ->
+            val t = f.coerceIn(0f, 1.05f)
+            val cw = startW + (endW - startW) * t
+            val ch = startH + (endH - startH) * t
+            morphPill.layoutParams = (morphPill.layoutParams as android.widget.FrameLayout.LayoutParams).apply {
+                width = cw.toInt().coerceAtLeast(1)
+                height = ch.toInt().coerceAtLeast(1)
+            }
+            morphPill.x = startX + (endX - startX) * t
+            morphPill.y = startY + (endY - startY) * t
+            binding.navDockSlot.scaleX = 0.96f + 0.04f * t.coerceIn(0f, 1f)
+            binding.navDockSlot.scaleY = 0.96f + 0.04f * t.coerceIn(0f, 1f)
+            binding.navDockSlot.alpha = 0.55f + 0.45f * t.coerceIn(0f, 1f)
+            if (f >= 0.96f) {
+                searchMorphDriver?.cancel()
+                binding.glassSearchMorphOverlay.visibility = View.GONE
+                binding.navDockSlot.scaleX = 1f
+                binding.navDockSlot.scaleY = 1f
+                binding.navDockSlot.alpha = 1f
+            }
+        }
+        switchToMusicMode(targetBack)
+        searchMorphDriver?.animateTo(1f)
+    }
+
+    private fun setupStatusPillObserver() {
+        lifecycleScope.launch {
+            com.dotmelo.music.download.OfflineDownloadManager.itemsFlow.collectLatest { items ->
+                refreshDynamicStatusPill(items, com.dotmelo.music.music.PartyRoomManager.roomState.value)
+            }
+        }
+        lifecycleScope.launch {
+            com.dotmelo.music.music.PartyRoomManager.roomState.collectLatest { party ->
+                refreshDynamicStatusPill(com.dotmelo.music.download.OfflineDownloadManager.itemsFlow.value, party)
+            }
+        }
+    }
+
+    private fun refreshDynamicStatusPill(
+        dlItems: List<com.dotmelo.music.download.OfflineMediaItem>,
+        party: com.dotmelo.music.music.PartyRoomState
+    ) {
+        if (!::binding.isInitialized) return
+        val mt = MusicThemeManager.current(this)
+        val showPill = mt.isGlass || MusicThemeManager.getMusicBottomStyle(this) == "liquid_glass"
+        if (!showPill) {
+            binding.liquidStatusPill.visibility = View.GONE
+            return
+        }
+        val activeDls = dlItems.filter {
+            it.status == com.dotmelo.music.download.DownloadStatus.DOWNLOADING ||
+                it.status == com.dotmelo.music.download.DownloadStatus.QUEUED
+        }
+        when {
+            activeDls.isNotEmpty() -> {
+                val lead = activeDls.first()
+                val avgPct = (activeDls.sumOf { it.progress } / activeDls.size.coerceAtLeast(1)).coerceIn(0, 100)
+                binding.liquidStatusPill.setState(
+                    visible = true,
+                    dotColor = mt.accentColor,
+                    compactText = "⬇ ${activeDls.size} • $avgPct%",
+                    detailText = "Downloading '${lead.title}' ($avgPct%)",
+                    actionLabel = "Open Vault",
+                    onAction = { switchToMusicMode("downloads") }
+                )
+            }
+            party.active -> {
+                binding.liquidStatusPill.setState(
+                    visible = true,
+                    dotColor = android.graphics.Color.parseColor("#10B981"),
+                    compactText = "● Party #${party.roomCode}",
+                    detailText = if (party.isHost) "Hosting synced room (${party.participants.size.coerceAtLeast(1)} online)" else "Synced to ${party.hostName}",
+                    actionLabel = "Open Party",
+                    onAction = { com.dotmelo.music.music.PartyActivity.launch(this) }
+                )
+            }
+            else -> binding.liquidStatusPill.visibility = View.GONE
         }
     }
 
@@ -301,6 +500,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMusicSection(section: String) {
+        if (currentMusicSection != "search" && section == "search") {
+            previousSectionBeforeSearch = currentMusicSection
+        }
+        currentMusicSection = section
         val frag = (supportFragmentManager.findFragmentByTag("music") as? MusicFragment)
             ?: MusicFragment().also {
                 supportFragmentManager.beginTransaction()
@@ -320,6 +523,7 @@ class MainActivity : AppCompatActivity() {
         }
         suppressNavListener = true
         binding.bottomNav.selectedItemId = targetMenuId
+        binding.liquidGlassNavBar.setSelectedMenuId(targetMenuId, animate = true)
         suppressNavListener = false
         showMusicSection(section)
     }
@@ -343,19 +547,66 @@ class MainActivity : AppCompatActivity() {
         binding.fragmentContainer.setBackgroundColor(Color.TRANSPARENT)
 
         val effectiveBottom = MusicThemeManager.getMusicBottomStyle(this)
-        val isEchoOrb = effectiveBottom == "echo_orb"
+        val useLiquidGlassNav = mt.isGlass || effectiveBottom == "liquid_glass"
+        val isEchoOrb = effectiveBottom == "echo_orb" || useLiquidGlassNav
         binding.seasonalOverlay.setEffect(MusicThemeManager.getSeasonalEffect(this), mt.isLight)
         val m3 = MusicThemeManager.m3Tokens(mt)
         val isMaterialTheme = mt.uiArchitecture == "material_you"
         val liquidGlassOn = mt.isGlass || MusicThemeManager.isLiquidGlassEnabled(this)
         val hairlineRim = if (mt.isLight) Color.parseColor("#D4D4DE") else ColorUtils.setAlphaComponent(Color.WHITE, 36)
 
+        binding.liquidGlassNavBar.visibility = if (useLiquidGlassNav) View.VISIBLE else View.GONE
+        binding.bottomNav.visibility = if (useLiquidGlassNav) View.GONE else View.VISIBLE
+
+        val glassTabs = mutableListOf(
+            LiquidGlassNavBar.NavTab(R.id.nav_music_discover, "discover", "Home", R.drawable.ic_home),
+            LiquidGlassNavBar.NavTab(R.id.nav_music_library, "library", "Library", R.drawable.ic_queue_music),
+            LiquidGlassNavBar.NavTab(R.id.nav_music_downloads, "downloads", "Vault", R.drawable.ic_dl_arrow),
+            LiquidGlassNavBar.NavTab(R.id.nav_music_settings, "settings", "Settings", R.drawable.ic_settings)
+        )
+        if (!isEchoOrb) {
+            glassTabs.add(1, LiquidGlassNavBar.NavTab(R.id.nav_music_search, "search", "Search", R.drawable.ic_search_magnifier))
+        }
+        val activeTabId = when (currentMusicSection) {
+            "library" -> R.id.nav_music_library
+            "downloads" -> R.id.nav_music_downloads
+            "settings" -> R.id.nav_music_settings
+            "search" -> if (isEchoOrb) R.id.nav_music_discover else R.id.nav_music_search
+            else -> R.id.nav_music_discover
+        }
+        binding.liquidGlassNavBar.configureTabs(glassTabs, activeTabId) { chosen ->
+            if (chosen.sectionId == "search") {
+                openSearchMorph()
+            } else {
+                switchToMusicMode(chosen.sectionId)
+            }
+        }
+        val glassNavLp = binding.liquidGlassNavBar.layoutParams as? ViewGroup.MarginLayoutParams
+        if (glassNavLp != null) {
+            glassNavLp.marginStart = (14 * density).toInt()
+            glassNavLp.marginEnd = (10 * density).toInt()
+            glassNavLp.bottomMargin = lastNavBottomInset + (6 * density).toInt()
+            binding.liquidGlassNavBar.layoutParams = glassNavLp
+        }
+        binding.liquidStatusPill.applyTheme(mt)
+        refreshDynamicStatusPill(
+            com.dotmelo.music.download.OfflineDownloadManager.itemsFlow.value,
+            com.dotmelo.music.music.PartyRoomManager.roomState.value
+        )
+
         binding.orbSearchBtn.visibility = if (isEchoOrb) View.VISIBLE else View.GONE
         binding.orbSearchBtn.imageTintList = ColorStateList.valueOf(
             if (isMaterialTheme) m3.onPrimaryContainer else mt.primaryTextColor
         )
         binding.orbSearchBtn.background = when {
-            mt.isGlass -> LiquidGlassDrawable(mt, 30f, density, highlighted = false)
+            mt.isGlass || useLiquidGlassNav -> LiquidGlassDrawable(
+                theme = mt,
+                radiusDp = 30f,
+                density = density,
+                highlighted = currentMusicSection == "search",
+                variant = GlassVariant.FAB,
+                reducedTransparency = MusicThemeManager.isReducedTransparency(this)
+            )
             isMaterialTheme -> GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(m3.primaryContainer)
@@ -647,7 +898,14 @@ class MainActivity : AppCompatActivity() {
                 accentColor = artColor,
                 surfaceColor = ColorUtils.blendARGB(mt.surfaceColor, artColor, if (mt.isLight) 0.10f else 0.18f)
             )
-            binding.miniPlayerCard.background = LiquidGlassDrawable(tintedGlass, 23f, density, highlighted = true)
+            binding.miniPlayerCard.background = LiquidGlassDrawable(
+                theme = tintedGlass,
+                radiusDp = 23f,
+                density = density,
+                highlighted = true,
+                variant = GlassVariant.PLAYER_CONTROL,
+                reducedTransparency = MusicThemeManager.isReducedTransparency(this)
+            )
             return
         }
         val blendFill = ColorUtils.blendARGB(mt.surfaceColor, artColor, if (mt.isLight) 0.12f else 0.22f)
@@ -666,7 +924,14 @@ class MainActivity : AppCompatActivity() {
         binding.miniPlayerCard.background = when {
             miniStyle == "oled" -> MusicThemeManager.pillDrawable(Color.parseColor("#000000"), Color.parseColor("#2A2A32"), 23f, density)
             theme.isNothingMono -> MusicThemeManager.dotCardDrawable(theme, 18f, density, highlighted = true)
-            isGlassMini -> LiquidGlassDrawable(theme, 23f, density, highlighted = true)
+            isGlassMini -> LiquidGlassDrawable(
+                theme = theme,
+                radiusDp = 23f,
+                density = density,
+                highlighted = true,
+                variant = GlassVariant.PLAYER_CONTROL,
+                reducedTransparency = MusicThemeManager.isReducedTransparency(this)
+            )
             else -> MusicThemeManager.cardDrawable(theme, 23f, density, highlighted = true)
         }
         binding.miniArtCard.strokeColor = ColorUtils.setAlphaComponent(theme.accentColor, 200)

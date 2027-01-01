@@ -39,15 +39,21 @@ object DotWaveDialogs {
         val badge: String = ""
     )
 
-    private fun createStyledDialog(ctx: Context, theme: MusicTheme, cancelable: Boolean = true): Pair<Dialog, LinearLayout> {
+    private fun createStyledDialog(
+        ctx: Context,
+        theme: MusicTheme,
+        cancelable: Boolean = true,
+        variant: GlassVariant = GlassVariant.DIALOG
+    ): Pair<Dialog, LinearLayout> {
         val dp = ctx.resources.displayMetrics.density
+        val redTrans = MusicThemeManager.isReducedTransparency(ctx)
         val dialog = Dialog(ctx)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setCancelable(cancelable)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setDimAmount(0.66f)
+            setDimAmount(if (theme.isLight) 0.44f else 0.64f)
             setGravity(Gravity.CENTER)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
@@ -58,7 +64,7 @@ object DotWaveDialogs {
             setPadding((20 * dp).toInt(), (18 * dp).toInt(), (20 * dp).toInt(), (18 * dp).toInt())
             background = when {
                 theme.isNothingMono -> DotGridCardDrawable(theme.surfaceColor, theme.strokeColor, theme.primaryTextColor, 22f, dp)
-                theme.isGlass -> LiquidGlassDrawable(theme, 26f, dp, highlighted = false)
+                theme.isGlass -> LiquidGlassDrawable(theme, 26f, dp, highlighted = false, variant = variant, reducedTransparency = redTrans)
                 theme.uiArchitecture == "material_you" -> GradientDrawable().apply {
                     setColor(ColorUtils.blendARGB(theme.surfaceColor, theme.elevatedColor, 0.38f))
                     cornerRadius = 28f * dp
@@ -70,7 +76,12 @@ object DotWaveDialogs {
         return dialog to card
     }
 
-    private fun finalizeAndShow(dialog: Dialog, card: LinearLayout, ctx: Context) {
+    private fun finalizeAndShow(
+        dialog: Dialog,
+        card: LinearLayout,
+        ctx: Context,
+        anchorView: View? = null
+    ) {
         val dm = ctx.resources.displayMetrics
         val dp = dm.density
         val maxCardW = minOf((dm.widthPixels - (32 * dp)).toInt().coerceAtLeast(240), (430 * dp).toInt())
@@ -92,19 +103,84 @@ object DotWaveDialogs {
             dialog.show()
             return
         }
+        var startDx = 0f
+        var startDy = 18f * dp
+        var startScale = 0.90f
+        if (anchorView != null && anchorView.isAttachedToWindow) {
+            val loc = IntArray(2)
+            anchorView.getLocationOnScreen(loc)
+            val anchorCx = loc[0] + anchorView.width * 0.5f
+            val anchorCy = loc[1] + anchorView.height * 0.5f
+            startDx = ((anchorCx - dm.widthPixels * 0.5f) * 0.55f).coerceIn(-dm.widthPixels * 0.35f, dm.widthPixels * 0.35f)
+            startDy = ((anchorCy - dm.heightPixels * 0.5f) * 0.45f).coerceIn(-dm.heightPixels * 0.32f, dm.heightPixels * 0.32f)
+            startScale = 0.78f
+        }
         card.alpha = 0f
-        card.scaleX = 0.92f
-        card.scaleY = 0.92f
-        card.translationY = 14f * dp
+        card.scaleX = startScale
+        card.scaleY = startScale
+        card.translationX = startDx
+        card.translationY = startDy
         dialog.show()
-        card.animate()
-            .alpha(1f)
-            .scaleX(1f)
-            .scaleY(1f)
-            .translationY(0f)
-            .setDuration(220L)
-            .setInterpolator(OvershootInterpolator(0.85f))
-            .start()
+        val entrySpring = LiquidSpring.FloatSpringDriver(ctx, 0f, LiquidSpring.SPEC_MENU) { p, _ ->
+            val t = p.coerceIn(0f, 1.15f)
+            card.alpha = t.coerceIn(0f, 1f)
+            val sc = startScale + (1f - startScale) * t
+            card.scaleX = sc
+            card.scaleY = sc
+            card.translationX = startDx * (1f - t)
+            card.translationY = startDy * (1f - t)
+        }
+        card.post {
+            entrySpring.animateTo(1f)
+            val activeTheme = MusicThemeManager.current(ctx)
+            if (activeTheme.isGlass && !MusicThemeManager.isReducedTransparency(ctx)) {
+                LiquidGlassSystem.applyOpticalEdgeRefraction(card, 26f * dp, true, 1.8f * dp)
+            }
+        }
+    }
+
+    /**
+     * Reusable spring entry + elastic overscroll resistance helper for glass BottomSheetDialogs.
+     */
+    fun attachGlassSheetPhysics(
+        dialog: com.google.android.material.bottomsheet.BottomSheetDialog,
+        sheetContent: View,
+        ctx: Context
+    ) {
+        val dp = ctx.resources.displayMetrics.density
+        dialog.setOnShowListener {
+            val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+            sheet?.setBackgroundColor(Color.TRANSPARENT)
+            if (sheet != null) {
+                runCatching {
+                    val beh = com.google.android.material.bottomsheet.BottomSheetBehavior.from(sheet)
+                    beh.skipCollapsed = true
+                    beh.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
+            if (!MusicThemeManager.isReducedMotion(ctx)) {
+                val startY = 48f * dp
+                sheetContent.alpha = 0f
+                sheetContent.translationY = startY
+                sheetContent.scaleX = 0.96f
+                sheetContent.scaleY = 0.96f
+                val spring = LiquidSpring.FloatSpringDriver(ctx, 0f, LiquidSpring.SPEC_SHEET) { p, _ ->
+                    val c = p.coerceIn(0f, 1.08f)
+                    sheetContent.alpha = c.coerceIn(0f, 1f)
+                    sheetContent.translationY = startY * (1f - c)
+                    val s = 0.96f + 0.04f * c
+                    sheetContent.scaleX = s
+                    sheetContent.scaleY = s
+                }
+                sheetContent.post { spring.animateTo(1f) }
+            }
+            val activeTheme = MusicThemeManager.current(ctx)
+            if (activeTheme.isGlass && !MusicThemeManager.isReducedTransparency(ctx)) {
+                sheetContent.post {
+                    LiquidGlassSystem.applyOpticalEdgeRefraction(sheetContent, 26f * dp, true, 1.8f * dp)
+                }
+            }
+        }
     }
 
     fun showSingleChoiceDialog(
@@ -1953,13 +2029,18 @@ object DotWaveDialogs {
         val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(ctx)
         val shareText = "$title — $subtitle\nListen on DotMelo:\n$shareUrl"
 
+        val redTrans = MusicThemeManager.isReducedTransparency(ctx)
         val sheet = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             val r = 24f * dp
-            background = GradientDrawable().apply {
-                setColor(MusicThemeManager.modalColor(theme))
-                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-                setStroke((1f * dp).toInt().coerceAtLeast(1), theme.strokeColor)
+            background = if (theme.isGlass) {
+                LiquidGlassDrawable(theme, 26f, dp, highlighted = false, variant = GlassVariant.SHEET, reducedTransparency = redTrans)
+            } else {
+                GradientDrawable().apply {
+                    setColor(MusicThemeManager.modalColor(theme))
+                    cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                    setStroke((1f * dp).toInt().coerceAtLeast(1), theme.strokeColor)
+                }
             }
             setPadding((20 * dp).toInt(), (16 * dp).toInt(), (20 * dp).toInt(), (26 * dp).toInt())
         }
@@ -1991,17 +2072,22 @@ object DotWaveDialogs {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = MusicThemeManager.pillDrawable(
-                    if (highlight) ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.2f) else theme.elevatedColor,
-                    if (highlight) theme.accentColor else theme.strokeColor,
-                    16f,
-                    dp
-                )
+                background = if (theme.isGlass) {
+                    LiquidGlassDrawable(theme, 16f, dp, highlighted = highlight, variant = GlassVariant.PILL, reducedTransparency = redTrans)
+                } else {
+                    MusicThemeManager.pillDrawable(
+                        if (highlight) ColorUtils.blendARGB(theme.elevatedColor, theme.accentColor, 0.2f) else theme.elevatedColor,
+                        if (highlight) theme.accentColor else theme.strokeColor,
+                        16f,
+                        dp
+                    )
+                }
                 setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = (9 * dp).toInt() }
+                LiquidSpring.attachGlassTouchPhysics(this, pressScale = 0.975f)
                 setOnClickListener {
                     MusicHaptics.confirm(it)
                     dialog.dismiss()
@@ -2080,10 +2166,7 @@ object DotWaveDialogs {
         }
 
         dialog.setContentView(sheet)
-        dialog.setOnShowListener {
-            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-                ?.setBackgroundColor(Color.TRANSPARENT)
-        }
+        attachGlassSheetPhysics(dialog, sheet, ctx)
         dialog.show()
     }
 
@@ -2582,7 +2665,7 @@ object DotWaveDialogs {
             // Live re-skin dialog container so Dark/Light switches visibly inside the popup itself
             card.background = when {
                 activeTheme.isNothingMono -> DotGridCardDrawable(activeTheme.surfaceColor, activeTheme.strokeColor, activeTheme.primaryTextColor, 22f, dp)
-                activeTheme.isGlass -> LiquidGlassDrawable(activeTheme, 26f, dp, highlighted = false)
+                activeTheme.isGlass -> LiquidGlassDrawable(activeTheme, 26f, dp, highlighted = false, variant = GlassVariant.DIALOG, reducedTransparency = MusicThemeManager.isReducedTransparency(ctx))
                 else -> MusicThemeManager.cardDrawable(activeTheme, 24f, dp, highlighted = false)
             }
             eyebrowTv.setTextColor(activeTheme.accentColor)

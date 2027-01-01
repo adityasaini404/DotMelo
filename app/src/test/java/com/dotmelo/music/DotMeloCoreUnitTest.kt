@@ -337,4 +337,54 @@ class DotMeloCoreUnitTest {
         assertEquals("search", cfg.pushNotification.action)
         assertEquals("Arijit Singh", cfg.pushNotification.query)
     }
+
+    @Test
+    fun testLiquidSpringConvergenceAndInterruptibleVelocity() {
+        val solver = com.dotmelo.music.music.LiquidSpring.SpringSolver(
+            0f,
+            com.dotmelo.music.music.LiquidSpring.SPEC_NAV_LENS
+        )
+        solver.setTarget(4.0f)
+        repeat(6) { solver.step(0.016f) }
+        val midPos = solver.value
+        val midVel = solver.velocity
+        assertTrue("Spring should have moved positively in flight", midPos > 0.1f)
+        assertTrue("Spring should carry positive momentum", midVel > 0.5f)
+
+        // Reverse target mid-flight: velocity must be preserved without resetting to zero
+        solver.setTarget(1.0f)
+        assertEquals(midVel, solver.velocity, 0.0001f)
+
+        var active = true
+        var ticks = 0
+        while (active && ticks < 180) {
+            active = solver.step(0.016f)
+            ticks++
+        }
+        assertFalse("Spring should settle cleanly on reversed target", active)
+        assertEquals(1.0f, solver.value, 0.005f)
+        assertEquals(0.0f, solver.velocity, 0.05f)
+    }
+
+    @Test
+    fun testLiquidSpringVelocityStretchCappedAndRubberBand() {
+        val stretchIdle = com.dotmelo.music.music.LiquidSpring.computeVelocityStretch(0f)
+        assertEquals(1.0f, stretchIdle, 0.0001f)
+
+        val stretchModerate = com.dotmelo.music.music.LiquidSpring.computeVelocityStretch(1200f)
+        assertTrue(stretchModerate > 1.05f && stretchModerate < 1.30f)
+
+        val stretchExtreme = com.dotmelo.music.music.LiquidSpring.computeVelocityStretch(250_000f)
+        assertTrue("Stretch must remain capped <= 30%", stretchExtreme <= 1.3001f && stretchExtreme >= 1.29f)
+
+        val nearEdge = com.dotmelo.music.music.LiquidSpring.computeRubberBandOffset(20f, 1000f)
+        assertTrue("Initial pull should feel ~0.5x finger displacement", nearEdge in 8.5f..11.0f)
+
+        val deepPull = com.dotmelo.music.music.LiquidSpring.computeRubberBandOffset(10_000f, 1000f)
+        assertTrue("Asymptotic rubber band must stay strictly bounded", deepPull in 200f..260.1f)
+
+        val negPull = com.dotmelo.music.music.LiquidSpring.computeRubberBandOffset(-180f, 1000f)
+        val posPull = com.dotmelo.music.music.LiquidSpring.computeRubberBandOffset(180f, 1000f)
+        assertEquals(-posPull, negPull, 0.001f)
+    }
 }
