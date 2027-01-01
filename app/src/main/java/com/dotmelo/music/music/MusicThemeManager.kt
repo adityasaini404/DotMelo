@@ -64,6 +64,7 @@ object MusicThemeManager {
     private const val KEY_RESUME_SESSION = "music_resume_last_session"
     private const val KEY_AUTOPLAY_SIMILAR = "music_autoplay_similar"
     private const val KEY_REDUCED_MOTION = "music_reduced_motion"
+    private const val KEY_REDUCED_TRANSPARENCY = "music_reduced_transparency"
     private const val KEY_LIQUID_GLASS = "music_liquid_glass_beta"
     private const val KEY_SHOW_CODEC = "music_show_codec_badge"
     private const val KEY_SWIPE_LYRICS_CHANGE = "music_swipe_lyrics_track"
@@ -678,11 +679,28 @@ object MusicThemeManager {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTOPLAY_SIMILAR, enabled).apply()
     }
 
-    fun isReducedMotion(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_REDUCED_MOTION, false)
+    fun isReducedMotion(ctx: Context): Boolean {
+        if (ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_REDUCED_MOTION, false)) {
+            return true
+        }
+        return runCatching {
+            android.provider.Settings.Global.getFloat(
+                ctx.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1.0f
+            ) == 0f
+        }.getOrDefault(false)
+    }
 
     fun setReducedMotion(ctx: Context, enabled: Boolean) {
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_REDUCED_MOTION, enabled).apply()
+    }
+
+    fun isReducedTransparency(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_REDUCED_TRANSPARENCY, false)
+
+    fun setReducedTransparency(ctx: Context, enabled: Boolean) {
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_REDUCED_TRANSPARENCY, enabled).apply()
     }
 
     fun isLiquidGlassEnabled(ctx: Context): Boolean =
@@ -1314,13 +1332,33 @@ object MusicThemeManager {
         return DotGridCardDrawable(theme.surfaceColor, stroke, dotCol, radiusDp, density)
     }
 
-    fun glassSurfaceDrawable(theme: MusicTheme, radiusDp: Float, density: Float, highlighted: Boolean = false): Drawable =
-        LiquidGlassDrawable(theme, radiusDp, density, highlighted)
+    fun glassSurfaceDrawable(
+        theme: MusicTheme,
+        radiusDp: Float,
+        density: Float,
+        highlighted: Boolean = false,
+        variant: GlassVariant = GlassVariant.SURFACE,
+        ctx: Context? = null
+    ): Drawable = LiquidGlassDrawable(
+        theme = theme,
+        radiusDp = radiusDp,
+        density = density,
+        highlighted = highlighted,
+        variant = variant,
+        reducedTransparency = ctx?.let { isReducedTransparency(it) } ?: false
+    )
 
-    fun expressiveSurfaceDrawable(theme: MusicTheme, radiusDp: Float, density: Float, highlighted: Boolean = false): Drawable {
+    fun expressiveSurfaceDrawable(
+        theme: MusicTheme,
+        radiusDp: Float,
+        density: Float,
+        highlighted: Boolean = false,
+        variant: GlassVariant = GlassVariant.SURFACE,
+        ctx: Context? = null
+    ): Drawable {
         return when {
             theme.isNothingMono -> dotCardDrawable(theme, radiusDp, density, highlighted)
-            theme.isGlass -> glassSurfaceDrawable(theme, radiusDp, density, highlighted)
+            theme.isGlass -> glassSurfaceDrawable(theme, radiusDp, density, highlighted, variant, ctx)
             else -> cardDrawable(theme, radiusDp, density, highlighted)
         }
     }
